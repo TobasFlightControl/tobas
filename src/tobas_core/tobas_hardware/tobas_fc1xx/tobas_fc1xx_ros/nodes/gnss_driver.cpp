@@ -6,7 +6,6 @@
 #include <tobas_hardware_common/constants.hpp>
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
-#include <tobas_std_tools/gnss.hpp>
 
 #include <tobas_msgs/msg/rtcm_packet.hpp>
 #include <tobas_msgs_adapter/gnss.hpp>
@@ -237,12 +236,6 @@ void GnssDriverNode::mainTimerCb()
   // Reset UBX message checker flags.
   for (auto& [_, received] : is_received_) {
     received = false;
-  }
-
-  // Show GNSS message delay in debug mode only.
-  if (get_logger().get_effective_level() <= rclcpp::Logger::Level::Debug) {
-    const auto delay_ms = st::computeGpsDelayFromToW(pvt_.iTOW);
-    TOBAS_DEBUG("GNSS delay: ", delay_ms, "[ms]");
   }
 
   // Create GNSS message.
