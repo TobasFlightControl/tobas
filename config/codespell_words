@@ -1,8 +1,23 @@
+# B * u: input matrix times control input in the state equation
 Bu
+
+# Faroe Islands: ISO 3166-1 alpha-2 country code
 FO
+
+# Noise density
 nd
+
+# North-East-Down: navigation coordinate frame
 NED
+
+# Optical image stabilization
 OIS
-SITL
+
+# Pressure
 pres
+
+# Software-in-the-loop
+SITL
+
+# Up-East: covariance component in the East-North-Up frame
 UE
