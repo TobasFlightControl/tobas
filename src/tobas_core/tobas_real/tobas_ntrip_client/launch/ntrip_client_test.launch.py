@@ -44,7 +44,7 @@ def launch_setup(context, *args, **kwargs):
 
     node = Node(
         package="tobas_ntrip_client",
-        executable="ntrip_client_node",
+        executable="ntrip_client",
         name="ntrip_client",
         output="screen",
         parameters=parameters,

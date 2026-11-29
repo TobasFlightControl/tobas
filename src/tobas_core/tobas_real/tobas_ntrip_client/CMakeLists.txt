@@ -26,8 +26,8 @@ add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
 tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::NtripClientNode" EXECUTABLE ntrip_client_node)
-tobas_target_defaults(ntrip_client_node)
+rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::NtripClientNode" EXECUTABLE ntrip_client)
+tobas_target_defaults(ntrip_client)
 
 install(
   TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_node
