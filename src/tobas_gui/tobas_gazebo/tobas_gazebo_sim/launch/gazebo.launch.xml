@@ -3,7 +3,7 @@
   <arg name="headless" default="false" />
   <arg name="verbose" default="3" />
 
-  <!-- cf. `$ gz sim -h` -->
+  <!-- Launch Gazebo -->
   <group if="$(var headless)">
     <include file="$(find-pkg-share ros_gz_sim)/launch/gz_sim.launch.py">
       <arg name="gz_args" value="$(var world_path) -r -s -v $(var verbose)" />

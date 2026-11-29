@@ -127,7 +127,7 @@ DJI F450 のフレームキットを使用しています．
 
 ---
 
-### PC <!-- cf. https://www.solidworks.com/ja/support/system-requirements -->
+### PC <!-- Ref: https://www.solidworks.com/ja/support/system-requirements -->
 
 以下の要件を満たす必要があります．
 

@@ -35,7 +35,6 @@ def generate_launch_description():
     id = LaunchConfiguration(ID)
 
     # Set common parameters
-    # cf. https://zenn.dev/ntrlmt/articles/d41c7e220ff0fe
     ld.add_action(SetParameter(USE_SIM_TIME, value=use_sim_time))
 
     namespace = PathJoinSubstitution([DRONE_NAME, id])

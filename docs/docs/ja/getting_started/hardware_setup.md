@@ -7,8 +7,8 @@
 Setup Assistant で設定したとおりに実機を作成します．
 
 <!-- TODO: Navio2のような詳細な手順 -->
-<!-- cf. https://docs.emlid.com/navio2/hardware-setup/ -->
-<!-- cf. https://docs.emlid.com/navio2/ardupilot/typical-setup-schemes/ -->
+<!-- Ref: https://docs.emlid.com/navio2/hardware-setup/ -->
+<!-- Ref: https://docs.emlid.com/navio2/ardupilot/typical-setup-schemes/ -->
 
 ![f450_1](../../assets/hardware_setup/f450_1.png){ width="49%" }
 ![f450_2](../../assets/hardware_setup/f450_2.png){ width="49%" }
