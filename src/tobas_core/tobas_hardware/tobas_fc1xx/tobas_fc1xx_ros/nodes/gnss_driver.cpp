@@ -8,7 +8,7 @@
 #include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
 #include <tobas_std_tools/gnss.hpp>
 
-#include <tobas_msgs/msg/binary_packet.hpp>
+#include <tobas_msgs/msg/rtcm_packet.hpp>
 #include <tobas_msgs_adapter/gnss.hpp>
 
 using namespace std::chrono_literals;
@@ -65,7 +65,7 @@ private:
   std::map<ublox::GnssReceiver::UbxNavId, bool> is_received_;
 
   ros2::PublisherPtr<tobas_msgs::Gnss> gnss_pub_;
-  ros2::SubscriberPtr<tobas_msgs::msg::BinaryPacket> rtcm_correction_sub_;
+  ros2::SubscriberPtr<tobas_msgs::msg::RtcmPacket> rtcm_correction_sub_;
   ros2::TimerPtr initialize_timer_;
 
   void initialize();
@@ -73,7 +73,7 @@ private:
   void warnUnnecessaryUBXMessage();
 
   void mainTimerCb();
-  void rtcmCorrectionSubCb(const tobas_msgs::msg::BinaryPacket::ConstSharedPtr& _rtcm_correction);
+  void rtcmCorrectionSubCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction);
 };
 
 GnssDriverNode::GnssDriverNode(const rclcpp::NodeOptions& _options)
@@ -289,7 +289,7 @@ void GnssDriverNode::mainTimerCb()
   gnss_pub_->publish(std::move(gnss_msg));
 }
 
-void GnssDriverNode::rtcmCorrectionSubCb(const tobas_msgs::msg::BinaryPacket::ConstSharedPtr& _rtcm_correction)
+void GnssDriverNode::rtcmCorrectionSubCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction)
 {
   if (!gnss_.registerRtcmCorrectionData(_rtcm_correction->data)) {
     TOBAS_WARN_THROTTLE(1.0, "Failed to send RTCM correction data to the GNSS receiver.");

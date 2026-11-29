@@ -9,8 +9,8 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 
-#include <tobas_msgs/msg/binary_packet.hpp>
 #include <tobas_msgs/msg/gnss.hpp>
+#include <tobas_msgs/msg/rtcm_packet.hpp>
 
 #include "tobas_ntrip_client/nmea_utils.hpp"
 #include "tobas_ntrip_client/ntrip_client.hpp"
@@ -66,7 +66,7 @@ private:
 
   ntrip::NtripClient ntrip_client_;
 
-  ros2::PublisherPtr<tobas_msgs::msg::BinaryPacket> rtcm_pub_;
+  ros2::PublisherPtr<tobas_msgs::msg::RtcmPacket> rtcm_pub_;
   ros2::SubscriberPtr<tobas_msgs::msg::Gnss> gnss_sub_;
 
   ros2::TimerPtr receive_timer_;
@@ -101,7 +101,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options) : super("n
   reconnect_interval_ = getDoubleParam("reconnect_interval", kDefaultReconnectInterval);
   gnss_topic_ = getStringParam("gnss_topic", topic::kGnss);
 
-  rtcm_pub_ = createPublisher<tobas_msgs::msg::BinaryPacket>(
+  rtcm_pub_ = createPublisher<tobas_msgs::msg::RtcmPacket>(
     topic::kRtcmCorrection,
     false,  // latch
     true,   // reliable
@@ -193,7 +193,7 @@ void NtripClientNode::receiveTimerCb()
 
   const auto packets = ntrip_client_.receiveRtcmData();
   for (const auto& packet : packets) {
-    auto msg = std::make_unique<tobas_msgs::msg::BinaryPacket>();
+    auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
     msg->header.stamp = now();
     msg->data = packet;
     rtcm_pub_->publish(std::move(msg));
