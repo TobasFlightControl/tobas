@@ -6,7 +6,7 @@
 #include <iostream>
 #include <thread>
 
-#include "tobas_mcu_driver/tobas_t1/battery.hpp"
+#include <tobas_mcu_driver/tobas_t1/battery.hpp>
 
 using namespace std::chrono_literals;
 

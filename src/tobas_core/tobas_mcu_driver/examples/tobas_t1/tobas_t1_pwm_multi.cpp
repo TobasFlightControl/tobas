@@ -9,7 +9,7 @@
 #include <ranges>
 #include <thread>
 
-#include "tobas_mcu_driver/tobas_t1/pwm.hpp"
+#include <tobas_mcu_driver/tobas_t1/pwm.hpp>
 
 using namespace std::chrono_literals;
 

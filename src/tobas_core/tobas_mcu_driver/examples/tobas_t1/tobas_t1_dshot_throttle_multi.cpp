@@ -10,7 +10,7 @@
 #include <ranges>
 #include <thread>
 
-#include "tobas_mcu_driver/tobas_t1/dshot.hpp"
+#include <tobas_mcu_driver/tobas_t1/dshot.hpp>
 
 using namespace std::chrono_literals;
 
