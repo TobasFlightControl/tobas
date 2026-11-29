@@ -4,7 +4,7 @@ project(tobas_fc1xx_test)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES tobas_ic_drivers tobas_sbus_driver tobas_fc1xx_core)
+set(AMENT_DEPENDENCIES tobas_ic_drivers tobas_sbus_driver tobas_mcu_driver)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -20,7 +20,7 @@ foreach(file_path IN LISTS TEST_TARGETS)
   add_executable(${NAME} ${file_path})
   tobas_target_defaults(${NAME})
   target_link_libraries(
-    ${NAME} tobas_ic_drivers::tobas_ic_drivers tobas_sbus_driver::tobas_sbus_driver tobas_fc1xx_core::tobas_fc1xx_core
+    ${NAME} tobas_ic_drivers::tobas_ic_drivers tobas_sbus_driver::tobas_sbus_driver tobas_mcu_driver::tobas_mcu_driver
   )
   list(APPEND TARGETS_TO_INSTALL ${NAME})
 endforeach()

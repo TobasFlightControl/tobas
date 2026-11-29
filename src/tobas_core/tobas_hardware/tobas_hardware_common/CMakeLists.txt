@@ -6,9 +6,13 @@ tobas_default_build_type()
 
 set(AMENT_DEPENDENCIES
     tobas_constants
+    tobas_drone_core
+    tobas_drone_msgs_adapter
+    tobas_dshot
     tobas_dsp
     tobas_ic_drivers
     tobas_kdl
+    tobas_mcu_driver
     tobas_msgs
     tobas_msgs_adapter
     tobas_node
@@ -30,9 +34,13 @@ tobas_target_defaults(${PROJECT_NAME})
 target_link_libraries(
   ${PROJECT_NAME}
   tobas_constants::tobas_constants
+  tobas_drone_core::tobas_drone_core
+  tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
+  tobas_dshot::tobas_dshot
   tobas_dsp::tobas_dsp
   tobas_ic_drivers::tobas_ic_drivers
   tobas_kdl::tobas_kdl
+  tobas_mcu_driver::tobas_mcu_driver
   tobas_msgs::tobas_msgs
   tobas_msgs_adapter::tobas_msgs_adapter
   tobas_node::tobas_node

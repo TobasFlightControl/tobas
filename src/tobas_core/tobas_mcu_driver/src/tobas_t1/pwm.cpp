@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_fc1xx_core/pwm.hpp"
+#include "tobas_mcu_driver/tobas_t1/pwm.hpp"
 
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
 PWM::PWM() : crc_(algo::CRC32Left::CRC_32)
 {
   crc_.initialize();
 }
 
-bool PWM::initialize()
+bool PWM::initialize(const char* _spi_device)
 {
-  if (!spi_.initialize("/dev/spidev1.1", tx_buf_, rx_buf_, 50'000'000)) {
+  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 50'000'000)) {
     return false;
   }
 
@@ -43,4 +43,4 @@ bool PWM::transfer()
 
   return true;
 }
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

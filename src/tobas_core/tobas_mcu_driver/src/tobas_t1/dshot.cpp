@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_fc1xx_core/dshot.hpp"
+#include "tobas_mcu_driver/tobas_t1/dshot.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -12,7 +12,7 @@
 #include <tobas_std_tools/error.hpp>
 #include <tobas_std_tools/unit_conversions.hpp>
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
 namespace
 {
@@ -24,9 +24,9 @@ DShot::DShot() noexcept : crc_(algo::CRC32Left::CRC_32)
   crc_.initialize();
 }
 
-bool DShot::initialize() noexcept
+bool DShot::initialize(const char* _spi_device) noexcept
 {
-  if (!spi_.initialize("/dev/spidev1.0", tx_buf_, rx_buf_, 30'000'000)) {
+  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 30'000'000)) {
     return false;
   }
 
@@ -190,8 +190,8 @@ void DShot::printCurrentState(size_t _ch) noexcept
 
 void DShot::printCurrentStates() noexcept
 {
-  for (size_t ch = 0; ch < fc1xx::DShot::kChannelSize; ++ch) {
+  for (size_t ch = 0; ch < t1::DShot::kChannelSize; ++ch) {
     printCurrentState(ch);
   }
 }
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

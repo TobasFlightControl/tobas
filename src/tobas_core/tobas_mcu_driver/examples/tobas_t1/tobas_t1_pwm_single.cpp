@@ -9,26 +9,27 @@
 #include <string>
 #include <thread>
 
-#include "tobas_fc1xx_core/pwm.hpp"
+#include "tobas_mcu_driver/tobas_t1/pwm.hpp"
 
 using namespace std::chrono_literals;
 
 int main(int _argc, char* _argv[])
 {
-  if (_argc != 3) {
-    std::cerr << "Usage: " << _argv[0] << " <Channel> <Period>\n";
+  if (_argc != 4) {
+    std::cerr << "Usage: " << _argv[0] << " <SPI Device> <Channel> <Period>\n";
     return EXIT_FAILURE;
   }
-  const std::size_t channel = std::stoul(_argv[1]);
-  const uint16_t period = std::stoi(_argv[2]);
+  const auto device = _argv[1];
+  const std::size_t channel = std::stoul(_argv[2]);
+  const uint16_t period = std::stoi(_argv[3]);
 
-  if (channel >= tobas::fc1xx::PWM::kChannelSize) {
+  if (channel >= tobas::t1::PWM::kChannelSize) {
     std::cerr << "PWM channel out of range: " << channel << '\n';
     return EXIT_FAILURE;
   }
 
-  tobas::fc1xx::PWM pwm;
-  if (!pwm.initialize()) {
+  tobas::t1::PWM pwm;
+  if (!pwm.initialize(device)) {
     std::cerr << "Failed to initialize PWM driver.\n";
     return EXIT_FAILURE;
   }

@@ -1,7 +1,7 @@
 <package format="3">
   <name>tobas_hardware_common</name>
   <version>2.18.0</version>
-  <description>Shared ROS 2 sensor driver nodes for Tobas hardware.</description>
+  <description>Shared ROS 2 sensor and actuator driver nodes for Tobas hardware.</description>
   <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
   <license>GPL-3.0-or-later</license>
 
@@ -9,9 +9,13 @@
   <buildtool_depend>tobas_cmake</buildtool_depend>
 
   <depend>tobas_constants</depend>
+  <depend>tobas_drone_core</depend>
+  <depend>tobas_drone_msgs_adapter</depend>
+  <depend>tobas_dshot</depend>
   <depend>tobas_dsp</depend>
   <depend>tobas_ic_drivers</depend>
   <depend>tobas_kdl</depend>
+  <depend>tobas_mcu_driver</depend>
   <depend>tobas_msgs</depend>
   <depend>tobas_msgs_adapter</depend>
   <depend>tobas_node</depend>

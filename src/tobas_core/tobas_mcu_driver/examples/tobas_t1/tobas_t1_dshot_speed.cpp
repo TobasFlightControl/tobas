@@ -10,31 +10,32 @@
 
 #include <tobas_std_tools/unit_conversions.hpp>
 
-#include "tobas_fc1xx_core/dshot.hpp"
+#include "tobas_mcu_driver/tobas_t1/dshot.hpp"
 
 using namespace std::chrono_literals;
 
 int main(int _argc, char* _argv[])
 {
   // Parse arguments.
-  if (_argc != 7) {
-    std::cerr << "Usage: " << _argv[0] << " <Channel> <KV> <Prop Diameter> <Poles> <Gain> <Target RPM>\n";
+  if (_argc != 8) {
+    std::cerr << "Usage: " << _argv[0] << " <SPI Device> <Channel> <KV> <Prop Diameter> <Poles> <Gain> <Target RPM>\n";
     return EXIT_FAILURE;
   }
-  const auto channel = std::stoul(_argv[1]);
-  const auto kv = std::stoul(_argv[2]);  // [rpm/V]
-  const auto d = std::stoul(_argv[3]);   // [inch]
-  const auto poles = std::stoul(_argv[4]);
-  const auto gain = std::stoul(_argv[5]);
-  const auto tar_rpm = std::stoul(_argv[6]);
-  if (channel >= tobas::fc1xx::DShot::kChannelSize) {
+  const auto device = _argv[1];
+  const auto channel = std::stoul(_argv[2]);
+  const auto kv = std::stoul(_argv[3]);  // [rpm/V]
+  const auto d = std::stoul(_argv[4]);   // [inch]
+  const auto poles = std::stoul(_argv[5]);
+  const auto gain = std::stoul(_argv[6]);
+  const auto tar_rpm = std::stoul(_argv[7]);
+  if (channel >= tobas::t1::DShot::kChannelSize) {
     std::cerr << "DShot channel is out of range.\n";
     return EXIT_FAILURE;
   }
 
   // Initialize driver.
-  tobas::fc1xx::DShot dshot;
-  if (!dshot.initialize()) {
+  tobas::t1::DShot dshot;
+  if (!dshot.initialize(device)) {
     std::cerr << "Failed to initialize DShot driver.\n";
     return EXIT_FAILURE;
   }

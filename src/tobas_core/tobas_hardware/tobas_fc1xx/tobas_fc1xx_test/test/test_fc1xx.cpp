@@ -4,12 +4,12 @@
 #include <cmath>
 #include <iostream>
 
-#include <tobas_fc1xx_core/battery.hpp>
 #include <tobas_ic_drivers/stmicro/iis2mdc.hpp>
 #include <tobas_ic_drivers/stmicro/ilps22qs.hpp>
 #include <tobas_ic_drivers/stmicro/ism330dlc.hpp>
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
+#include <tobas_mcu_driver/tobas_t1/battery.hpp>
 #include <tobas_sbus_driver/sbus.hpp>
 #include <tobas_std_tools/ansi_text_styles.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
@@ -144,9 +144,9 @@ bool testBarometer()
 
 bool testPowerSensor()
 {
-  tobas::fc1xx::Battery batt;
+  tobas::t1::Battery batt;
 
-  if (!batt.initialize()) {
+  if (!batt.initialize("/dev/spidev0.1")) {
     std::cerr << "Failed to initialize ADC.\n";
     return EXIT_FAILURE;
   }
