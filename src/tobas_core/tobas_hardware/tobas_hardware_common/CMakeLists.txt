@@ -5,7 +5,6 @@ find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
 set(AMENT_DEPENDENCIES
-    std_srvs
     tobas_constants
     tobas_dsp
     tobas_ic_drivers
@@ -30,7 +29,6 @@ add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
 tobas_target_defaults(${PROJECT_NAME})
 target_link_libraries(
   ${PROJECT_NAME}
-  std_srvs::std_srvs
   tobas_constants::tobas_constants
   tobas_dsp::tobas_dsp
   tobas_ic_drivers::tobas_ic_drivers

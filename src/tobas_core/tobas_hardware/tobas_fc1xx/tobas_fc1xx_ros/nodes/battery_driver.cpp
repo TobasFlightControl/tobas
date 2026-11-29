@@ -4,8 +4,8 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_fc1xx_core/battery.hpp>
-#include <tobas_hardware_common/base_sensor_node.hpp>
 #include <tobas_hardware_common/constants.hpp>
+#include <tobas_node/node.hpp>
 
 #include <tobas_msgs/msg/battery.hpp>
 
@@ -13,10 +13,10 @@ using namespace std::chrono_literals;
 
 namespace tobas::fc1xx
 {
-class BatteryDriverNode : public hardware::BaseSensorNode
+class BatteryDriverNode : public BaseNode
 {
   using self = BatteryDriverNode;
-  using super = hardware::BaseSensorNode;
+  using super = BaseNode;
 
 public:
   explicit BatteryDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
@@ -26,7 +26,7 @@ private:
   float voltage_, current_;
 
   ros2::PublisherPtr<tobas_msgs::msg::Battery> battery_pub_;
-  ros2::TimerPtr initialize_timer_;
+  ros2::TimerPtr initialize_timer_, main_timer_;
 
   void initialize();
   void mainTimerCb();

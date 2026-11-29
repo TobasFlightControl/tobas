@@ -7,6 +7,7 @@ tobas_default_build_type()
 set(AMENT_DEPENDENCIES
     tobas_dsp
     tobas_ic_drivers
+    tobas_node
     tobas_tools
     tobas_msgs_adapter
     tobas_drone_msgs_adapter
@@ -29,6 +30,7 @@ target_link_libraries(
   ${PROJECT_NAME}_node
   tobas_dsp::tobas_dsp
   tobas_ic_drivers::tobas_ic_drivers
+  tobas_node::tobas_node
   tobas_tools::tobas_tools
   tobas_msgs_adapter::tobas_msgs_adapter
   tobas_drone_msgs_adapter::tobas_drone_msgs_adapter

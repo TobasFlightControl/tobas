@@ -9,20 +9,19 @@
 #include <tobas_ic_drivers/stmicro/ism330dlc.hpp>
 #include <tobas_kdl/rotation.hpp>
 #include <tobas_kdl/vector.hpp>
+#include <tobas_node/node.hpp>
 #include <tobas_tools/imu_sampling_time_publisher.hpp>
 
 #include <tobas_msgs/srv/configure_imu_low_pass_filter.hpp>
 #include <tobas_msgs_adapter/imu.hpp>
 
-#include "tobas_hardware_common/base_sensor_node.hpp"
-
 namespace tobas::hardware
 {
 /** Publish raw and filtered ISM330DLC measurements from the given SPI device. */
-class ISM330DLCDriverNode : public BaseSensorNode
+class ISM330DLCDriverNode : public BaseNode
 {
   using self = ISM330DLCDriverNode;
-  using super = BaseSensorNode;
+  using super = BaseNode;
 
 public:
   /** `_sensor_to_body` rotates accelerometer and gyroscope readings from the sensor frame into the body frame. */
@@ -56,6 +55,6 @@ private:
   ros2::PublisherPtr<tobas_msgs::Imu> imu_filt_pub_;
   ImuSamplingTimePublisher sampling_time_pub_;
   ros2::ServiceServerPtr<tobas_msgs::srv::ConfigureImuLowPassFilter> config_ss_;
-  ros2::TimerPtr initialize_timer_;
+  ros2::TimerPtr initialize_timer_, main_timer_;
 };
 }  // namespace tobas::hardware
