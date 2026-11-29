@@ -4,7 +4,19 @@ project(tobas_hardware_common)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES std_srvs tobas_node)
+set(AMENT_DEPENDENCIES
+    std_srvs
+    tobas_constants
+    tobas_dsp
+    tobas_ic_drivers
+    tobas_kdl
+    tobas_msgs
+    tobas_msgs_adapter
+    tobas_node
+    tobas_real_common
+    tobas_time_tools
+    tobas_tools
+)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -16,7 +28,20 @@ include_directories(include)
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
 tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(${PROJECT_NAME} std_srvs::std_srvs tobas_node::tobas_node)
+target_link_libraries(
+  ${PROJECT_NAME}
+  std_srvs::std_srvs
+  tobas_constants::tobas_constants
+  tobas_dsp::tobas_dsp
+  tobas_ic_drivers::tobas_ic_drivers
+  tobas_kdl::tobas_kdl
+  tobas_msgs::tobas_msgs
+  tobas_msgs_adapter::tobas_msgs_adapter
+  tobas_node::tobas_node
+  tobas_real_common::tobas_real_common
+  tobas_time_tools::tobas_time_tools
+  tobas_tools::tobas_tools
+)
 
 file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
 set(TARGETS_TO_INSTALL "")
