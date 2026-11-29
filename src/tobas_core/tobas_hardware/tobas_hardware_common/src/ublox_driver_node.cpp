@@ -77,15 +77,14 @@ bool UbloxDriverNode::initialize()
 
   gnss_pub_ = createPublisher<tobas_msgs::Gnss>(topic::kGnss);
 
-  // Deep enough not to drop the burst of RTCM messages in one epoch.
-  constexpr size_t kRtcmQueueSize = 100;
   rtcm_correction_sub_ = createSubscriber(
     topic::kRtcmCorrection,
     &self::rtcmCorrectionSubCb,
     this,
-    false,  // latch
-    true,   // reliable
-    kRtcmQueueSize);
+    false,  // Latch
+    true,   // Reliable
+    100     // Deep enough not to drop the burst of RTCM messages in one epoch
+  );
 
   constexpr auto kMainTimerPeriod = 1ms;
   main_timer_ = createWallTimer(kMainTimerPeriod, &self::mainTimerCb, this);

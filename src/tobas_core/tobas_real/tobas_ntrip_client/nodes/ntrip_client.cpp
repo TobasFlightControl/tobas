@@ -49,7 +49,6 @@ private:
   /** Time to wait for a GNSS fix after connecting before sending the position given by the parameters instead. */
   static constexpr auto kGnssWaitTimeout = 10s;
   static constexpr auto kMaxGnssAge = 3s;        ///< GNSS messages older than this are not used for GGA.
-  static constexpr size_t kRtcmQueueSize = 100;  ///< Deep enough not to drop a burst of RTCM messages
 
   std::string server_ip_;
   int server_port_;
@@ -103,9 +102,10 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options) : super("n
 
   rtcm_pub_ = createPublisher<tobas_msgs::msg::RtcmPacket>(
     topic::kRtcmCorrection,
-    false,  // latch
-    true,   // reliable
-    kRtcmQueueSize);
+    false,  // Latch
+    true,   // Reliable
+    100     // Deep enough not to drop the burst of RTCM messages in one epoch
+  );
 
   if (send_position_) {
     gnss_sub_ = createSubscriber<tobas_msgs::msg::Gnss>(gnss_topic_, &self::gnssSubCb, this);
