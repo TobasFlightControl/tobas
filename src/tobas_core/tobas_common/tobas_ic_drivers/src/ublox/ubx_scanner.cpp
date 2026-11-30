@@ -12,6 +12,7 @@ UbxScanner::UbxScanner() : buffer_(kUbxHeaderLength)
 
 void UbxScanner::reset()
 {
+  payload_length_ = 0;
   pos_ = 0;
   state_ = kSync1;
 }
