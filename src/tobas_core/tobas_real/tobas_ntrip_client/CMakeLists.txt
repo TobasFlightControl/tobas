@@ -4,7 +4,7 @@ project(tobas_ntrip_client)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES Boost tobas_constants tobas_msgs tobas_node tobas_std_tools)
+set(AMENT_DEPENDENCIES Boost tobas_constants tobas_kdl tobas_msgs_adapter tobas_node tobas_std_tools)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -17,7 +17,12 @@ file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} s
 add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
 tobas_target_defaults(${PROJECT_NAME})
 target_link_libraries(
-  ${PROJECT_NAME} Boost::headers tobas_constants::tobas_constants tobas_msgs::tobas_msgs tobas_node::tobas_node
+  ${PROJECT_NAME}
+  Boost::headers
+  tobas_constants::tobas_constants
+  tobas_kdl::tobas_kdl
+  tobas_msgs_adapter::tobas_msgs_adapter
+  tobas_node::tobas_node
   tobas_std_tools::tobas_std_tools
 )
 
@@ -26,7 +31,7 @@ add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
 tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::NtripClientNode" EXECUTABLE ntrip_client)
+rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::ntrip::NtripClientNode" EXECUTABLE ntrip_client)
 tobas_target_defaults(ntrip_client)
 
 install(

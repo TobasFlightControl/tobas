@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-#include <tobas_msgs/msg/gnss.hpp>
+#include <tobas_msgs_adapter/gnss.hpp>
 
 namespace tobas::ntrip::nmea
 {
@@ -24,7 +24,7 @@ std::string createGgaSentence(
   const std::chrono::system_clock::time_point& _time = std::chrono::system_clock::now());
 
 /** Build an NMEA GGA sentence from a GNSS message. */
-std::string createGgaSentence(const tobas_msgs::msg::Gnss& _gnss);
+std::string createGgaSentence(const tobas_msgs::Gnss& _gnss);
 
 /** Compute the NMEA checksum, the XOR of the bytes between `$` and `*`. */
 uint8_t calculateChecksum(std::string_view _sentence);

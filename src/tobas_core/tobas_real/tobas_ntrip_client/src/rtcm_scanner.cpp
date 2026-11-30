@@ -5,6 +5,28 @@
 
 namespace tobas::ntrip
 {
+namespace
+{
+/** Compute the CRC24Q checksum of a byte sequence. */
+uint32_t calculateCrc24q(const uint8_t* _data, size_t _size) noexcept
+{
+  uint32_t crc = 0;
+  for (size_t i = 0; i < _size; ++i) {
+    crc ^= _data[i] << 16;
+    for (int _ = 0; _ < 8; ++_) {
+      if ((crc & 0x800000) != 0) {
+        crc = (crc << 1) ^ 0x1864CFB;
+      }
+      else {
+        crc <<= 1;
+      }
+      crc &= 0xFFFFFF;
+    }
+  }
+  return crc;
+}
+}  // namespace
+
 RtcmScanner::RtcmScanner()
 {
   reset();
@@ -20,35 +42,27 @@ void RtcmScanner::reset()
 void RtcmScanner::update(uint8_t _data)
 {
   if (state_ != kDone) {
-    if (pos_ < kRtcmBufferLength) {
-      buffer_[pos_++] = _data;
-    }
-    else {
-      reset();
-      return;
-    }
+    buffer_[pos_++] = _data;
   }
 
   switch (state_) {
     case kPreamble:
-      if (_data == kRtcmPreamble) {
+      if (_data == 0xD3) {
         state_ = kLength1;
       }
       else {
         reset();
       }
       break;
-
     case kLength1:
       // RTCM 3.x: Byte 1 has 6 reserved bits (must be 0) and 2 bits of message length
       if ((_data & 0xFC) != 0) {
         reset();
         break;
       }
-      payload_length_ = static_cast<size_t>(_data & 0x03) << 8;
+      payload_length_ = (_data & 0x03) << 8;
       state_ = kLength2;
       break;
-
     case kLength2:
       payload_length_ += _data;
       if (payload_length_ > kRtcmMaxPayloadLength) {
@@ -62,51 +76,34 @@ void RtcmScanner::update(uint8_t _data)
         state_ = kPayload;
       }
       break;
-
     case kPayload:
       if (pos_ == kRtcmHeaderLength + payload_length_) {
         state_ = kCheckSum1;
       }
       break;
-
     case kCheckSum1:
       state_ = kCheckSum2;
       break;
-
     case kCheckSum2:
       state_ = kCheckSum3;
       break;
-
     case kCheckSum3:
       state_ = kDone;
       break;
-
     case kDone:
       break;
   }
 }
 
-bool RtcmScanner::checkSum() const
+bool RtcmScanner::hasValidChecksum() const
 {
-  // Calculate the CRC24Q checksum.
-  uint32_t crc = 0;
-  for (size_t i = 0; i < messageLength() - kRtcmCheckSumLength; i++) {
-    crc ^= static_cast<uint32_t>(buffer_[i]) << 16;
-    for (int j = 0; j < 8; j++) {
-      if ((crc & 0x800000) != 0) {
-        crc = (crc << 1) ^ 0x1864CFB;
-      }
-      else {
-        crc <<= 1;
-      }
-      crc &= 0xFFFFFF;
-    }
+  if (state_ != kDone) {
+    return false;
   }
 
-  const uint32_t checksum = static_cast<uint32_t>(buffer_[messageLength() - 3]) << 16 |
-                            static_cast<uint32_t>(buffer_[messageLength() - 2]) << 8 |
-                            static_cast<uint32_t>(buffer_[messageLength() - 1]);
-
+  const auto msg_length = messageLength();
+  const auto crc = calculateCrc24q(buffer_, messageLength() - kRtcmCheckSumLength);
+  const uint32_t checksum = buffer_[msg_length - 3] << 16 | buffer_[msg_length - 2] << 8 | buffer_[msg_length - 1];
   return crc == checksum;
 }
 }  // namespace tobas::ntrip

@@ -38,12 +38,10 @@ public:
   void update(uint8_t _data);
 
   inline State state() const;
-
-  /** Return the length of the header, the payload and the checksum. */
   inline size_t messageLength() const;
 
-  /** Compute the checksum and check that it matches. */
-  bool checkSum() const;
+  /** Return whether a complete frame has a valid CRC24Q checksum. */
+  bool hasValidChecksum() const;
 
   // The getters below are usable only once `state()` has reached `kDone`.
 
@@ -58,13 +56,11 @@ public:
 private:
   static constexpr size_t kRtcmPreambleLength = 1;
   static constexpr size_t kRtcmLengthLength = 2;
-  static constexpr size_t kRtcmMaxPayloadLength = 1024;
   static constexpr size_t kRtcmCheckSumLength = 3;
+  static constexpr size_t kRtcmMaxPayloadLength = 1024;
   static constexpr size_t kRtcmHeaderLength = kRtcmPreambleLength + kRtcmLengthLength;
   static constexpr size_t kRtcmFixedLength = kRtcmHeaderLength + kRtcmCheckSumLength;
   static constexpr size_t kRtcmBufferLength = kRtcmFixedLength + kRtcmMaxPayloadLength;
-
-  static constexpr uint8_t kRtcmPreamble = 0xd3;
 
   uint8_t buffer_[kRtcmBufferLength];  ///< Buffer for RTCM 3.x message
   size_t payload_length_;              ///< Length of current message payload

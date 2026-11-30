@@ -46,51 +46,48 @@ public:
   /** Receive RTCM 3.x frames from the mount point without blocking. */
   std::vector<std::vector<uint8_t>> receiveRtcmData();
 
-  /** Send data to the caster. */
-  bool sendData(const std::string& _data);
-
   /** Send an NMEA GGA sentence to the caster. */
   bool sendNmeaGga(const std::string& _gga);
 
-  bool isConnected() const;
-
-  void closeSocket();
+  /** Return whether the client currently has an open socket. */
+  inline bool isConnected() const;
 
 private:
-  enum MountPointStatus : uint8_t
+  static constexpr size_t kChunkSize = 1024;
+
+  /** Result of requesting a stream from an NTRIP mount point. */
+  enum CheckMountPointError
   {
-    kSuccess,               ///< ICY 200 OK was received
-    kGetSourceTable,        ///< A source table was received, so the mount point is unavailable
-    kAuthorizationFailure,  ///< 401 was received
-    kOtherFailure,
+    kNoError,                 ///< The caster accepted the stream request with ICY or HTTP 200 OK.
+    kSourceTableReturned,     ///< The caster returned a source table instead of the requested stream.
+    kAuthenticationFailure,   ///< The caster rejected the credentials with 401 Unauthorized.
+    kRequestSendFailure,      ///< The HTTP stream request could not be sent in full.
+    kResponseReceiveFailure,  ///< Receiving the caster's response failed.
+    kConnectionClosed,        ///< The caster closed the connection before sending a response.
+    kUnexpectedResponse,      ///< The caster returned an unrecognized or unsuccessful response.
   };
 
-  static constexpr int kTimeout = 5;  ///< Connection timeout [s]
-  static constexpr size_t kChunkSize = 1024;
-  static constexpr size_t kMountPointsToShow = 5;
-
   int socket_ = -1;
-  bool is_connected_ = false;
-  sockaddr_in server_address_ = {};
+  sockaddr_in server_addr_ = {};
 
-  char receive_buffer_[kChunkSize] = {};  ///< Buffer for received data, parsed after moving to the deque
-  std::deque<uint8_t> receive_deque_;     ///< Received data, pushed at the back and popped from the front
+  char recv_buf_[kChunkSize] = {};  ///< Buffer for received data, parsed after moving to the deque
+  std::deque<uint8_t> recv_deque_;  ///< Received data, pushed at the back and popped from the front
 
   RtcmScanner scanner_;
 
-  /** Create the HTTP request for the caster. */
-  std::string
-  createHttpRequest(const std::string& _mount_point, const std::string& _user_name, const std::string& _password);
+  /** Close the socket, discard buffered data, and reset the RTCM scanner. */
+  void closeSocket();
 
-  MountPointStatus
+  /** Send all data to the caster, closing the connection if sending cannot be completed. */
+  bool sendData(const std::string& _data);
+
+  /** Request a mount point and classify the NTRIP caster's response. */
+  CheckMountPointError
   checkMountPoint(const std::string& _mount_point, const std::string& _user_name, const std::string& _password);
-
-  /** Connect over TCP with a timeout. */
-  static bool connectWithTimeout(int _fd, const sockaddr* _addr, socklen_t _len, timeval& _timeout);
-
-  /** Receive without blocking. Return the received size, or -1 on error or when no data was available. */
-  static ssize_t nonblockReceive(int _fd, void* _buf, size_t _n, int _flags);
-
-  static std::string base64Encode(const std::string& _src);
 };
+
+inline bool NtripClient::isConnected() const
+{
+  return socket_ >= 0;
+}
 }  // namespace tobas::ntrip

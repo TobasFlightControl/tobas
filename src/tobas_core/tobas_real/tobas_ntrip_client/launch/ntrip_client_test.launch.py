@@ -1,6 +1,3 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Tobas, Inc.
-
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -14,10 +11,6 @@ def launch_setup(context, *args, **kwargs):
     mount_point = LaunchConfiguration("mount_point").perform(context)
     user_name = LaunchConfiguration("user_name").perform(context)
     password = LaunchConfiguration("password").perform(context)
-    send_position = LaunchConfiguration("send_position").perform(context).lower() == "true"
-    send_position_interval = float(LaunchConfiguration("send_position_interval").perform(context))
-    auto_reconnect = LaunchConfiguration("auto_reconnect").perform(context).lower() == "true"
-    reconnect_interval = float(LaunchConfiguration("reconnect_interval").perform(context))
 
     # Apply the presets used for testing.
     if not server_ip:
@@ -36,16 +29,11 @@ def launch_setup(context, *args, **kwargs):
         {"mount_point": mount_point},
         {"user_name": user_name},
         {"password": password},
-        {"send_position": send_position},
-        {"send_position_interval": send_position_interval},
-        {"auto_reconnect": auto_reconnect},
-        {"reconnect_interval": reconnect_interval},
     ]
 
     node = Node(
         package="tobas_ntrip_client",
         executable="ntrip_client",
-        name="ntrip_client",
         output="screen",
         parameters=parameters,
     )
@@ -85,26 +73,6 @@ def generate_launch_description():
                 "password",
                 default_value="",
                 description="Password for caster authentication",
-            ),
-            DeclareLaunchArgument(
-                "send_position",
-                default_value="true",
-                description="Send NMEA GGA position periodically to caster",
-            ),
-            DeclareLaunchArgument(
-                "send_position_interval",
-                default_value="1.0",
-                description="Interval to send NMEA GGA position in seconds",
-            ),
-            DeclareLaunchArgument(
-                "auto_reconnect",
-                default_value="true",
-                description="Automatically reconnect on disconnection",
-            ),
-            DeclareLaunchArgument(
-                "reconnect_interval",
-                default_value="5.0",
-                description="Reconnect check interval in seconds",
             ),
             OpaqueFunction(function=launch_setup),
         ]
