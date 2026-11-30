@@ -79,7 +79,7 @@ bool UbloxDriverNode::initialize()
 
   rtcm_correction_sub_ = createSubscriber(
     topic::kRtcmCorrection,
-    &self::rtcmCorrectionSubCb,
+    &self::rtcmCorrectionCb,
     this,
     false,  // Latch
     true,   // Reliable
@@ -180,7 +180,7 @@ void UbloxDriverNode::warnUnnecessaryUbxMessage()
     "Unnecessary UBX message received: (Class, ID) = (", static_cast<int>(cls), ", ", static_cast<int>(id), ")");
 }
 
-void UbloxDriverNode::rtcmCorrectionSubCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction)
+void UbloxDriverNode::rtcmCorrectionCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction)
 {
   if (!gnss_.registerRtcmCorrectionData(_rtcm_correction->data)) {
     TOBAS_WARN_THROTTLE(kTypicalWarnPeriod, "Failed to send RTCM correction data to the GNSS receiver.");

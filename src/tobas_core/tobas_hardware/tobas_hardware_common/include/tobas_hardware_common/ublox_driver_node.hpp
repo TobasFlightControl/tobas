@@ -34,7 +34,7 @@ private:
   bool configure();
   void warnUnnecessaryUbxMessage();
 
-  void rtcmCorrectionSubCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction);
+  void rtcmCorrectionCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction);
 
   void initializeTimerCb();
   void mainTimerCb();
