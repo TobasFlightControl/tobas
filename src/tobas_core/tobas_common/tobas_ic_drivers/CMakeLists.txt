@@ -4,7 +4,7 @@ project(tobas_ic_drivers)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES tobas_algorithm tobas_time_tools tobas_linux tobas_std_tools)
+set(AMENT_DEPENDENCIES magic_enum tobas_algorithm tobas_time_tools tobas_linux tobas_std_tools)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -17,8 +17,8 @@ file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} s
 add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
 tobas_target_defaults(${PROJECT_NAME})
 target_link_libraries(
-  ${PROJECT_NAME} tobas_algorithm::tobas_algorithm tobas_time_tools::tobas_time_tools tobas_linux::tobas_linux
-  tobas_std_tools::tobas_std_tools
+  ${PROJECT_NAME} magic_enum::magic_enum tobas_algorithm::tobas_algorithm tobas_time_tools::tobas_time_tools
+  tobas_linux::tobas_linux tobas_std_tools::tobas_std_tools
 )
 
 file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
