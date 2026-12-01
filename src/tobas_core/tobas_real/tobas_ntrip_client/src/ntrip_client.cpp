@@ -68,7 +68,11 @@ bool connectWithTimeout(
   if (::connect(_fd, _address, _length) == 0) {
     return true;
   }
-  if (errno != EINPROGRESS || !waitForSocket(_fd, POLLOUT, _deadline, _stop)) {
+  if (errno != EINPROGRESS) {
+    // `EINPROGRESS` means the nonblocking connection attempt is still running; other errors fail immediately.
+    return false;
+  }
+  if (!waitForSocket(_fd, POLLOUT, _deadline, _stop)) {
     return false;
   }
 
@@ -87,9 +91,11 @@ bool sendRequest(int _fd, const std::string& _request, Clock::time_point _deadli
       sent += size;
     }
     else if (size < 0 && errno == EINTR) {
+      // A signal interrupted the send before any bytes were transferred; retry without advancing `sent`.
       continue;
     }
     else if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      // The send buffer is full; wait for space within the initialization deadline before retrying.
       if (!waitForSocket(_fd, POLLOUT, _deadline, _stop)) {
         return false;
       }
@@ -110,8 +116,11 @@ ssize_t receiveResponse(int _fd, char* _buffer, size_t _size, Clock::time_point 
       return received;
     }
     if (errno == EINTR) {
+      // A signal interrupted the receive; retry while observing the deadline and stop token.
       continue;
     }
+    // `EAGAIN`/`EWOULDBLOCK` mean no data is available yet; wait for readability within the deadline.
+    // Other receive errors, or a failed readiness wait, abort this receive operation.
     if ((errno != EAGAIN && errno != EWOULDBLOCK) || !waitForSocket(_fd, POLLIN, _deadline, _stop)) {
       return -1;
     }
@@ -288,6 +297,7 @@ bool NtripClient::initializeImpl(
   }
 
   // Create a nonblocking TCP socket and connect to the caster using the shared deadline.
+  // Keep it nonblocking for all subsequent sends and receives.
   socket_ = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
   if (socket_ < 0) {
     std::cerr << "Failed to create a TCP socket for the NTRIP caster.\n";
@@ -402,12 +412,19 @@ std::optional<std::vector<std::vector<uint8_t>>> NtripClient::receiveRtcmData()
   while (true) {
     const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
     if (recv_size == 0) {
+      // For a nonzero receive size, zero means EOF even on a nonblocking TCP socket.
+      // No more RTCM data can arrive; close immediately and intentionally discard unparsed buffered data.
       std::cerr << "NTRIP caster closed the connection while receiving RTCM data.\n";
       closeSocket();
       return std::nullopt;
     }
     if (recv_size < 0) {
+      if (errno == EINTR) {
+        // A signal interrupted this call; retry because this does not indicate a broken connection.
+        continue;
+      }
       if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        // No data is available right now; this is not EOF.
         break;
       }
       std::cerr << "Failed to receive RTCM data from the NTRIP caster; closing the connection.\n";
@@ -468,16 +485,20 @@ bool NtripClient::sendData(const std::string& _data)
   }
 
   // Handle partial sends and interrupted calls; close the connection if sending fails.
+  // The nonblocking socket never waits for send-buffer space, but this loop has no overall time limit.
   size_t sent_total = 0;
   while (sent_total < _data.size()) {
     const auto sent_size = ::send(socket_, _data.data() + sent_total, _data.size() - sent_total, MSG_NOSIGNAL);
     if (sent_size == 0) {
+      // A nonempty TCP send normally returns a positive count or -1, including in nonblocking mode.
+      // Treat an unexpected zero as failure to prevent a loop with no progress.
       std::cerr << "Sending data to the NTRIP caster made no progress (0 bytes sent); closing the connection.\n";
       closeSocket();
       return false;
     }
     if (sent_size < 0) {
       if (errno == EINTR) {
+        // A signal interrupted the send before any data was transferred; retry without advancing the offset.
         continue;
       }
       else {
