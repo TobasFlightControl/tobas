@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <chrono>
+#include <expected>
 #include <optional>
 #include <utility>
 
@@ -50,7 +51,7 @@ private:
   void pollRtcmPacket();
   void sendCurrentPosition();
   void gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
-  void onNtripClientInitializationFinished(bool _success);
+  void onNtripClientInitializationFinished(const std::expected<void, std::string>& _result);
 };
 
 NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
@@ -100,7 +101,7 @@ void NtripClientNode::pollRtcmPacket()
 
   const auto packet = ntrip_client_.receiveRtcmData();
   if (!packet) {
-    TOBAS_ERROR("Failed to receive RTCM data from the NTRIP caster.");
+    TOBAS_ERROR(packet.error());
     stopCommunication();
     return;
   }
@@ -122,8 +123,8 @@ void NtripClientNode::sendCurrentPosition()
   }
 
   const auto gga = nmea::createGgaSentence(*gnss_);
-  if (!ntrip_client_.sendNmeaGga(gga)) {
-    TOBAS_ERROR("Failed to send NMEA GGA to the NTRIP caster.");
+  if (const auto result = ntrip_client_.sendNmeaGga(gga); !result) {
+    TOBAS_ERROR(result.error());
     stopCommunication();
   }
 }
@@ -157,14 +158,14 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
   }
 }
 
-void NtripClientNode::onNtripClientInitializationFinished(bool _success)
+void NtripClientNode::onNtripClientInitializationFinished(const std::expected<void, std::string>& _result)
 {
-  if (_success) {
+  if (_result) {
     TOBAS_INFO("Successfully connected to the NTRIP caster.");
     startCommunication();
   }
   else {
-    TOBAS_ERROR("Failed to connect to the NTRIP caster.");
+    TOBAS_ERROR(_result.error());
   }
 }
 }  // namespace tobas::ntrip

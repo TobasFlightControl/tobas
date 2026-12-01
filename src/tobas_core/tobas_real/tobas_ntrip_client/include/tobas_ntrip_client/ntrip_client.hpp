@@ -8,8 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <expected>
 #include <functional>
-#include <optional>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -39,7 +39,7 @@ public:
 
   ~NtripClient();
 
-  /** Initialize asynchronously within the timeout and report success or failure through the callback. */
+  /** Initialize asynchronously within the timeout and report the result or error through the callback. */
   void initialize(
     const std::string& _server_ip,
     int _server_port,
@@ -49,16 +49,16 @@ public:
     double _latitude,
     double _longitude,
     std::chrono::milliseconds _timeout,
-    const std::function<void(bool)>& _callback);
+    const std::function<void(const std::expected<void, std::string>&)>& _callback);
 
   /**
    * Receive the oldest valid RTCM frame without blocking, retaining later bytes for subsequent calls.
-   * Return an empty vector if no complete frame is available, or nullopt if disconnected or reception fails.
+   * Return an empty vector if no complete frame is available, or an error if disconnected or reception fails.
    */
-  std::optional<std::vector<uint8_t>> receiveRtcmData();
+  std::expected<std::vector<uint8_t>, std::string> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
-  bool sendNmeaGga(const std::string& _gga);
+  std::expected<void, std::string> sendNmeaGga(const std::string& _gga);
 
   /** Return the current connection status. */
   inline Status status() const;
@@ -73,8 +73,8 @@ private:
   RtcmScanner scanner_;
   std::jthread initialize_thread_;
 
-  /** Perform initialization using a shared deadline, returning false on failure or exception. */
-  bool initializeImpl(
+  /** Perform initialization using a shared deadline, returning an error description on failure. */
+  std::expected<void, std::string> initializeImpl(
     const std::string& _server_ip,
     int _server_port,
     const std::string& _mount_point,
@@ -89,7 +89,7 @@ private:
   void closeSocket();
 
   /** Send all data to the caster, closing the connection if sending cannot be completed. */
-  bool sendData(const std::string& _data);
+  std::expected<void, std::string> sendData(const std::string& _data);
 };
 
 inline NtripClient::Status NtripClient::status() const

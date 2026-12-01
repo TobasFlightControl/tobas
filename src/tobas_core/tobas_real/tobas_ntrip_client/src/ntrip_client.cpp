@@ -16,7 +16,6 @@
 #include <cstdio>
 #include <exception>
 #include <format>
-#include <iostream>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -238,7 +237,7 @@ void NtripClient::initialize(
   double _latitude,
   double _longitude,
   std::chrono::milliseconds _timeout,
-  const std::function<void(bool)>& _callback)
+  const std::function<void(const std::expected<void, std::string>&)>& _callback)
 {
   // Atomically transition from disconnected to initializing so concurrent calls cannot start duplicate workers.
   auto expected = Status::kDisconnected;
@@ -255,11 +254,11 @@ void NtripClient::initialize(
       std::stop_token _stop)
     {
       // Perform DNS resolution, TCP connection, and the mount point handshake with the shared deadline.
-      const auto success = initializeImpl(
+      const auto result = initializeImpl(
         _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
 
       // Mark a successful connection as ready before the callback; close the socket if initialization failed.
-      if (success) {
+      if (result) {
         status_.store(Status::kConnected);
       }
       else {
@@ -267,16 +266,16 @@ void NtripClient::initialize(
       }
 
       // Invoke the completion callback on this worker thread with the initialization result.
-      _callback(success);
+      _callback(result);
 
       // Allow a failed attempt to be retried only after its completion callback has returned.
-      if (!success) {
+      if (!result) {
         status_.store(Status::kDisconnected);
       }
     });
 }
 
-bool NtripClient::initializeImpl(
+std::expected<void, std::string> NtripClient::initializeImpl(
   const std::string& _server_ip,
   int _server_port,
   const std::string& _mount_point,
@@ -292,29 +291,25 @@ bool NtripClient::initializeImpl(
   server_address.sin_family = AF_INET;
   server_address.sin_port = htons(_server_port);
   if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {
-    std::cerr << "Failed to resolve an IPv4 address for NTRIP caster '" << _server_ip << "'.\n";
-    return false;
+    return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_ip));
   }
 
   // Create a nonblocking TCP socket and connect to the caster using the shared deadline.
   // Keep it nonblocking for all subsequent sends and receives.
   socket_ = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
   if (socket_ < 0) {
-    std::cerr << "Failed to create a TCP socket for the NTRIP caster.\n";
-    return false;
+    return std::unexpected("Failed to create a TCP socket for the NTRIP caster.");
   }
   if (!connectWithTimeout(
         socket_, reinterpret_cast<const sockaddr*>(&server_address), sizeof(server_address), _deadline, _stop)) {
-    std::cerr << "Failed to establish a TCP connection to the NTRIP caster at " << _server_ip << ':' << _server_port
-              << ".\n";
-    return false;
+    return std::unexpected(
+      std::format("Failed to establish a TCP connection to the NTRIP caster at {}:{}.", _server_ip, _server_port));
   }
 
   // Build and send the mount point request, including credentials when provided.
   const auto request = createHttpRequest(_mount_point, _user_name, _password);
   if (!sendRequest(socket_, request, _deadline, _stop)) {
-    std::cerr << "Failed to send the HTTP stream request to the NTRIP caster.\n";
-    return false;
+    return std::unexpected("Failed to send the HTTP stream request to the NTRIP caster.");
   }
 
   // Receive and validate the caster's response while limiting header growth.
@@ -324,12 +319,10 @@ bool NtripClient::initializeImpl(
     // Append the next response chunk, failing on receive errors or a premature connection close.
     const auto received = receiveResponse(socket_, recv_buf_, kChunkSize, _deadline, _stop);
     if (received < 0) {
-      std::cerr << "Failed to receive the NTRIP caster's response.\n";
-      return false;
+      return std::unexpected("Failed to receive the NTRIP caster's response.");
     }
     if (received == 0) {
-      std::cerr << "NTRIP caster closed the connection before completing its response.\n";
-      return false;
+      return std::unexpected("NTRIP caster closed the connection before completing its response.");
     }
     response.append(recv_buf_, received);
 
@@ -342,18 +335,21 @@ bool NtripClient::initializeImpl(
 
     // Recommend nearby mount points when the caster returns a source table instead of RTCM data.
     if (status.starts_with("SOURCETABLE 200 OK")) {
-      std::cerr << "NTRIP caster returned a source table for mount point '" << _mount_point << "'.\n";
+      auto error = std::format("NTRIP caster returned a source table for mount point '{}'.", _mount_point);
 
       // Read until the source table terminator or connection close, respecting the deadline and size limit.
       constexpr size_t kMaxTableSize = 4 * 1024 * 1024;
       auto table = std::move(response);
       while (table.find("ENDSOURCETABLE") == std::string::npos) {
-        if (!canContinue(_deadline, _stop) || table.size() >= kMaxTableSize) {
-          return false;
+        if (!canContinue(_deadline, _stop)) {
+          return std::unexpected(error + " Source table reception was cancelled or timed out.");
+        }
+        if (table.size() >= kMaxTableSize) {
+          return std::unexpected(error + " Source table exceeded the size limit.");
         }
         const auto table_received = receiveResponse(socket_, recv_buf_, kChunkSize, _deadline, _stop);
         if (table_received < 0) {
-          return false;
+          return std::unexpected(error + " Failed to receive the source table.");
         }
         if (table_received == 0) {
           break;
@@ -364,21 +360,19 @@ bool NtripClient::initializeImpl(
       // Parse the source table and list up to five mount points nearest to the provided position.
       const SourceTableReader reader(table);
       const auto mount_points = reader.sortMountPoints(_latitude, _longitude);
-      std::cout << "Recommended mount points:\n";
+      error += "\nRecommended mount points:";
       for (size_t i = 0; i < std::min(mount_points.size(), 5UL); ++i) {
-        std::cout << '\t' << mount_points[i] << '\n';
+        error += "\n\t" + mount_points[i];
       }
-      return false;
+      return std::unexpected(std::move(error));
     }
 
     // Reject authentication failures and responses that do not indicate a successful stream request.
     if (status.contains("401")) {
-      std::cerr << "NTRIP caster rejected authentication for mount point '" << _mount_point << "'.\n";
-      return false;
+      return std::unexpected(std::format("NTRIP caster rejected authentication for mount point '{}'.", _mount_point));
     }
     if (!status.contains("200 OK")) {
-      std::cerr << "Unexpected response from the NTRIP caster: " << status << '\n';
-      return false;
+      return std::unexpected("Unexpected response from the NTRIP caster: " + status);
     }
 
     // Strip HTTP headers or the ICY status line and retain any RTCM bytes already received.
@@ -394,18 +388,16 @@ bool NtripClient::initializeImpl(
       data_start = header_end + 4;
     }
     recv_deque_.assign(response.begin() + data_start, response.end());
-    return true;
+    return {};
   }
 
-  std::cerr << "NTRIP response headers exceeded the size limit.\n";
-  return false;
+  return std::unexpected("NTRIP response headers exceeded the size limit.");
 }
 
-std::optional<std::vector<uint8_t>> NtripClient::receiveRtcmData()
+std::expected<std::vector<uint8_t>, std::string> NtripClient::receiveRtcmData()
 {
   if (status() != Status::kConnected) {
-    std::cerr << "Cannot receive RTCM data: the NTRIP client is not connected.\n";
-    return std::nullopt;
+    return std::unexpected("Cannot receive RTCM data: the NTRIP client is not connected.");
   }
 
   // Receive data from the mount point.
@@ -414,9 +406,8 @@ std::optional<std::vector<uint8_t>> NtripClient::receiveRtcmData()
     if (recv_size == 0) {
       // For a nonzero receive size, zero means EOF even on a nonblocking TCP socket.
       // No more RTCM data can arrive; close immediately and intentionally discard unparsed buffered data.
-      std::cerr << "NTRIP caster closed the connection while receiving RTCM data.\n";
       closeSocket();
-      return std::nullopt;
+      return std::unexpected("NTRIP caster closed the connection while receiving RTCM data.");
     }
     if (recv_size < 0) {
       if (errno == EINTR) {
@@ -427,9 +418,8 @@ std::optional<std::vector<uint8_t>> NtripClient::receiveRtcmData()
         // No data is available right now; this is not EOF.
         break;
       }
-      std::cerr << "Failed to receive RTCM data from the NTRIP caster; closing the connection.\n";
       closeSocket();
-      return std::nullopt;
+      return std::unexpected("Failed to receive RTCM data from the NTRIP caster; connection closed.");
     }
     recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
   }
@@ -451,7 +441,7 @@ std::optional<std::vector<uint8_t>> NtripClient::receiveRtcmData()
   return std::vector<uint8_t>{};
 }
 
-bool NtripClient::sendNmeaGga(const std::string& _gga)
+std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gga)
 {
   std::string formatted = _gga;
   if (formatted.size() < 2 || formatted.substr(formatted.size() - 2) != "\r\n") {
@@ -478,11 +468,10 @@ void NtripClient::closeSocket()
   status_.compare_exchange_strong(expected, Status::kDisconnected);
 }
 
-bool NtripClient::sendData(const std::string& _data)
+std::expected<void, std::string> NtripClient::sendData(const std::string& _data)
 {
   if (status() != Status::kConnected) {
-    std::cerr << "Cannot send data: the NTRIP client is not connected.\n";
-    return false;
+    return std::unexpected("Cannot send data: the NTRIP client is not connected.");
   }
 
   // Handle partial sends and interrupted calls; close the connection if sending fails.
@@ -493,9 +482,8 @@ bool NtripClient::sendData(const std::string& _data)
     if (sent_size == 0) {
       // A nonempty TCP send normally returns a positive count or -1, including in nonblocking mode.
       // Treat an unexpected zero as failure to prevent a loop with no progress.
-      std::cerr << "Sending data to the NTRIP caster made no progress (0 bytes sent); closing the connection.\n";
       closeSocket();
-      return false;
+      return std::unexpected("Sending data to the NTRIP caster made no progress (0 bytes sent); connection closed.");
     }
     if (sent_size < 0) {
       if (errno == EINTR) {
@@ -503,14 +491,13 @@ bool NtripClient::sendData(const std::string& _data)
         continue;
       }
       else {
-        std::cerr << "Failed to send data to the NTRIP caster; closing the connection.\n";
         closeSocket();
-        return false;
+        return std::unexpected("Failed to send data to the NTRIP caster; connection closed.");
       }
     }
     sent_total += sent_size;
   }
 
-  return true;
+  return {};
 }
 }  // namespace tobas::ntrip
