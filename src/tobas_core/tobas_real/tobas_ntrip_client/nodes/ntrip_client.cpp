@@ -4,9 +4,11 @@
 #include <optional>
 #include <utility>
 
+#include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 
 #include <tobas_msgs/msg/rtcm_packet.hpp>
+#include <tobas_msgs_adapter/gnss.hpp>
 
 #include "tobas_ntrip_client/nmea_utils.hpp"
 #include "tobas_ntrip_client/ntrip_client.hpp"
