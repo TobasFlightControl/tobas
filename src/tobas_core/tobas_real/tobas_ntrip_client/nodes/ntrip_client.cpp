@@ -52,7 +52,8 @@ private:
   void onNtripClientInitializationFinished(bool _success);
 };
 
-NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options) : super("ntrip_client", _options)
+NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
+  : super("ntrip_client", nodeOptions_Default(_options))
 {
   server_ip_ = getStringParam("server_ip", "rtk2go.com");  // Ref: http://rtk2go.com
   server_port_ = static_cast<int>(getIntParam("server_port", 2101));
@@ -97,16 +98,17 @@ void NtripClientNode::pollRtcmPacket()
   }
 
   const auto packets = ntrip_client_.receiveRtcmData();
-  for (const auto& packet : packets) {
+  if (!packets) {
+    TOBAS_ERROR("Failed to receive RTCM data from the NTRIP caster.");
+    stopCommunication();
+    return;
+  }
+
+  for (const auto& packet : *packets) {
     auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
     msg->header.stamp = now();
     msg->data = packet;
     rtcm_pub_->publish(std::move(msg));
-  }
-
-  if (ntrip_client_.status() == NtripClient::Status::kDisconnected) {
-    TOBAS_WARN("Connection to the NTRIP caster was lost.");
-    stopCommunication();
   }
 }
 
@@ -118,7 +120,7 @@ void NtripClientNode::sendCurrentPosition()
 
   const auto gga = nmea::createGgaSentence(*gnss_);
   if (!ntrip_client_.sendNmeaGga(gga)) {
-    TOBAS_WARN("Failed to send NMEA GGA to the NTRIP caster.");
+    TOBAS_ERROR("Failed to send NMEA GGA to the NTRIP caster.");
     stopCommunication();
   }
 }
@@ -159,7 +161,7 @@ void NtripClientNode::onNtripClientInitializationFinished(bool _success)
     startCommunication();
   }
   else {
-    TOBAS_WARN("Failed to connect to the NTRIP caster.");
+    TOBAS_ERROR("Failed to connect to the NTRIP caster.");
   }
 }
 }  // namespace tobas::ntrip

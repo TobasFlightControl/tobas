@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -50,8 +51,8 @@ public:
     std::chrono::milliseconds _timeout,
     const std::function<void(bool)>& _callback);
 
-  /** Receive RTCM 3.x frames from the mount point without blocking. */
-  std::vector<std::vector<uint8_t>> receiveRtcmData();
+  /** Receive RTCM 3.x frames without blocking; return nullopt if disconnected or reception fails. */
+  std::optional<std::vector<std::vector<uint8_t>>> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
   bool sendNmeaGga(const std::string& _gga);

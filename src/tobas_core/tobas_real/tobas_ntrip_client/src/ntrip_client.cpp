@@ -237,15 +237,19 @@ void NtripClient::initialize(
     return;
   }
 
+  // Use one deadline for DNS resolution, TCP connection, and the mount point handshake.
   const auto deadline = Clock::now() + _timeout;
 
+  // Run initialization in a worker and report completion through the supplied callback.
   initialize_thread_ = std::jthread(
     [this, _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _callback](
       std::stop_token _stop)
     {
+      // Perform DNS resolution, TCP connection, and the mount point handshake with the shared deadline.
       const auto success = initializeImpl(
         _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
 
+      // Mark a successful connection as ready before the callback; close the socket if initialization failed.
       if (success) {
         status_.store(Status::kConnected);
       }
@@ -253,7 +257,13 @@ void NtripClient::initialize(
         closeSocket();
       }
 
+      // Invoke the completion callback on this worker thread with the initialization result.
       _callback(success);
+
+      // Allow a failed attempt to be retried only after its completion callback has returned.
+      if (!success) {
+        status_.store(Status::kDisconnected);
+      }
     });
 }
 
@@ -381,11 +391,11 @@ bool NtripClient::initializeImpl(
   return false;
 }
 
-std::vector<std::vector<uint8_t>> NtripClient::receiveRtcmData()
+std::optional<std::vector<std::vector<uint8_t>>> NtripClient::receiveRtcmData()
 {
   if (status() != Status::kConnected) {
     std::cerr << "Cannot receive RTCM data: the NTRIP client is not connected.\n";
-    return {};
+    return std::nullopt;
   }
 
   // Receive data from the mount point.
@@ -394,7 +404,7 @@ std::vector<std::vector<uint8_t>> NtripClient::receiveRtcmData()
     if (recv_size == 0) {
       std::cerr << "NTRIP caster closed the connection while receiving RTCM data.\n";
       closeSocket();
-      break;
+      return std::nullopt;
     }
     if (recv_size < 0) {
       if (errno == EAGAIN || errno == EWOULDBLOCK) {
@@ -402,7 +412,7 @@ std::vector<std::vector<uint8_t>> NtripClient::receiveRtcmData()
       }
       std::cerr << "Failed to receive RTCM data from the NTRIP caster; closing the connection.\n";
       closeSocket();
-      break;
+      return std::nullopt;
     }
     recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
   }
@@ -457,6 +467,7 @@ bool NtripClient::sendData(const std::string& _data)
     return false;
   }
 
+  // Handle partial sends and interrupted calls; close the connection if sending fails.
   size_t sent_total = 0;
   while (sent_total < _data.size()) {
     const auto sent_size = ::send(socket_, _data.data() + sent_total, _data.size() - sent_total, MSG_NOSIGNAL);
