@@ -62,7 +62,7 @@ You can easily simulate factors that strongly affect flight, such as:
 
 ## **Flight Management Unit (FMU)**
 
-### **Tobas FC201**
+### **<a href=https://tobas.jp/product-fc201-en target="_blank">Tobas FC201</a>**
 
 ![fc201_1](../assets/introduction/fc201_1.jpg){ width="49%" }
 ![fc201_2](../assets/introduction/fc201_2.jpg){ width="49%" }
