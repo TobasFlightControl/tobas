@@ -275,6 +275,65 @@ void NtripClient::initialize(
     });
 }
 
+std::expected<std::vector<uint8_t>, std::string> NtripClient::receiveRtcmData()
+{
+  if (status() != Status::kConnected) {
+    return std::unexpected("Cannot receive RTCM data: the NTRIP client is not connected.");
+  }
+
+  // Receive data from the mount point.
+  while (true) {
+    const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
+    if (recv_size == 0) {
+      // For a nonzero receive size, zero means EOF even on a nonblocking TCP socket.
+      // No more RTCM data can arrive; close immediately and intentionally discard unparsed buffered data.
+      closeSocket();
+      return std::unexpected("NTRIP caster closed the connection while receiving RTCM data.");
+    }
+    if (recv_size < 0) {
+      if (errno == EINTR) {
+        // A signal interrupted this call; retry because this does not indicate a broken connection.
+        continue;
+      }
+      if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        // No data is available right now; this is not EOF.
+        break;
+      }
+      closeSocket();
+      return std::unexpected("Failed to receive RTCM data from the NTRIP caster; connection closed.");
+    }
+    recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
+  }
+
+  // Return only the oldest valid frame, leaving later bytes in the deque for subsequent calls.
+  while (!recv_deque_.empty()) {
+    scanner_.update(recv_deque_.front());
+    recv_deque_.pop_front();
+    if (scanner_.state() == RtcmScanner::kDone) {
+      if (scanner_.hasValidChecksum()) {
+        std::vector<uint8_t> packet(scanner_.getPreamble(), scanner_.getEnd());
+        scanner_.reset();
+        return packet;
+      }
+      scanner_.reset();
+    }
+  }
+
+  return std::vector<uint8_t>{};
+}
+
+std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gga)
+{
+  std::string formatted = _gga;
+  if (formatted.size() < 2 || formatted.substr(formatted.size() - 2) != "\r\n") {
+    if (!formatted.empty() && formatted.back() == '\n') {
+      formatted.pop_back();
+    }
+    formatted += "\r\n";
+  }
+  return sendData(formatted);
+}
+
 std::expected<void, std::string> NtripClient::initializeImpl(
   const std::string& _server_ip,
   int _server_port,
@@ -392,65 +451,6 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   }
 
   return std::unexpected("NTRIP response headers exceeded the size limit.");
-}
-
-std::expected<std::vector<uint8_t>, std::string> NtripClient::receiveRtcmData()
-{
-  if (status() != Status::kConnected) {
-    return std::unexpected("Cannot receive RTCM data: the NTRIP client is not connected.");
-  }
-
-  // Receive data from the mount point.
-  while (true) {
-    const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
-    if (recv_size == 0) {
-      // For a nonzero receive size, zero means EOF even on a nonblocking TCP socket.
-      // No more RTCM data can arrive; close immediately and intentionally discard unparsed buffered data.
-      closeSocket();
-      return std::unexpected("NTRIP caster closed the connection while receiving RTCM data.");
-    }
-    if (recv_size < 0) {
-      if (errno == EINTR) {
-        // A signal interrupted this call; retry because this does not indicate a broken connection.
-        continue;
-      }
-      if (errno == EAGAIN || errno == EWOULDBLOCK) {
-        // No data is available right now; this is not EOF.
-        break;
-      }
-      closeSocket();
-      return std::unexpected("Failed to receive RTCM data from the NTRIP caster; connection closed.");
-    }
-    recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
-  }
-
-  // Return only the oldest valid frame, leaving later bytes in the deque for subsequent calls.
-  while (!recv_deque_.empty()) {
-    scanner_.update(recv_deque_.front());
-    recv_deque_.pop_front();
-    if (scanner_.state() == RtcmScanner::kDone) {
-      if (scanner_.hasValidChecksum()) {
-        std::vector<uint8_t> packet(scanner_.getPreamble(), scanner_.getEnd());
-        scanner_.reset();
-        return packet;
-      }
-      scanner_.reset();
-    }
-  }
-
-  return std::vector<uint8_t>{};
-}
-
-std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gga)
-{
-  std::string formatted = _gga;
-  if (formatted.size() < 2 || formatted.substr(formatted.size() - 2) != "\r\n") {
-    if (!formatted.empty() && formatted.back() == '\n') {
-      formatted.pop_back();
-    }
-    formatted += "\r\n";
-  }
-  return sendData(formatted);
 }
 
 void NtripClient::closeSocket()
