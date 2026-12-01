@@ -6,9 +6,30 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <string_view>
 
 namespace tobas::ntrip::nmea
 {
+namespace
+{
+/** Compute the NMEA checksum, the XOR of the bytes between `$` and `*`. */
+uint8_t calculateChecksum(std::string_view _sentence)
+{
+  uint8_t checksum = 0;
+  size_t start = 0;
+  if (!_sentence.empty() && _sentence[0] == '$') {
+    start = 1;
+  }
+  for (size_t i = start; i < _sentence.size(); ++i) {
+    if (_sentence[i] == '*') {
+      break;
+    }
+    checksum ^= static_cast<uint8_t>(_sentence[i]);
+  }
+  return checksum;
+}
+}  // namespace
+
 std::string createGgaSentence(
   double _latitude_deg,
   double _longitude_deg,
@@ -112,21 +133,5 @@ std::string createGgaSentence(const tobas_msgs::Gnss& _gnss)
 
   return createGgaSentence(
     _gnss.latitude, _gnss.longitude, _gnss.height_msl, geoid_height, fix_quality, num_satellites, 1.0, utc_time);
-}
-
-uint8_t calculateChecksum(std::string_view _sentence)
-{
-  uint8_t checksum = 0;
-  size_t start = 0;
-  if (!_sentence.empty() && _sentence[0] == '$') {
-    start = 1;
-  }
-  for (size_t i = start; i < _sentence.size(); ++i) {
-    if (_sentence[i] == '*') {
-      break;
-    }
-    checksum ^= static_cast<uint8_t>(_sentence[i]);
-  }
-  return checksum;
 }
 }  // namespace tobas::ntrip::nmea

@@ -6,7 +6,6 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 #include <tobas_msgs_adapter/gnss.hpp>
 
@@ -25,7 +24,4 @@ std::string createGgaSentence(
 
 /** Build an NMEA GGA sentence from a GNSS message. */
 std::string createGgaSentence(const tobas_msgs::Gnss& _gnss);
-
-/** Compute the NMEA checksum, the XOR of the bytes between `$` and `*`. */
-uint8_t calculateChecksum(std::string_view _sentence);
 }  // namespace tobas::ntrip::nmea
