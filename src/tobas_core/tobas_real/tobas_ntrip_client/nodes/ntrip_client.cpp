@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <optional>
+#include <utility>
 
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
@@ -97,19 +98,21 @@ void NtripClientNode::pollRtcmPacket()
     return;
   }
 
-  const auto packets = ntrip_client_.receiveRtcmData();
-  if (!packets) {
+  const auto packet = ntrip_client_.receiveRtcmData();
+  if (!packet) {
     TOBAS_ERROR("Failed to receive RTCM data from the NTRIP caster.");
     stopCommunication();
     return;
   }
 
-  for (const auto& packet : *packets) {
-    auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
-    msg->header.stamp = now();
-    msg->data = packet;
-    rtcm_pub_->publish(std::move(msg));
+  if (packet->empty()) {
+    return;
   }
+
+  auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
+  msg->header.stamp = now();
+  msg->data = std::move(*packet);
+  rtcm_pub_->publish(std::move(msg));
 }
 
 void NtripClientNode::sendCurrentPosition()

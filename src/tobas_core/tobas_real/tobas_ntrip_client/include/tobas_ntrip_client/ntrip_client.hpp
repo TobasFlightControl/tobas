@@ -51,8 +51,11 @@ public:
     std::chrono::milliseconds _timeout,
     const std::function<void(bool)>& _callback);
 
-  /** Receive RTCM 3.x frames without blocking; return nullopt if disconnected or reception fails. */
-  std::optional<std::vector<std::vector<uint8_t>>> receiveRtcmData();
+  /**
+   * Receive the oldest valid RTCM frame without blocking, retaining later bytes for subsequent calls.
+   * Return an empty vector if no complete frame is available, or nullopt if disconnected or reception fails.
+   */
+  std::optional<std::vector<uint8_t>> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
   bool sendNmeaGga(const std::string& _gga);
