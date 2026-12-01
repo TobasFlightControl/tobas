@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <chrono>
+#include <optional>
+
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 
@@ -30,23 +33,23 @@ private:
   std::string user_name_;
   std::string password_;
 
-  NtripClient ntrip_client_;
   tobas_msgs::Gnss::ConstSharedPtr gnss_;
+  std::optional<rclcpp::Time> last_initialize_time_;
 
   ros2::PublisherPtr<tobas_msgs::msg::RtcmPacket> rtcm_pub_;
   ros2::SubscriberPtr<tobas_msgs::Gnss> gnss_sub_;
-  ros2::TimerPtr initialize_timer_, receive_timer_, position_timer_;
+  ros2::TimerPtr poll_rtcm_packet_timer_, send_cur_pos_timer_;
+
+  // Join the initialization worker before destroying the timers referenced by its callback.
+  NtripClient ntrip_client_;
 
   bool positionAvailable() const;
-  bool initializeNtripClient();
   void startCommunication();
-  void scheduleReconnect();
-
-  void gnssSubCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
-
-  void initializeTimerCb();
-  void receiveTimerCb();
-  void positionTimerCb();
+  void stopCommunication();
+  void pollRtcmPacket();
+  void sendCurrentPosition();
+  void gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
+  void onNtripClientInitializationFinished(bool _success);
 };
 
 NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options) : super("ntrip_client", _options)
@@ -64,11 +67,10 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options) : super("n
     100     // Deep enough not to drop the burst of RTCM messages in one epoch
   );
 
-  gnss_sub_ = createSubscriber<tobas_msgs::Gnss>(topic::kGnss, &self::gnssSubCb, this);
+  gnss_sub_ = createSubscriber<tobas_msgs::Gnss>(topic::kGnss, &self::gnssCb, this);
 
-  initialize_timer_ = createTimer(5s, &self::initializeTimerCb, this, false);
-  receive_timer_ = createTimer(20ms, &self::receiveTimerCb, this, false);
-  position_timer_ = createTimer(1s, &self::positionTimerCb, this, false);
+  poll_rtcm_packet_timer_ = createTimer(20ms, &self::pollRtcmPacket, this, false);
+  send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);
 }
 
 bool NtripClientNode::positionAvailable() const
@@ -76,70 +78,24 @@ bool NtripClientNode::positionAvailable() const
   return gnss_ && gnss_->fix_type >= tobas_msgs::msg::Gnss::FIX_2D;
 }
 
-bool NtripClientNode::initializeNtripClient()
-{
-  if (!positionAvailable()) {
-    TOBAS_WARN("Cannot initialize the NTRIP client because the GNSS position is unavailable.");
-    return false;
-  }
-
-  if (!ntrip_client_.initialize(
-        server_ip_.c_str(),
-        server_port_,
-        mount_point_.c_str(),
-        user_name_.c_str(),
-        password_.c_str(),
-        gnss_->latitude,
-        gnss_->longitude)) {
-    TOBAS_WARN("Failed to connect to the NTRIP caster. Retrying...");
-    return false;
-  }
-
-  return true;
-}
-
 void NtripClientNode::startCommunication()
 {
-  initialize_timer_->cancel();
-
-  receive_timer_->reset();
-  position_timer_->reset();
+  poll_rtcm_packet_timer_->reset();
+  send_cur_pos_timer_->reset();
 }
 
-void NtripClientNode::scheduleReconnect()
+void NtripClientNode::stopCommunication()
 {
-  receive_timer_->cancel();
-  position_timer_->cancel();
+  poll_rtcm_packet_timer_->cancel();
+  send_cur_pos_timer_->cancel();
+}
 
-  if (initialize_timer_->is_canceled()) {
-    initialize_timer_->reset();
+void NtripClientNode::pollRtcmPacket()
+{
+  if (ntrip_client_.status() != NtripClient::Status::kConnected) {
+    return;
   }
-}
 
-void NtripClientNode::gnssSubCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
-{
-  gnss_ = _gnss;
-
-  // Start communication as soon as a position is available, unless a retry is already scheduled.
-  if (!ntrip_client_.isConnected() && initialize_timer_->is_canceled() && positionAvailable()) {
-    if (initializeNtripClient()) {
-      startCommunication();
-    }
-    else {
-      scheduleReconnect();
-    }
-  }
-}
-
-void NtripClientNode::initializeTimerCb()
-{
-  if (initializeNtripClient()) {
-    startCommunication();
-  }
-}
-
-void NtripClientNode::receiveTimerCb()
-{
   const auto packets = ntrip_client_.receiveRtcmData();
   for (const auto& packet : packets) {
     auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
@@ -148,22 +104,62 @@ void NtripClientNode::receiveTimerCb()
     rtcm_pub_->publish(std::move(msg));
   }
 
-  if (!ntrip_client_.isConnected()) {
-    TOBAS_WARN("Connection to the NTRIP caster was lost. Retrying...");
-    scheduleReconnect();
+  if (ntrip_client_.status() == NtripClient::Status::kDisconnected) {
+    TOBAS_WARN("Connection to the NTRIP caster was lost.");
+    stopCommunication();
   }
 }
 
-void NtripClientNode::positionTimerCb()
+void NtripClientNode::sendCurrentPosition()
 {
-  if (!positionAvailable()) {
+  if (ntrip_client_.status() != NtripClient::Status::kConnected || !positionAvailable()) {
     return;
   }
 
   const auto gga = nmea::createGgaSentence(*gnss_);
   if (!ntrip_client_.sendNmeaGga(gga)) {
-    TOBAS_WARN("Failed to send NMEA GGA to the NTRIP caster. Retrying...");
-    scheduleReconnect();
+    TOBAS_WARN("Failed to send NMEA GGA to the NTRIP caster.");
+    stopCommunication();
+  }
+}
+
+void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
+{
+  gnss_ = _gnss;
+
+  // Attempt NTRIP initialization when a GNSS position is available and the client is disconnected and idle.
+  if (ntrip_client_.status() == NtripClient::Status::kDisconnected && positionAvailable()) {
+    const auto cur_time = now();
+    constexpr auto kInitializationInterval = 5s;
+    if (last_initialize_time_ && cur_time - *last_initialize_time_ < kInitializationInterval) {
+      return;
+    }
+
+    TOBAS_INFO("Connecting to the NTRIP caster...");
+    constexpr auto kInitializationTimeout = 5s;
+    ntrip_client_.initialize(
+      server_ip_,
+      server_port_,
+      mount_point_,
+      user_name_,
+      password_,
+      gnss_->latitude,
+      gnss_->longitude,
+      kInitializationTimeout,
+      std::bind(&self::onNtripClientInitializationFinished, this, std::placeholders::_1));
+
+    last_initialize_time_ = cur_time;
+  }
+}
+
+void NtripClientNode::onNtripClientInitializationFinished(bool _success)
+{
+  if (_success) {
+    TOBAS_INFO("Successfully connected to the NTRIP caster.");
+    startCommunication();
+  }
+  else {
+    TOBAS_WARN("Failed to connect to the NTRIP caster.");
   }
 }
 }  // namespace tobas::ntrip

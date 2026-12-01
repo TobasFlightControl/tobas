@@ -4,128 +4,178 @@
 #include "tobas_ntrip_client/ntrip_client.hpp"
 
 #include <arpa/inet.h>
-#include <fcntl.h>
 #include <netdb.h>
-#include <sys/select.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <exception>
 #include <format>
 #include <iostream>
+#include <memory>
+#include <mutex>
+#include <utility>
 
 #include <boost/beast/core/detail/base64.hpp>
 
 #include "tobas_ntrip_client/source_table_reader.hpp"
 
+using namespace std::chrono_literals;
+
 namespace tobas::ntrip
 {
 namespace
 {
-/** Enable non-blocking mode and return the original socket flags, or -1 on failure. */
-int enableNonblockingMode(int _fd)
-{
-  const auto flags = ::fcntl(_fd, F_GETFL);
-  if (flags == -1) {
-    std::cerr << "Failed to read the NTRIP socket flags.\n";
-    return -1;
-  }
-  if (::fcntl(_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
-    std::cerr << "Failed to enable non-blocking mode for the NTRIP socket.\n";
-    return -1;
-  }
+using Clock = std::chrono::steady_clock;
 
-  return flags;
+/** Return whether initialization can continue without cancellation or deadline expiry. */
+inline bool canContinue(Clock::time_point _deadline, const std::stop_token& _stop)
+{
+  return Clock::now() < _deadline && !_stop.stop_requested();
 }
 
-/** Restore the original socket flags after a temporary switch to non-blocking mode. */
-bool restoreSocketFlags(int _fd, int _flags)
+/** Wait for socket readiness within the initialization deadline, observing stop requests at least every 50 ms. */
+bool waitForSocket(int _fd, short _events, Clock::time_point _deadline, std::stop_token _stop)
 {
-  if (::fcntl(_fd, F_SETFL, _flags) == -1) {
-    std::cerr << "Failed to restore the original NTRIP socket flags.\n";
+  while (canContinue(_deadline, _stop)) {
+    const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(_deadline - Clock::now());
+    const auto wait_ms = static_cast<int>(std::clamp(remaining, 0ms, 50ms).count());
+    pollfd descriptor = { _fd, _events, 0 };
+    const auto result = ::poll(&descriptor, 1, wait_ms);
+    if (result > 0) {
+      return (descriptor.revents & (_events | POLLERR | POLLHUP)) != 0;
+    }
+    if (result < 0 && errno != EINTR) {
+      return false;
+    }
+  }
+  return false;
+}
+
+/** Connect a non-blocking socket within the initialization deadline. */
+bool connectWithTimeout(
+  int _fd,
+  const sockaddr* _address,
+  socklen_t _length,
+  Clock::time_point _deadline,
+  std::stop_token _stop)
+{
+  if (::connect(_fd, _address, _length) == 0) {
+    return true;
+  }
+  if (errno != EINPROGRESS || !waitForSocket(_fd, POLLOUT, _deadline, _stop)) {
     return false;
   }
 
+  int error = 0;
+  auto length = static_cast<socklen_t>(sizeof(error));
+  return ::getsockopt(_fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 && error == 0;
+}
+
+/** Send the initial request, waiting only on the worker thread and using the shared deadline. */
+bool sendRequest(int _fd, const std::string& _request, Clock::time_point _deadline, std::stop_token _stop)
+{
+  size_t sent = 0;
+  while (sent < _request.size() && canContinue(_deadline, _stop)) {
+    const auto size = ::send(_fd, _request.data() + sent, _request.size() - sent, MSG_NOSIGNAL);
+    if (size > 0) {
+      sent += size;
+    }
+    else if (size < 0 && errno == EINTR) {
+      continue;
+    }
+    else if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      if (!waitForSocket(_fd, POLLOUT, _deadline, _stop)) {
+        return false;
+      }
+    }
+    else {
+      return false;
+    }
+  }
+  return sent == _request.size();
+}
+
+/** Receive initialization data within the shared deadline. */
+ssize_t receiveResponse(int _fd, char* _buffer, size_t _size, Clock::time_point _deadline, std::stop_token _stop)
+{
+  while (canContinue(_deadline, _stop)) {
+    const auto received = ::recv(_fd, _buffer, _size, 0);
+    if (received >= 0) {
+      return received;
+    }
+    if (errno == EINTR) {
+      continue;
+    }
+    if ((errno != EAGAIN && errno != EWOULDBLOCK) || !waitForSocket(_fd, POLLIN, _deadline, _stop)) {
+      return -1;
+    }
+  }
+  return -1;
+}
+
+/** Resolve IPv4 with request state shared only by this call and its isolated DNS task. */
+bool resolveAddress(const std::string& _host, Clock::time_point _deadline, std::stop_token _stop, uint32_t& _address)
+{
+  // Parse numeric IPv4 addresses directly to avoid an unnecessary DNS lookup.
+  in_addr numeric_address = {};
+  if (::inet_pton(AF_INET, _host.c_str(), &numeric_address) == 1) {
+    _address = numeric_address.s_addr;
+    return true;
+  }
+
+  struct AddressResolution
+  {
+    std::mutex mutex;
+    std::condition_variable_any condition;
+    uint32_t address = 0;
+    bool completed = false;
+    bool success = false;
+  };
+  const auto request = std::make_shared<AddressResolution>();
+
+  // `getaddrinfo()` can block without observing our deadline or stop token.
+  // Run it separately so the initialization thread can stop waiting on time.
+  std::thread resolver(
+    [request, _host]
+    {
+      addrinfo hints = {};
+      hints.ai_family = AF_INET;
+      hints.ai_socktype = SOCK_STREAM;
+      addrinfo* result = nullptr;
+      const auto error = ::getaddrinfo(_host.c_str(), nullptr, &hints, &result);
+      {
+        // Protect the result and completion flag from concurrent access by the waiting initialization thread.
+        const std::lock_guard lock(request->mutex);
+        request->success = (error == 0) && result;
+        if (request->success) {
+          request->address = reinterpret_cast<const sockaddr_in*>(result->ai_addr)->sin_addr.s_addr;
+        }
+        request->completed = true;
+      }
+      if (result) {
+        ::freeaddrinfo(result);
+      }
+      request->condition.notify_all();
+    });
+  resolver.detach();
+
+  // Use the same mutex to check completion and read the result without races or missed wakeups.
+  // `wait_until()` releases it while waiting and reacquires it before returning.
+  std::unique_lock lock(request->mutex);
+  if (!request->condition.wait_until(lock, _stop, _deadline, [&request] { return request->completed; })) {
+    return false;
+  }
+  if (!request->success) {
+    return false;
+  }
+  _address = request->address;
   return true;
-}
-
-/** Connect over TCP with a timeout. */
-bool connectWithTimeout(int _fd, const sockaddr* _addr, socklen_t _len, timeval& _timeout)
-{
-  // Switch to non-blocking before connecting.
-  const auto flags = enableNonblockingMode(_fd);
-  if (flags < 0) {
-    return false;
-  }
-
-  // `EINPROGRESS` means the handshake has started, so wait for it with `select()` below.
-  if (::connect(_fd, _addr, _len) == -1 && errno != EINPROGRESS) {
-    std::cerr << "Failed to start the TCP connection to the NTRIP caster.\n";
-    restoreSocketFlags(_fd, flags);
-    return false;
-  }
-
-  // Restore the blocking mode.
-  if (!restoreSocketFlags(_fd, flags)) {
-    return false;
-  }
-
-  // Wait for the socket to become ready.
-  fd_set read_fd;
-  fd_set write_fd;
-  fd_set err_fd;
-  FD_ZERO(&read_fd);
-  FD_ZERO(&write_fd);
-  FD_ZERO(&err_fd);
-  FD_SET(_fd, &read_fd);
-  FD_SET(_fd, &write_fd);
-  FD_SET(_fd, &err_fd);
-  const int sock_num = ::select(_fd + 1, &read_fd, &write_fd, &err_fd, &_timeout);
-  if (sock_num < 0) {
-    std::cerr << "Failed to wait for the NTRIP TCP connection to complete.\n";
-    return false;
-  }
-  if (sock_num == 0) {
-    std::cerr << "Timed out waiting for the TCP connection to the NTRIP caster to complete.\n";
-    return false;
-  }
-  if (!FD_ISSET(_fd, &read_fd) && !FD_ISSET(_fd, &write_fd)) {
-    std::cerr << "NTRIP TCP connection did not become ready for reading or writing.\n";
-    return false;
-  }
-
-  // Make sure that `SO_ERROR` is clear.
-  int optval = 0;
-  auto optlen = static_cast<socklen_t>(sizeof(optval));
-  if (::getsockopt(_fd, SOL_SOCKET, SO_ERROR, &optval, &optlen) < 0) {
-    std::cerr << "Failed to read the NTRIP TCP connection status (SO_ERROR).\n";
-    return false;
-  }
-  if (optval != 0) {
-    std::cerr << "TCP connection to the NTRIP caster failed.\n";
-    return false;
-  }
-
-  return true;
-}
-
-/** Receive without blocking. Return the received size, or -1 on error or when no data was available. */
-ssize_t nonblockReceive(int _fd, void* _buf, size_t _n, int _flags)
-{
-  // Save the original socket flags and temporarily enable non-blocking mode.
-  const auto flags = enableNonblockingMode(_fd);
-  if (flags < 0) {
-    return -1;
-  }
-
-  // Receive available data without waiting for more data to arrive.
-  const auto result = ::recv(_fd, _buf, _n, _flags);
-
-  // Restore the original socket flags so subsequent operations use the previous mode.
-  if (!restoreSocketFlags(_fd, flags)) {
-    return -1;
-  }
-
-  return result;
 }
 
 /** Encode the input string as Base64 for HTTP Basic authentication. */
@@ -162,105 +212,185 @@ createHttpRequest(const std::string& _mount_point, const std::string& _user_name
 
 NtripClient::~NtripClient()
 {
+  initialize_thread_.request_stop();
+  if (initialize_thread_.joinable()) {
+    initialize_thread_.join();
+  }
+
   closeSocket();
 }
 
-bool NtripClient::initialize(
-  const char* _server_ip,
+void NtripClient::initialize(
+  const std::string& _server_ip,
   int _server_port,
-  const char* _mount_point,
-  const char* _user_name,
-  const char* _password,
+  const std::string& _mount_point,
+  const std::string& _user_name,
+  const std::string& _password,
   double _latitude,
-  double _longitude)
+  double _longitude,
+  std::chrono::milliseconds _timeout,
+  const std::function<void(bool)>& _callback)
 {
-  closeSocket();
+  // Atomically transition from disconnected to initializing so concurrent calls cannot start duplicate workers.
+  auto expected = Status::kDisconnected;
+  if (!status_.compare_exchange_strong(expected, Status::kInitializing)) {
+    return;
+  }
 
-  // Create the socket for TCP.
-  socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+  const auto deadline = Clock::now() + _timeout;
+
+  initialize_thread_ = std::jthread(
+    [this, _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _callback](
+      std::stop_token _stop)
+    {
+      const auto success = initializeImpl(
+        _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
+
+      if (success) {
+        status_.store(Status::kConnected);
+      }
+      else {
+        closeSocket();
+      }
+
+      _callback(success);
+    });
+}
+
+bool NtripClient::initializeImpl(
+  const std::string& _server_ip,
+  int _server_port,
+  const std::string& _mount_point,
+  const std::string& _user_name,
+  const std::string& _password,
+  double _latitude,
+  double _longitude,
+  Clock::time_point _deadline,
+  std::stop_token _stop)
+{
+  // Set the caster's IPv4 address and TCP port, resolving the hostname when necessary.
+  sockaddr_in server_address = {};
+  server_address.sin_family = AF_INET;
+  server_address.sin_port = htons(_server_port);
+  if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {
+    std::cerr << "Failed to resolve an IPv4 address for NTRIP caster '" << _server_ip << "'.\n";
+    return false;
+  }
+
+  // Create a nonblocking TCP socket and connect to the caster using the shared deadline.
+  socket_ = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
   if (socket_ < 0) {
     std::cerr << "Failed to create a TCP socket for the NTRIP caster.\n";
     return false;
   }
-
-  // Set the address of the NTRIP caster.
-  server_addr_.sin_family = AF_INET;
-  server_addr_.sin_port = htons(_server_port);
-  const auto addr = ::inet_addr(_server_ip);
-  if (addr != INADDR_NONE) {
-    server_addr_.sin_addr.s_addr = addr;
-  }
-  else {
-    const auto he = ::gethostbyname(_server_ip);
-    if (!he || !he->h_addr_list[0]) {
-      std::cerr << "Failed to resolve an IPv4 address for NTRIP caster '" << _server_ip
-                << "'. Check the server address and DNS settings.\n";
-      closeSocket();
-      return false;
-    }
-    server_addr_.sin_addr = *reinterpret_cast<in_addr*>(he->h_addr_list[0]);
-  }
-
-  // Connect to the NTRIP caster.
-  timeval timeout;
-  timeout.tv_sec = 5;
-  timeout.tv_usec = 0;
-  if (!connectWithTimeout(socket_, reinterpret_cast<sockaddr*>(&server_addr_), sizeof(server_addr_), timeout)) {
+  if (!connectWithTimeout(
+        socket_, reinterpret_cast<const sockaddr*>(&server_address), sizeof(server_address), _deadline, _stop)) {
     std::cerr << "Failed to establish a TCP connection to the NTRIP caster at " << _server_ip << ':' << _server_port
               << ".\n";
-    closeSocket();
     return false;
   }
 
-  // Request the configured mount point and check the caster's response.
-  switch (checkMountPoint(_mount_point, _user_name, _password)) {
-    case kNoError: {
-      std::cout << "Successfully connected to the mount point.\n";
-      return true;
-    }
-    case kSourceTableReturned: {
-      // Receive the remaining source table until the caster closes the connection or reception fails.
-      while (true) {
-        const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
-        if (recv_size <= 0) {
-          break;
-        }
-        recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
-      }
-
-      // Parse the source table and list up to five mount points nearest to the client's position.
-      const SourceTableReader source_table_reader(std::string(recv_deque_.begin(), recv_deque_.end()));
-      const auto sorted_mount_points = source_table_reader.sortMountPoints(_latitude, _longitude);
-      std::cout << "Recommended mount points:\n";
-      for (size_t i = 0; i < std::min(sorted_mount_points.size(), 5UL); ++i) {
-        std::cout << '\t' << sorted_mount_points[i] << '\n';
-      }
-
-      break;
-    }
-    case kAuthenticationFailure:
-    case kRequestSendFailure:
-    case kResponseReceiveFailure:
-    case kConnectionClosed:
-    case kUnexpectedResponse: {
-      break;
-    }
+  // Build and send the mount point request, including credentials when provided.
+  const auto request = createHttpRequest(_mount_point, _user_name, _password);
+  if (!sendRequest(socket_, request, _deadline, _stop)) {
+    std::cerr << "Failed to send the HTTP stream request to the NTRIP caster.\n";
+    return false;
   }
 
-  closeSocket();
+  // Receive and validate the caster's response while limiting header growth.
+  constexpr size_t kMaxHeaderSize = 64 * 1024;
+  std::string response;
+  while (response.size() < kMaxHeaderSize) {
+    // Append the next response chunk, failing on receive errors or a premature connection close.
+    const auto received = receiveResponse(socket_, recv_buf_, kChunkSize, _deadline, _stop);
+    if (received < 0) {
+      std::cerr << "Failed to receive the NTRIP caster's response.\n";
+      return false;
+    }
+    if (received == 0) {
+      std::cerr << "NTRIP caster closed the connection before completing its response.\n";
+      return false;
+    }
+    response.append(recv_buf_, received);
+
+    // Wait for a complete status line before extracting it from the accumulated response.
+    const auto line_end = response.find("\r\n");
+    if (line_end == std::string::npos) {
+      continue;
+    }
+    const auto status = response.substr(0, line_end);
+
+    // Recommend nearby mount points when the caster returns a source table instead of RTCM data.
+    if (status.starts_with("SOURCETABLE 200 OK")) {
+      std::cerr << "NTRIP caster returned a source table for mount point '" << _mount_point << "'.\n";
+
+      // Read until the source table terminator or connection close, respecting the deadline and size limit.
+      constexpr size_t kMaxTableSize = 4 * 1024 * 1024;
+      auto table = std::move(response);
+      while (table.find("ENDSOURCETABLE") == std::string::npos) {
+        if (!canContinue(_deadline, _stop) || table.size() >= kMaxTableSize) {
+          return false;
+        }
+        const auto table_received = receiveResponse(socket_, recv_buf_, kChunkSize, _deadline, _stop);
+        if (table_received < 0) {
+          return false;
+        }
+        if (table_received == 0) {
+          break;
+        }
+        table.append(recv_buf_, table_received);
+      }
+
+      // Parse the source table and list up to five mount points nearest to the provided position.
+      const SourceTableReader reader(table);
+      const auto mount_points = reader.sortMountPoints(_latitude, _longitude);
+      std::cout << "Recommended mount points:\n";
+      for (size_t i = 0; i < std::min(mount_points.size(), 5UL); ++i) {
+        std::cout << '\t' << mount_points[i] << '\n';
+      }
+      return false;
+    }
+
+    // Reject authentication failures and responses that do not indicate a successful stream request.
+    if (status.contains("401")) {
+      std::cerr << "NTRIP caster rejected authentication for mount point '" << _mount_point << "'.\n";
+      return false;
+    }
+    if (!status.contains("200 OK")) {
+      std::cerr << "Unexpected response from the NTRIP caster: " << status << '\n';
+      return false;
+    }
+
+    // Strip HTTP headers or the ICY status line and retain any RTCM bytes already received.
+    auto data_start = line_end + 2;
+    const auto header_end = response.find("\r\n\r\n");
+    if (status.starts_with("HTTP/")) {
+      if (header_end == std::string::npos) {
+        continue;
+      }
+      data_start = header_end + 4;
+    }
+    else if (header_end != std::string::npos) {
+      data_start = header_end + 4;
+    }
+    recv_deque_.assign(response.begin() + data_start, response.end());
+    return true;
+  }
+
+  std::cerr << "NTRIP response headers exceeded the size limit.\n";
   return false;
 }
 
 std::vector<std::vector<uint8_t>> NtripClient::receiveRtcmData()
 {
-  if (!isConnected()) {
+  if (status() != Status::kConnected) {
     std::cerr << "Cannot receive RTCM data: the NTRIP client is not connected.\n";
     return {};
   }
 
   // Receive data from the mount point.
   while (true) {
-    const auto recv_size = nonblockReceive(socket_, recv_buf_, kChunkSize, 0);
+    const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
     if (recv_size == 0) {
       std::cerr << "NTRIP caster closed the connection while receiving RTCM data.\n";
       closeSocket();
@@ -314,11 +444,15 @@ void NtripClient::closeSocket()
 
   recv_deque_.clear();
   scanner_.reset();
+
+  // Keep initialization active until its failure callback has returned.
+  auto expected = Status::kConnected;
+  status_.compare_exchange_strong(expected, Status::kDisconnected);
 }
 
 bool NtripClient::sendData(const std::string& _data)
 {
-  if (!isConnected()) {
+  if (status() != Status::kConnected) {
     std::cerr << "Cannot send data: the NTRIP client is not connected.\n";
     return false;
   }
@@ -345,74 +479,5 @@ bool NtripClient::sendData(const std::string& _data)
   }
 
   return true;
-}
-
-NtripClient::CheckMountPointError
-NtripClient::checkMountPoint(const std::string& _mount_point, const std::string& _user_name, const std::string& _password)
-{
-  // Build the stream request with the configured mount point and credentials.
-  const auto http_request = createHttpRequest(_mount_point, _user_name, _password);
-
-  // Send the request and verify that all bytes were transmitted.
-  const auto sent_size = ::send(socket_, http_request.c_str(), http_request.size(), 0);
-  if (sent_size < 0) {
-    std::cerr << "Failed to send the HTTP stream request to the NTRIP caster.\n";
-    return kRequestSendFailure;
-  }
-  if (sent_size != static_cast<ssize_t>(http_request.size())) {
-    std::cerr << "Incomplete HTTP stream request to the NTRIP caster: sent " << sent_size << " of "
-              << http_request.size() << " bytes.\n";
-    return kRequestSendFailure;
-  }
-
-  // Get the response from the caster.
-  const auto recv_size = ::recv(socket_, recv_buf_, kChunkSize, 0);
-  if (recv_size < 0) {
-    std::cerr << "Failed to receive the NTRIP caster's response to the HTTP stream request.\n";
-    return kResponseReceiveFailure;
-  }
-  if (recv_size == 0) {
-    std::cerr << "NTRIP caster closed the connection before sending a response to the HTTP stream request.\n";
-    return kConnectionClosed;
-  }
-
-  // Keep the received bytes for subsequent source table or RTCM processing.
-  recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
-  const std::string response_str(recv_deque_.end() - recv_size, recv_deque_.end());
-
-  // A source table was returned instead of the stream.
-  if (response_str.contains("SOURCETABLE 200 OK")) {
-    std::cerr << "NTRIP caster returned a source table instead of RTCM data for mount point '" << _mount_point
-              << "'. Check the mount point name and availability.\n";
-    return kSourceTableReturned;
-  }
-
-  if (response_str.contains("401")) {
-    std::cerr << "NTRIP caster rejected authentication (401 Unauthorized) for mount point '" << _mount_point
-              << "'. Check the user name, password, and access permissions.\n";
-    return kAuthenticationFailure;
-  }
-
-  // `ICY 200 OK`, `HTTP/1.1 200 OK` and `HTTP/1.0 200 OK` all mean that the stream has started.
-  if (
-    response_str.contains("ICY 200 OK") || response_str.contains("HTTP/1.1 200 OK") ||
-    response_str.contains("HTTP/1.0 200 OK") || response_str.contains("200 OK")) {
-    const auto header_end = response_str.find("\r\n\r\n");
-    if (header_end != std::string::npos) {
-      auto pop_count = header_end + 4;
-      if (pop_count > recv_deque_.size()) {
-        pop_count = recv_deque_.size();
-      }
-      recv_deque_.erase(recv_deque_.begin(), recv_deque_.begin() + pop_count);
-    }
-    else {
-      recv_deque_.clear();
-    }
-    return kNoError;
-  }
-
-  std::cerr << "Unexpected response from the NTRIP caster for mount point '" << _mount_point
-            << "'; expected ICY 200 OK or HTTP 200 OK.\n";
-  return kUnexpectedResponse;
 }
 }  // namespace tobas::ntrip
