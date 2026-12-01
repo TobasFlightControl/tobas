@@ -298,7 +298,7 @@ Eigen::Vector3d WingWidget::mac_position() const
 
 double WingWidget::c_lift_alpha() const
 {
-  return 2.0 * M_PI / (1 + 2.0 / (oswaldEfficiency() * M_PI * aspectRatio())) * cos(sweepBack());
+  return 2.0 * M_PI / (1 + 2.0 * M_PI / (oswaldEfficiency() * M_PI * aspectRatio())) * cos(sweepBack());
 }
 
 double WingWidget::c_lift(const double& alpha) const
