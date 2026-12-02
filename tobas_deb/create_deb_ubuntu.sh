@@ -35,7 +35,7 @@ find "${INSTALL_BASE}" -mindepth 1 -maxdepth 1 \
 	-exec rm -rf -- {} +
 
 # Create deb package.
-fakeroot dpkg-deb --build ${UBUNTU_WORKSPACE} ${TOBAS_DEB}
+dpkg-deb --root-owner-group --build ${UBUNTU_WORKSPACE} ${TOBAS_DEB}
 
 # Remove generated objects.
 rm -rf ${TMP_WORKSPACE} ${UBUNTU_WORKSPACE}/opt/ros/jazzy
