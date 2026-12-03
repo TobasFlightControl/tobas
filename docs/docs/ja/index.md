@@ -62,7 +62,7 @@ Tobas では機体の構造は[UADF (Universal Aircraft Description Format)](./a
 
 ## Flight Management Unit (FMU)
 
-### Tobas FC201
+### <a href=https://tobas.jp/product-fc201-jp target="_blank">Tobas FC201</a>
 
 ![fc201_1](../assets/introduction/fc201_1.jpg){ width="49%" }
 ![fc201_2](../assets/introduction/fc201_2.jpg){ width="49%" }
