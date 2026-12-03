@@ -130,205 +130,6 @@ bool GnssReceiver::enableMessage(UbxRxmId _id, bool _enable)
   return enableMessage(UbxClass::RXM, static_cast<uint8_t>(_id), _enable);
 }
 
-bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
-{
-  constexpr char kNotImplemented[] = "Not implemented.\n";
-  constexpr char kNotReceivable[] = "Not receivable.\n";
-
-  struct MsgOutIds
-  {
-    uint16_t spi;
-    uint16_t uart1;
-  } msgout_ids;
-
-  switch (_cls) {
-    case UbxClass::ACK: {
-      std::cerr << kNotReceivable;
-      return false;
-    }
-    case UbxClass::CFG: {
-      std::cerr << kNotReceivable;
-      return false;
-    }
-    case UbxClass::INF: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::LOG: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::MGA: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::MON: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::NAV: {
-      switch (static_cast<UbxNavId>(_id)) {
-        case UbxNavId::CLOCK:
-          msgout_ids = { 0x069, 0x066 };  // CFG-MSGOUT-UBX_NAV_CLOCK: SPI, UART1
-          break;
-        case UbxNavId::COV:
-          msgout_ids = { 0x087, 0x084 };  // CFG-MSGOUT-UBX_NAV_COV: SPI, UART1
-          break;
-        case UbxNavId::DOP:
-          msgout_ids = { 0x03C, 0x039 };  // CFG-MSGOUT-UBX_NAV_DOP: SPI, UART1
-          break;
-        case UbxNavId::EOE:
-          msgout_ids = { 0x163, 0x160 };  // CFG-MSGOUT-UBX_NAV_EOE: SPI, UART1
-          break;
-        case UbxNavId::GEOFENCE:
-          msgout_ids = { 0x0A5, 0x0A2 };  // CFG-MSGOUT-UBX_NAV_GEOFENCE: SPI, UART1
-          break;
-        case UbxNavId::HPPOSECEF:
-          msgout_ids = { 0x032, 0x02F };  // CFG-MSGOUT-UBX_NAV_HPPOSECEF: SPI, UART1
-          break;
-        case UbxNavId::HPPOSLLH:
-          msgout_ids = { 0x037, 0x034 };  // CFG-MSGOUT-UBX_NAV_HPPOSLLH: SPI, UART1
-          break;
-        case UbxNavId::ODO:
-          msgout_ids = { 0x082, 0x07F };  // CFG-MSGOUT-UBX_NAV_ODO: SPI, UART1
-          break;
-        case UbxNavId::ORB:
-          msgout_ids = { 0x014, 0x011 };  // CFG-MSGOUT-UBX_NAV_ORB: SPI, UART1
-          break;
-        case UbxNavId::PL:
-          msgout_ids = { 0x419, 0x416 };  // CFG-MSGOUT-UBX_NAV_PL: SPI, UART1
-          break;
-        case UbxNavId::POSECEF:
-          msgout_ids = { 0x028, 0x025 };  // CFG-MSGOUT-UBX_NAV_POSECEF: SPI, UART1
-          break;
-        case UbxNavId::POSLLH:
-          msgout_ids = { 0x02D, 0x02A };  // CFG-MSGOUT-UBX_NAV_POSLLH: SPI, UART1
-          break;
-        case UbxNavId::PVT:
-          msgout_ids = { 0x00A, 0x007 };  // CFG-MSGOUT-UBX_NAV_PVT: SPI, UART1
-          break;
-        case UbxNavId::RELPOSNED:
-          msgout_ids = { 0x091, 0x08E };  // CFG-MSGOUT-UBX_NAV_RELPOSNED: SPI, UART1
-          break;
-        case UbxNavId::RESETODO:
-          std::cerr << kNotReceivable;
-          return false;
-        case UbxNavId::SAT:
-          msgout_ids = { 0x019, 0x016 };  // CFG-MSGOUT-UBX_NAV_SAT: SPI, UART1
-          break;
-        case UbxNavId::SBAS:
-          msgout_ids = { 0x06E, 0x06B };  // CFG-MSGOUT-UBX_NAV_SBAS: SPI, UART1
-          break;
-        case UbxNavId::SIG:
-          msgout_ids = { 0x349, 0x346 };  // CFG-MSGOUT-UBX_NAV_SIG: SPI, UART1
-          break;
-        case UbxNavId::SLAS:
-          msgout_ids = { 0x33A, 0x337 };  // CFG-MSGOUT-UBX_NAV_SLAS: SPI, UART1
-          break;
-        case UbxNavId::STATUS:
-          msgout_ids = { 0x01E, 0x01B };  // CFG-MSGOUT-UBX_NAV_STATUS: SPI, UART1
-          break;
-        case UbxNavId::SVIN:
-          msgout_ids = { 0x08C, 0x089 };  // CFG-MSGOUT-UBX_NAV_SVIN: SPI, UART1
-          break;
-        case UbxNavId::TIMEBDS:
-          msgout_ids = { 0x055, 0x052 };  // CFG-MSGOUT-UBX_NAV_TIMEBDS: SPI, UART1
-          break;
-        case UbxNavId::TIMEGAL:
-          msgout_ids = { 0x05A, 0x057 };  // CFG-MSGOUT-UBX_NAV_TIMEGAL: SPI, UART1
-          break;
-        case UbxNavId::TIMEGLO:
-          msgout_ids = { 0x050, 0x04D };  // CFG-MSGOUT-UBX_NAV_TIMEGLO: SPI, UART1
-          break;
-        case UbxNavId::TIMEGPS:
-          msgout_ids = { 0x04B, 0x048 };  // CFG-MSGOUT-UBX_NAV_TIMEGPS: SPI, UART1
-          break;
-        case UbxNavId::TIMELS:
-          msgout_ids = { 0x064, 0x061 };  // CFG-MSGOUT-UBX_NAV_TIMELS: SPI, UART1
-          break;
-        case UbxNavId::TIMEQZSS:
-          msgout_ids = { 0x38A, 0x387 };  // CFG-MSGOUT-UBX_NAV_TIMEQZSS: SPI, UART1
-          break;
-        case UbxNavId::TIMEUTC:
-          msgout_ids = { 0x05F, 0x05C };  // CFG-MSGOUT-UBX_NAV_TIMEUTC: SPI, UART1
-          break;
-        case UbxNavId::VELECEF:
-          msgout_ids = { 0x041, 0x03E };  // CFG-MSGOUT-UBX_NAV_VELECEF: SPI, UART1
-          break;
-        case UbxNavId::VELNED:
-          msgout_ids = { 0x046, 0x043 };  // CFG-MSGOUT-UBX_NAV_VELNED: SPI, UART1
-          break;
-        default:
-          std::cerr << kNotImplemented;  // TODO
-          return false;
-      }
-
-      break;
-    }
-    case UbxClass::NAV2: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::RXM: {
-      switch (static_cast<UbxRxmId>(_id)) {
-        case UbxRxmId::RTCM:
-          msgout_ids = { 0x26C, 0x269 };  // CFG-MSGOUT-UBX_RXM_RTCM: SPI, UART1
-          break;
-        case UbxRxmId::COR:
-        case UbxRxmId::MEASX:
-        case UbxRxmId::PMP:
-        case UbxRxmId::PMREQ:
-        case UbxRxmId::QZSSL6:
-        case UbxRxmId::RAWX:
-        case UbxRxmId::RLM:
-        case UbxRxmId::SFRBX:
-        case UbxRxmId::SPARTN:
-        case UbxRxmId::SPARTNKEY:
-        default:
-          std::cerr << kNotImplemented;  // TODO
-          return false;
-      }
-
-      break;
-    }
-    case UbxClass::SEC: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::TIM: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    case UbxClass::UPD: {
-      std::cerr << kNotImplemented;  // TODO
-      return false;
-    }
-    default: {
-      std::cerr << "Invalid UBX class type: " << std::hex << static_cast<int>(_cls) << '\n';
-      return false;
-    }
-  }
-
-  uint16_t item_id;
-
-  switch (transport_->interface()) {
-    case UbxTransport::Interface::SPI:
-      item_id = msgout_ids.spi;
-      break;
-    case UbxTransport::Interface::UART:
-      item_id = msgout_ids.uart1;
-      break;
-    default:
-      return false;
-  }
-
-  CfgValSet<uint8_t, 1> cfg;
-  cfg.data[0].key = configKeyID(CfgSize::ONE_BYTE, CfgGroup::MSGOUT, item_id);
-  cfg.data[0].value = _enable ? 1 : 0;  // Maximum rate if enabled.
-
-  return configure(UbxCfgId::VALSET, &cfg, sizeof(cfg));
-}
-
 bool GnssReceiver::configureDynamicsModel(DynamicsModel _model)
 {
   // CFG-NAVSPG-DYNMODEL
@@ -644,6 +445,205 @@ bool GnssReceiver::enableUsb(bool _enable)
 {
   // CFG-USB-ENABLED
   return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::USB, 0x01, _enable);
+}
+
+bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
+{
+  constexpr char kNotImplemented[] = "Not implemented.\n";
+  constexpr char kNotReceivable[] = "Not receivable.\n";
+
+  struct MsgOutIds
+  {
+    uint16_t spi;
+    uint16_t uart1;
+  } msgout_ids;
+
+  switch (_cls) {
+    case UbxClass::ACK: {
+      std::cerr << kNotReceivable;
+      return false;
+    }
+    case UbxClass::CFG: {
+      std::cerr << kNotReceivable;
+      return false;
+    }
+    case UbxClass::INF: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::LOG: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::MGA: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::MON: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::NAV: {
+      switch (static_cast<UbxNavId>(_id)) {
+        case UbxNavId::CLOCK:
+          msgout_ids = { 0x069, 0x066 };  // CFG-MSGOUT-UBX_NAV_CLOCK: SPI, UART1
+          break;
+        case UbxNavId::COV:
+          msgout_ids = { 0x087, 0x084 };  // CFG-MSGOUT-UBX_NAV_COV: SPI, UART1
+          break;
+        case UbxNavId::DOP:
+          msgout_ids = { 0x03C, 0x039 };  // CFG-MSGOUT-UBX_NAV_DOP: SPI, UART1
+          break;
+        case UbxNavId::EOE:
+          msgout_ids = { 0x163, 0x160 };  // CFG-MSGOUT-UBX_NAV_EOE: SPI, UART1
+          break;
+        case UbxNavId::GEOFENCE:
+          msgout_ids = { 0x0A5, 0x0A2 };  // CFG-MSGOUT-UBX_NAV_GEOFENCE: SPI, UART1
+          break;
+        case UbxNavId::HPPOSECEF:
+          msgout_ids = { 0x032, 0x02F };  // CFG-MSGOUT-UBX_NAV_HPPOSECEF: SPI, UART1
+          break;
+        case UbxNavId::HPPOSLLH:
+          msgout_ids = { 0x037, 0x034 };  // CFG-MSGOUT-UBX_NAV_HPPOSLLH: SPI, UART1
+          break;
+        case UbxNavId::ODO:
+          msgout_ids = { 0x082, 0x07F };  // CFG-MSGOUT-UBX_NAV_ODO: SPI, UART1
+          break;
+        case UbxNavId::ORB:
+          msgout_ids = { 0x014, 0x011 };  // CFG-MSGOUT-UBX_NAV_ORB: SPI, UART1
+          break;
+        case UbxNavId::PL:
+          msgout_ids = { 0x419, 0x416 };  // CFG-MSGOUT-UBX_NAV_PL: SPI, UART1
+          break;
+        case UbxNavId::POSECEF:
+          msgout_ids = { 0x028, 0x025 };  // CFG-MSGOUT-UBX_NAV_POSECEF: SPI, UART1
+          break;
+        case UbxNavId::POSLLH:
+          msgout_ids = { 0x02D, 0x02A };  // CFG-MSGOUT-UBX_NAV_POSLLH: SPI, UART1
+          break;
+        case UbxNavId::PVT:
+          msgout_ids = { 0x00A, 0x007 };  // CFG-MSGOUT-UBX_NAV_PVT: SPI, UART1
+          break;
+        case UbxNavId::RELPOSNED:
+          msgout_ids = { 0x091, 0x08E };  // CFG-MSGOUT-UBX_NAV_RELPOSNED: SPI, UART1
+          break;
+        case UbxNavId::RESETODO:
+          std::cerr << kNotReceivable;
+          return false;
+        case UbxNavId::SAT:
+          msgout_ids = { 0x019, 0x016 };  // CFG-MSGOUT-UBX_NAV_SAT: SPI, UART1
+          break;
+        case UbxNavId::SBAS:
+          msgout_ids = { 0x06E, 0x06B };  // CFG-MSGOUT-UBX_NAV_SBAS: SPI, UART1
+          break;
+        case UbxNavId::SIG:
+          msgout_ids = { 0x349, 0x346 };  // CFG-MSGOUT-UBX_NAV_SIG: SPI, UART1
+          break;
+        case UbxNavId::SLAS:
+          msgout_ids = { 0x33A, 0x337 };  // CFG-MSGOUT-UBX_NAV_SLAS: SPI, UART1
+          break;
+        case UbxNavId::STATUS:
+          msgout_ids = { 0x01E, 0x01B };  // CFG-MSGOUT-UBX_NAV_STATUS: SPI, UART1
+          break;
+        case UbxNavId::SVIN:
+          msgout_ids = { 0x08C, 0x089 };  // CFG-MSGOUT-UBX_NAV_SVIN: SPI, UART1
+          break;
+        case UbxNavId::TIMEBDS:
+          msgout_ids = { 0x055, 0x052 };  // CFG-MSGOUT-UBX_NAV_TIMEBDS: SPI, UART1
+          break;
+        case UbxNavId::TIMEGAL:
+          msgout_ids = { 0x05A, 0x057 };  // CFG-MSGOUT-UBX_NAV_TIMEGAL: SPI, UART1
+          break;
+        case UbxNavId::TIMEGLO:
+          msgout_ids = { 0x050, 0x04D };  // CFG-MSGOUT-UBX_NAV_TIMEGLO: SPI, UART1
+          break;
+        case UbxNavId::TIMEGPS:
+          msgout_ids = { 0x04B, 0x048 };  // CFG-MSGOUT-UBX_NAV_TIMEGPS: SPI, UART1
+          break;
+        case UbxNavId::TIMELS:
+          msgout_ids = { 0x064, 0x061 };  // CFG-MSGOUT-UBX_NAV_TIMELS: SPI, UART1
+          break;
+        case UbxNavId::TIMEQZSS:
+          msgout_ids = { 0x38A, 0x387 };  // CFG-MSGOUT-UBX_NAV_TIMEQZSS: SPI, UART1
+          break;
+        case UbxNavId::TIMEUTC:
+          msgout_ids = { 0x05F, 0x05C };  // CFG-MSGOUT-UBX_NAV_TIMEUTC: SPI, UART1
+          break;
+        case UbxNavId::VELECEF:
+          msgout_ids = { 0x041, 0x03E };  // CFG-MSGOUT-UBX_NAV_VELECEF: SPI, UART1
+          break;
+        case UbxNavId::VELNED:
+          msgout_ids = { 0x046, 0x043 };  // CFG-MSGOUT-UBX_NAV_VELNED: SPI, UART1
+          break;
+        default:
+          std::cerr << kNotImplemented;  // TODO
+          return false;
+      }
+
+      break;
+    }
+    case UbxClass::NAV2: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::RXM: {
+      switch (static_cast<UbxRxmId>(_id)) {
+        case UbxRxmId::RTCM:
+          msgout_ids = { 0x26C, 0x269 };  // CFG-MSGOUT-UBX_RXM_RTCM: SPI, UART1
+          break;
+        case UbxRxmId::COR:
+        case UbxRxmId::MEASX:
+        case UbxRxmId::PMP:
+        case UbxRxmId::PMREQ:
+        case UbxRxmId::QZSSL6:
+        case UbxRxmId::RAWX:
+        case UbxRxmId::RLM:
+        case UbxRxmId::SFRBX:
+        case UbxRxmId::SPARTN:
+        case UbxRxmId::SPARTNKEY:
+        default:
+          std::cerr << kNotImplemented;  // TODO
+          return false;
+      }
+
+      break;
+    }
+    case UbxClass::SEC: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::TIM: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    case UbxClass::UPD: {
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    }
+    default: {
+      std::cerr << "Invalid UBX class type: " << std::hex << static_cast<int>(_cls) << '\n';
+      return false;
+    }
+  }
+
+  uint16_t item_id;
+
+  switch (transport_->interface()) {
+    case UbxTransport::Interface::SPI:
+      item_id = msgout_ids.spi;
+      break;
+    case UbxTransport::Interface::UART:
+      item_id = msgout_ids.uart1;
+      break;
+    default:
+      return false;
+  }
+
+  CfgValSet<uint8_t, 1> cfg;
+  cfg.data[0].key = configKeyID(CfgSize::ONE_BYTE, CfgGroup::MSGOUT, item_id);
+  cfg.data[0].value = _enable ? 1 : 0;  // Maximum rate if enabled.
+
+  return configure(UbxCfgId::VALSET, &cfg, sizeof(cfg));
 }
 
 template <typename T>
