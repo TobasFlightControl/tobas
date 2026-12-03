@@ -4,6 +4,7 @@
 #include <tobas_kdl_msgs_adapter/accel_stamped.hpp>
 #include <tobas_kdl_msgs_adapter/wrench_stamped.hpp>
 #include <tobas_msgs/msg/arming.hpp>
+#include <tobas_msgs/msg/fixed_wing_setpoint.hpp>
 #include <tobas_msgs/msg/latency.hpp>
 #include <tobas_msgs/msg/message.hpp>
 #include <tobas_msgs/msg/rotor_liveliness_array.hpp>
@@ -22,6 +23,7 @@ void RosbagRecorderNode::registerStateSubscribers()
   addStandardMsgSub<tobas_msgs::msg::RotorLivelinessArray>(topic::kRotorLiv);
   addTypeAdaptedMsgSub<tobas_msgs::OdometryWithCovarianceStamped>(odom_cov_, topic::kOdometry);
   addTypeAdaptedMsgSub<tobas_msgs::OdometryStamped>(odom_, topic::kTrajSetpoint);
+  addStandardMsgSub<tobas_msgs::msg::FixedWingSetpoint>(topic::kFwTrajSetpoint);
   addStandardMsgSub<tobas_msgs::msg::Latency>(topic::kImuSamplingTime);
   addStandardMsgSub<tobas_msgs::msg::Latency>(topic::kControlLatency);
   addStandardMsgSub<tobas_msgs::msg::Arming>(topic::kArming);
