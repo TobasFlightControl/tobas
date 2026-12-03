@@ -5,6 +5,8 @@
 #include <tobas_std_tools/range.hpp>
 
 #include <tobas_command_msgs/msg/vel_roll_side_slip_mode.hpp>
+#include <tobas_debug_msgs/msg/vtol_controller_feedback.hpp>
+#include <tobas_msgs/msg/fixed_wing_setpoint.hpp>
 
 #include "tobas_y_axis_tilt_vtol_controller/backward_transition_trajectory.hpp"
 #include "tobas_y_axis_tilt_vtol_controller/forward_transition_trajectory.hpp"
@@ -38,6 +40,9 @@ public:
     double& side_slip,
     double& thrust,
     double& thrust_angle);
+  void fillFeedbackMsgs(
+    tobas_msgs::msg::FixedWingSetpoint::UniquePtr& fw_setpoint,
+    tobas_debug_msgs::msg::VtolControllerFeedback::UniquePtr& vtol_feedback);
 
   void setCruiseVelocity(const double& cruise_velocity);   // [m/s]
   void setMinTransitionTime(const double& time);           // [s]
@@ -51,6 +56,11 @@ private:
   CommandType last_command_type_;
   ForwardTransitionTrajectory forward_transition_traj_;
   BackwardTransitionTrajectory backward_transition_traj_;
+  double tar_vel_x_;
+  double tar_vel_z_;
+  double tar_acc_x_;
+  double tar_acc_z_;
+  kdl::Vector cur_vel_YW_;
 
   // Config
   TranslationalEoM& trans_eom_;

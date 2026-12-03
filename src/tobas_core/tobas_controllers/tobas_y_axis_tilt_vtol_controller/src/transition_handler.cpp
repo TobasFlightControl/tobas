@@ -107,14 +107,26 @@ void TransitionHandler::solveForwardFlight(
   _side_slip = _cmd->side_slip;
   // Compute target acc
   const auto cur_time = _cmd->header.stamp;
-  const auto tar_vel_x = forward_transition_traj_.calcTargetVx(cur_time) + _cmd->vel_x;
-  const auto cur_vel_YW = calcVelYW(_cur_vel_G, _cur_rot);
-  const auto tar_acc_x = hor_wn_ * (tar_vel_x - cur_vel_YW.x()) + forward_transition_traj_.calcTargetAccx(cur_time);
-  const auto tar_vel_z = _cmd->vel_z;
-  const auto tar_acc_z = ver_wn_ * (tar_vel_z - cur_vel_YW.z());
+  tar_vel_x_ = forward_transition_traj_.calcTargetVx(cur_time) + _cmd->vel_x;
+  cur_vel_YW_ = calcVelYW(_cur_vel_G, _cur_rot);
+  tar_acc_x_ = hor_wn_ * (tar_vel_x_ - cur_vel_YW_.x()) + forward_transition_traj_.calcTargetAccx(cur_time);
+  tar_vel_z_ = _cmd->vel_z;
+  tar_acc_z_ = ver_wn_ * (tar_vel_z_ - cur_vel_YW_.z());
   // Compute target thrust and pitch.
   // 並進運動の方程式をx, z軸に関して解く tilt角は拘束
-  trans_eom_.solveXZDynamics(tar_acc_x, tar_acc_z, _thrust_angle, _cur_rot, cur_vel_YW, _pitch, _thrust);
+  trans_eom_.solveXZDynamics(tar_acc_x_, tar_acc_z_, _thrust_angle, _cur_rot, cur_vel_YW_, _pitch, _thrust);
+}
+
+void TransitionHandler::fillFeedbackMsgs(
+  tobas_msgs::msg::FixedWingSetpoint::UniquePtr& fw_setpoint,
+  tobas_debug_msgs::msg::VtolControllerFeedback::UniquePtr& vtol_feedback)
+{
+  fw_setpoint->vel_x = tar_vel_x_;
+  fw_setpoint->vel_z = tar_vel_z_;
+  fw_setpoint->acc_x = tar_acc_x_;
+  fw_setpoint->acc_z = tar_acc_z_;
+  vtol_feedback->vel_x = cur_vel_YW_.x();
+  vtol_feedback->vel_z = cur_vel_YW_.z();
 }
 
 void TransitionHandler::solveBackwardTransition(
@@ -131,12 +143,14 @@ void TransitionHandler::solveBackwardTransition(
   _roll = _cmd->roll;
   _side_slip = _cmd->side_slip;
   // Compute target acc
-  const auto cur_vel_YW = calcVelYW(_cur_vel_G, _cur_rot);
-  const auto tar_vel_z = _cmd->vel_z;
-  const auto tar_acc_z = ver_wn_ * (tar_vel_z - cur_vel_YW.z());
+  cur_vel_YW_ = calcVelYW(_cur_vel_G, _cur_rot);
+  tar_vel_x_ = NAN;
+  tar_acc_x_ = NAN;
+  tar_vel_z_ = _cmd->vel_z;
+  tar_acc_z_ = ver_wn_ * (tar_vel_z_ - cur_vel_YW_.z());
   // Compute target thrust and pitch
   // 並進運動の方程式をz軸だけに関して解く tilt角は拘束
-  trans_eom_.solveZDynamics(tar_acc_z, _thrust_angle, _cur_rot, cur_vel_YW, _pitch, _thrust);
+  trans_eom_.solveZDynamics(tar_acc_z_, _thrust_angle, _cur_rot, cur_vel_YW_, _pitch, _thrust);
 }
 
 kdl::Vector TransitionHandler::calcVelYW(const kdl::Vector& _vel_G, const kdl::Rotation& _rot)

@@ -30,10 +30,12 @@
 #include <tobas_command_msgs_adapter/accel_pitch_yaw.hpp>
 #include <tobas_command_msgs_adapter/angle_throttle_vector.hpp>
 #include <tobas_command_msgs_adapter/pos_vel_acc_pitch_yaw.hpp>
+#include <tobas_debug_msgs/msg/vtol_controller_feedback.hpp>
 #include <tobas_debug_msgs_adapter/multicopter_controller_feedback.hpp>
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
 #include <tobas_msgs/msg/arming.hpp>
+#include <tobas_msgs/msg/fixed_wing_setpoint.hpp>
 #include <tobas_msgs/msg/fluid_pressure.hpp>
 #include <tobas_msgs/msg/joint_command_array.hpp>
 #include <tobas_msgs/msg/rotor_thrust_array.hpp>
@@ -125,7 +127,9 @@ private:
   ros2::PublisherPtr<tobas_msgs::msg::RotorThrustArray> tar_thrusts_pub_;
   ros2::PublisherPtr<tobas_msgs::msg::JointCommandArray> tar_angles_pub_;
   ros2::PublisherPtr<tobas_msgs::OdometryStamped> setpoint_pub_;
+  ros2::PublisherPtr<tobas_msgs::msg::FixedWingSetpoint> fw_setpoint_pub_;
   ros2::PublisherPtr<tobas_debug_msgs::MulticopterControllerFeedback> feedback_pub_;
+  ros2::PublisherPtr<tobas_debug_msgs::msg::VtolControllerFeedback> vtol_feedback_pub_;
 
   // Subscribers
   ros2::SubscriberPtr<Drone> drone_sub_;
@@ -222,7 +226,9 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   tar_thrusts_pub_ = createPublisher<tobas_msgs::msg::RotorThrustArray>(topic::kRotorThrustsCmd);
   tar_angles_pub_ = createPublisher<tobas_msgs::msg::JointCommandArray>(topic::kJointPosCmd);
   setpoint_pub_ = createPublisher<tobas_msgs::OdometryStamped>(topic::kTrajSetpoint);
+  fw_setpoint_pub_ = createPublisher<tobas_msgs::msg::FixedWingSetpoint>(topic::kFwTrajSetpoint);
   feedback_pub_ = createPublisher<tobas_debug_msgs::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
+  vtol_feedback_pub_ = createPublisher<tobas_debug_msgs::msg::VtolControllerFeedback>(topic::kVtolCtrlFeedback);
 
   // Register subscribers.
   drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
@@ -456,10 +462,20 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   auto setpoint = std::make_unique<tobas_msgs::OdometryStamped>();
   setpoint->header.stamp = cur_time;
   setpoint->odom.setNaN();
+  auto fw_setpoint = std::make_unique<tobas_msgs::msg::FixedWingSetpoint>();
+  fw_setpoint->header.stamp = cur_time;
+  fw_setpoint->vel_x = NAN;
+  fw_setpoint->vel_z = NAN;
+  fw_setpoint->acc_x = NAN;
+  fw_setpoint->acc_z = NAN;
+  fw_setpoint->beta = NAN;
+  fw_setpoint->beta_dot = NAN;
 
   // Create the feedback message.
   auto feedback = std::make_unique<tobas_debug_msgs::MulticopterControllerFeedback>();
   feedback->header.stamp = cur_time;
+  auto vtol_feedback = std::make_unique<tobas_debug_msgs::msg::VtolControllerFeedback>();
+  vtol_feedback->header.stamp = cur_time;
 
   // Aliases.
   const auto& cur_pos_W = _odom_flu->odom.odom.frame.p;
@@ -478,6 +494,9 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
                       angleOfSideSlip(cur_vel_G_frd.x(), cur_vel_G_frd.y(), cur_vel_G_frd.z()) :
                       0.0;
   beta_dot_filter_.update(beta, dt);
+  vtol_feedback->alpha = angleOfAttack(cur_vel_G_frd.x(), cur_vel_G_frd.z());
+  vtol_feedback->beta = beta;
+  vtol_feedback->beta_dot = beta_dot_filter_.getValue();
 
   // multicopter like
   if (multicopter_pos_cmd_) {
@@ -555,6 +574,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
       tar_roll_pitch_sideslip_->side_slip,
       thrust_,
       thrust_angle_);
+    transition_handler_.fillFeedbackMsgs(fw_setpoint, vtol_feedback);
   }
 
   // Attitude controller.
@@ -684,6 +704,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     // Fill the feedback message.
     setpoint->odom.frame.M =
       kdl::Euler(tar_roll_pitch_sideslip_->roll, tar_roll_pitch_sideslip_->pitch, 0.0).toRotation();
+    fw_setpoint->beta = tar_roll_pitch_sideslip_->side_slip;
 
     // Angular velocity controller
     if (!tar_dgyro_) {
@@ -703,6 +724,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
 
     // Fill the feedback message.
     setpoint->odom.twist.rot = *tar_gyro_;
+    fw_setpoint->beta_dot = tar_dgyro_->z();
   }
 
   if (tar_dgyro_) {
@@ -764,6 +786,10 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
       tar_joint_angles_->commands.back().data =
         std::clamp(mixer_result->cs_deflections(idx), joint.lower_limit, joint.upper_limit);
     }
+
+    // Fill the feedback messages
+    vtol_feedback->thrust = thrust_;
+    vtol_feedback->thrust_angle = thrust_angle_;
   }
 
   // Publish commands (including manual control commands)
@@ -776,7 +802,9 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
 
   // Publish the feedback message.
   setpoint_pub_->publish(std::move(setpoint));
+  fw_setpoint_pub_->publish(std::move(fw_setpoint));
   feedback_pub_->publish(std::move(feedback));
+  vtol_feedback_pub_->publish(std::move(vtol_feedback));
 }
 
 void ControllerNode::multicopterPosCmdCb(const tobas_command_msgs::PosVelAccPitchYaw::ConstSharedPtr& _cmd)

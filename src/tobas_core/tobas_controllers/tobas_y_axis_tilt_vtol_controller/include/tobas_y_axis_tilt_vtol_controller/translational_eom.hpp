@@ -14,8 +14,6 @@ namespace y_axis_tilt_vtol
 {
 class TranslationalEoM
 {
-  static constexpr double kMinVerticalForcePerMass = 1.0;  // [m/s^2]
-
 public:
   explicit TranslationalEoM(const Drone& _drone, const kdl::Tree& _tree);
 

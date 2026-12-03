@@ -12,10 +12,13 @@
 
 #include "tobas_y_axis_tilt_vtol_controller/constants.hpp"
 
-namespace tobas
+namespace tobas::y_axis_tilt_vtol
 {
-namespace y_axis_tilt_vtol
+namespace
 {
+constexpr double kMinVerticalForcePerMass = 1.0;  // [m/s^2]
+}  // namespace
+
 TranslationalEoM::TranslationalEoM(const Drone& _drone, const kdl::Tree& _tree)
   : drone_(_drone), mass_holder_(_tree), grav_W_(0, 0, -st::kGravity)
 {
@@ -265,5 +268,4 @@ Eigen::Matrix2d TranslationalEoM::dforwardDynamics(
   dfdx.col(1) = dfdthrust;
   return dfdx;
 }
-}  // namespace y_axis_tilt_vtol
-}  // namespace tobas
+}  // namespace tobas::y_axis_tilt_vtol

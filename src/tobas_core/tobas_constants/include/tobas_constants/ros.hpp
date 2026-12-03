@@ -28,6 +28,7 @@ static constexpr char kRotorLiv[] = "rotor_liveliness";
 static constexpr char kJointStates[] = "joint_states_2";
 static constexpr char kOdometry[] = "odom";
 static constexpr char kTrajSetpoint[] = "trajectory_setpoint";
+static constexpr char kFwTrajSetpoint[] = "fixed_wing_trajectory_setpoint";
 static constexpr char kExternalPose[] = "external_pose";
 static constexpr char kMagRef[] = "magnetic_field_ref";
 static constexpr char kGnssOrigin[] = "gnss_origin";
@@ -85,6 +86,7 @@ static constexpr char kEffCtrlLS[] = "joint_effort_controller/target_link_states
 static constexpr char kObsvFeedback[] = "feedback/observer";
 static constexpr char kMRCtrlFeedback[] = "feedback/multirotor_controller";
 static constexpr char kFWCtrlFeedback[] = "feedback/fixed_wing_controller";
+static constexpr char kVtolCtrlFeedback[] = "feedback/vtol_controller";
 }  // namespace topic
 
 namespace service
