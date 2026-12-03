@@ -72,8 +72,8 @@ bool UbloxDriverNode::initialize()
     return false;
   }
 
-  is_received_[ublox::GnssReceiver::NAV_PVT] = false;
-  is_received_[ublox::GnssReceiver::NAV_COV] = false;
+  is_received_[ublox::GnssReceiver::UbxNavId::PVT] = false;
+  is_received_[ublox::GnssReceiver::UbxNavId::COV] = false;
 
   gnss_pub_ = createPublisher<tobas_msgs::Gnss>(topic::kGnss);
 
@@ -94,7 +94,7 @@ bool UbloxDriverNode::initialize()
 
 bool UbloxDriverNode::configure()
 {
-  if (!gnss_.configureDynamicsModel(ublox::GnssReceiver::AIRBORNE_2G)) {
+  if (!gnss_.configureDynamicsModel(ublox::GnssReceiver::DynamicsModel::AIRBORNE_2G)) {
     TOBAS_ERROR("Failed to configure dynamics model.");
     return false;
   }
@@ -128,11 +128,11 @@ bool UbloxDriverNode::configure()
   }
 
   // Enable messages.
-  if (!gnss_.enableMessage(ublox::GnssReceiver::CLASS_NAV, ublox::GnssReceiver::NAV_PVT, true)) {
+  if (!gnss_.enableMessage(ublox::GnssReceiver::UbxNavId::PVT, true)) {
     TOBAS_ERROR("Failed to enable NAV_PVT message.");
     return false;
   }
-  if (!gnss_.enableMessage(ublox::GnssReceiver::CLASS_NAV, ublox::GnssReceiver::NAV_COV, true)) {
+  if (!gnss_.enableMessage(ublox::GnssReceiver::UbxNavId::COV, true)) {
     TOBAS_ERROR("Failed to enable NAV_COV message.");
     return false;
   }
@@ -200,23 +200,23 @@ void UbloxDriverNode::mainTimerCb()
     return;
   }
 
-  if (gnss_.latestClass() != ublox::GnssReceiver::CLASS_NAV) {
+  if (gnss_.latestClass() != ublox::GnssReceiver::UbxClass::NAV) {
     warnUnnecessaryUbxMessage();
     return;
   }
 
-  switch (gnss_.latestId()) {
-    case ublox::GnssReceiver::NAV_PVT:
-      pvt_.decode(gnss_.payload());
-      is_received_.at(ublox::GnssReceiver::NAV_PVT) = true;
-      break;
-    case ublox::GnssReceiver::NAV_COV:
-      cov_.decode(gnss_.payload());
-      is_received_.at(ublox::GnssReceiver::NAV_COV) = true;
-      break;
-    default:
-      warnUnnecessaryUbxMessage();
-      return;
+  const auto id = static_cast<ublox::GnssReceiver::UbxNavId>(gnss_.latestId());
+  if (id == ublox::GnssReceiver::UbxNavId::PVT) {
+    pvt_.decode(gnss_.payload());
+    is_received_.at(id) = true;
+  }
+  else if (id == ublox::GnssReceiver::UbxNavId::COV) {
+    cov_.decode(gnss_.payload());
+    is_received_.at(id) = true;
+  }
+  else {
+    warnUnnecessaryUbxMessage();
+    return;
   }
 
   // Publish after all messages have been updated.

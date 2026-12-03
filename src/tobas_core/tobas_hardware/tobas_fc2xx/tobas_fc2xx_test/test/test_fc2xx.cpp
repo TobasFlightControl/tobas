@@ -17,9 +17,11 @@
 using namespace std::chrono_literals;
 namespace ch = std::chrono;
 
+namespace tobas
+{
 bool testBattImu()
 {
-  tobas::t2::PwmBattImu driver;
+  t2::PwmBattImu driver;
 
   if (!driver.initialize("/dev/spidev0.1")) {
     std::cerr << "Failed to initialize ADC.\n";
@@ -32,7 +34,7 @@ bool testBattImu()
   double ax, ay, az;
   double gx, gy, gz;
   double dgx, dgy, dgz;
-  tobas::tim::Rate rate(5ms);
+  tim::Rate rate(5ms);
 
   for (int _ = 0; _ < 200; ++_) {
     if (!driver.transfer()) {
@@ -61,7 +63,7 @@ bool testBattImu()
       std::cerr << "Abnormal current detected.\n";
       return false;
     }
-    if (std::hypot(ax, ay, az - tobas::st::kGravity) > 1.0) {
+    if (std::hypot(ax, ay, az - st::kGravity) > 1.0) {
       std::cerr << "Abnormal accel detected.\n";
       return false;
     }
@@ -78,7 +80,7 @@ bool testBattImu()
 
 bool testMagnetometer()
 {
-  tobas::stm::IIS2MDC mag;
+  stm::IIS2MDC mag;
 
   if (!mag.initialize("/dev/i2c-1")) {
     std::cerr << "Failed to initialize magnetometer.\n";
@@ -88,7 +90,7 @@ bool testMagnetometer()
   std::this_thread::sleep_for(200ms);
 
   double mx, my, mz;
-  tobas::tim::Rate rate(20ms);
+  tim::Rate rate(20ms);
 
   for (int _ = 0; _ < 50; ++_) {
     if (!mag.readMag(mx, my, mz)) {
@@ -111,7 +113,7 @@ bool testMagnetometer()
 
 bool testBarometer()
 {
-  tobas::stm::ILPS22QS baro;
+  stm::ILPS22QS baro;
 
   if (!baro.initialize("/dev/i2c-1")) {
     std::cerr << "Failed to initialize barometer.\n";
@@ -121,7 +123,7 @@ bool testBarometer()
   std::this_thread::sleep_for(200ms);
 
   double pres, temp;
-  tobas::tim::Rate rate(20ms);
+  tim::Rate rate(20ms);
 
   for (int _ = 0; _ < 50; ++_) {
     if (!baro.readPressure(pres)) {
@@ -155,7 +157,7 @@ bool testBarometer()
 
 bool testGnssReceiver()
 {
-  tobas::ublox::GnssReceiver gnss(std::make_unique<tobas::ublox::UbxTransportSpi>("/dev/spidev1.0"));
+  ublox::GnssReceiver gnss(std::make_unique<ublox::UbxTransportSpi>("/dev/spidev1.0"));
 
   if (!gnss.initialize()) {
     std::cerr << "Failed to initialize GNSS driver.\n";
@@ -176,29 +178,23 @@ bool testGnssReceiver()
     return false;
   }
 
-  // Enable messages.
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::CLASS_NAV, tobas::ublox::GnssReceiver::NAV_PVT, true)) {
+  // Enable NAV-PVT.
+  if (!gnss.enableMessage(ublox::GnssReceiver::UbxNavId::PVT, true)) {
     std::cerr << "Failed to enable NAV_PVT message.\n";
     return false;
   }
 
-  const auto start_time = ch::steady_clock::now();
-
-  while (ch::steady_clock::now() - start_time < 3s) {
+  // Wait for NAV-PVT.
+  const auto deadtime = ch::steady_clock::now() + 3s;
+  while (ch::steady_clock::now() < deadtime) {
     if (!gnss.update(true)) {
       std::cerr << "Failed to receive a GNSS message.\n";
       return false;
     }
-
-    if (gnss.latestClass() != tobas::ublox::GnssReceiver::CLASS_NAV) {
-      continue;
-    }
-
-    switch (gnss.latestId()) {
-      case tobas::ublox::GnssReceiver::NAV_PVT:
+    if (gnss.latestClass() == ublox::GnssReceiver::UbxClass::NAV) {
+      if (static_cast<ublox::GnssReceiver::UbxNavId>(gnss.latestId()) == ublox::GnssReceiver::UbxNavId::PVT) {
         return true;
-      default:
-        continue;
+      }
     }
   }
 
@@ -210,7 +206,7 @@ bool testSbus()
 {
   bool sbus_received = false;
 
-  tobas::SBUS sbus([&sbus_received](const tobas::SBUS::Packet&) { sbus_received = true; });
+  SBUS sbus([&sbus_received](const SBUS::Packet&) { sbus_received = true; });
 
   if (!sbus.initialize("/dev/ttyAMA0")) {
     std::cerr << "Failed to initialize S.BUS driver.\n";
@@ -230,12 +226,13 @@ bool testSbus()
   std::cerr << "Timeout before the first S.BUS package.\n";
   return false;
 }
+}  // namespace tobas
 
 int main()
 {
   // PM & IMU
   std::cout << "Testing PM & IMU...\n";
-  if (!testBattImu()) {
+  if (!tobas::testBattImu()) {
     std::cerr << "PM & IMU test failed.\n";
     return EXIT_FAILURE;
   }
@@ -243,7 +240,7 @@ int main()
 
   // Magnetometer
   std::cout << "Testing magnetometer...\n";
-  if (!testMagnetometer()) {
+  if (!tobas::testMagnetometer()) {
     std::cerr << "Magnetometer test failed.\n";
     return EXIT_FAILURE;
   }
@@ -251,7 +248,7 @@ int main()
 
   // Barometer
   std::cout << "Testing baro...\n";
-  if (!testBarometer()) {
+  if (!tobas::testBarometer()) {
     std::cerr << "Barometer test failed.\n";
     return EXIT_FAILURE;
   }
@@ -259,7 +256,7 @@ int main()
 
   // GNSS Receiver
   std::cout << "Testing GNSS receiver...\n";
-  if (!testGnssReceiver()) {
+  if (!tobas::testGnssReceiver()) {
     std::cerr << "GNSS receiver test failed.\n";
     return EXIT_FAILURE;
   }
@@ -267,7 +264,7 @@ int main()
 
   // S.BUS
   std::cout << "Testing S.BUS...\n";
-  if (!testSbus()) {
+  if (!tobas::testSbus()) {
     std::cerr << "S.BUS test failed.\n";
     return EXIT_FAILURE;
   }

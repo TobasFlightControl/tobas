@@ -4,6 +4,9 @@ Bu
 # Faroe Islands: ISO 3166-1 alpha-2 country code
 FO
 
+# UBX-CFG-MOT: motion detector configuration group
+MOT
+
 # Noise density
 nd
 
