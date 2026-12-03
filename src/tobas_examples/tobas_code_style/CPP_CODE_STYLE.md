@@ -116,7 +116,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
   1. All other functions, including static and non-static member functions and friend functions
   1. All other data members, including static and non-static data members
 - Avoid `friend` whenever possible, and interact with other code only through `public` members.
-- Use `= {}` for zero-initializing member variables.
+- Omit redundant initialization when a value is assigned before its first use or the default constructor already provides the required state.
+- Use `{}` when zero-initialization is required.
 
 ## Functions
 

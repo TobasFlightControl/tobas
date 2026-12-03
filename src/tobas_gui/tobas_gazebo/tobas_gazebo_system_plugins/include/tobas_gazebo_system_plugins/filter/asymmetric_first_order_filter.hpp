@@ -24,7 +24,7 @@ public:
 private:
   double time_const_up_ = INFINITY;
   double time_const_down_ = INFINITY;
-  T value_ = {};
+  T value_{};
 };
 
 template <typename T>

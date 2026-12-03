@@ -85,7 +85,7 @@ private:
   linux::I2Cdev i2c_;
 
   /** A signed 16-bit integer type is required to represent both positive and negative values. */
-  int16_t mag_buf_[3] = {};
+  int16_t mag_buf_[3];
 
   bool checkWhoAmI();
   bool configure();

@@ -130,7 +130,7 @@ ssize_t receiveResponse(int _fd, char* _buffer, size_t _size, Clock::time_point 
 bool resolveAddress(const std::string& _host, Clock::time_point _deadline, std::stop_token _stop, uint32_t& _address)
 {
   // Parse numeric IPv4 addresses directly to avoid an unnecessary DNS lookup.
-  in_addr numeric_address = {};
+  in_addr numeric_address;
   if (::inet_pton(AF_INET, _host.c_str(), &numeric_address) == 1) {
     _address = numeric_address.s_addr;
     return true;
@@ -151,7 +151,7 @@ bool resolveAddress(const std::string& _host, Clock::time_point _deadline, std::
   std::thread resolver(
     [request, _host]
     {
-      addrinfo hints = {};
+      addrinfo hints{};
       hints.ai_family = AF_INET;
       hints.ai_socktype = SOCK_STREAM;
       addrinfo* result = nullptr;
@@ -345,7 +345,7 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   std::stop_token _stop)
 {
   // Set the caster's IPv4 address and TCP port, resolving the hostname when necessary.
-  sockaddr_in server_address = {};
+  sockaddr_in server_address{};
   server_address.sin_family = AF_INET;
   server_address.sin_port = htons(_server_port);
   if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {

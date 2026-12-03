@@ -165,40 +165,40 @@ private:
 
   struct MagCompensation
   {
-    float offset_x = {};
-    float offset_y = {};
-    float offset_z = {};
-    float t_offs = {};
+    float offset_x;
+    float offset_y;
+    float offset_z;
+    float t_offs;
 
-    float sens_x = {};
-    float sens_y = {};
-    float sens_z = {};
-    float t_sens = {};
+    float sens_x;
+    float sens_y;
+    float sens_z;
+    float t_sens;
 
-    float tco_x = {};
-    float tco_y = {};
-    float tco_z = {};
+    float tco_x;
+    float tco_y;
+    float tco_z;
 
-    float tcs_x = {};
-    float tcs_y = {};
-    float tcs_z = {};
+    float tcs_x;
+    float tcs_y;
+    float tcs_z;
 
-    float t0 = 23.0f;
+    float t0;
 
-    float cross_x_y = {};
-    float cross_y_x = {};
-    float cross_z_x = {};
-    float cross_z_y = {};
+    float cross_x_y;
+    float cross_y_x;
+    float cross_z_x;
+    float cross_z_y;
   };
 
   struct PmuCmdStatus0
   {
-    uint8_t pmu_cmd_busy = {};
-    uint8_t odr_ovwr = {};
-    uint8_t avr_ovwr = {};
-    uint8_t pwr_mode_is_normal = {};
-    uint8_t cmd_is_illegal = {};
-    uint8_t pmu_cmd_value = {};
+    uint8_t pmu_cmd_busy;
+    uint8_t odr_ovwr;
+    uint8_t avr_ovwr;
+    uint8_t pwr_mode_is_normal;
+    uint8_t cmd_is_illegal;
+    uint8_t pmu_cmd_value;
   };
 
   bool enterSuspendMode();
@@ -261,11 +261,11 @@ private:
   float compensateZ(float _x, float _y, float _z, float _temperature) const;
 
   linux::I2Cdev i2c_;
-  uint16_t otp_data_[32]{};
-  MagCompensation mag_comp_{};
+  uint16_t otp_data_[32];
+  MagCompensation mag_comp_;
   uint8_t raw_data_[MAG_TEMP_DATA_LEN];
   RawMagData raw_;
-  uint8_t axis_en_ = {};
+  uint8_t axis_en_;
   ODR odr_ = ODR_100Hz;
   Averaging averaging_ = AVG_4;
 };

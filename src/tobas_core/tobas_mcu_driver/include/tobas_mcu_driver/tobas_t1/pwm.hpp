@@ -23,8 +23,8 @@ public:
 
 private:
   linux::SPIdev spi_;
-  uint16_t tx_buf_[kChannelSize + 2] = {};
-  uint16_t rx_buf_[kChannelSize + 2] = {};
+  uint16_t tx_buf_[kChannelSize + 2]{};
+  uint16_t rx_buf_[kChannelSize + 2];
 
   algo::CRC32Left crc_;
 };

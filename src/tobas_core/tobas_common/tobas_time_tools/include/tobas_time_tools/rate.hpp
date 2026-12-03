@@ -20,7 +20,7 @@ public:
   void setInterval(const std::chrono::microseconds& _period);
 
 private:
-  std::chrono::microseconds period_ = {};
+  std::chrono::microseconds period_{};
   std::chrono::steady_clock::time_point last_time_;
 };
 }  // namespace tobas::tim

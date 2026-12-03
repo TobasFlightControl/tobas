@@ -20,9 +20,9 @@ struct Network
   /** Fixed IP address configuration */
   struct Manual
   {
-    uint32_t address = {};      ///< e.g. 192.168.3.5
-    uint8_t prefix = {};        ///< e.g. /24
-    uint32_t gateway = {};      ///< e.g. 192.168.3.1
+    uint32_t address{};         ///< e.g. 192.168.3.5
+    uint8_t prefix{};           ///< e.g. /24
+    uint32_t gateway{};         ///< e.g. 192.168.3.1
     std::vector<uint32_t> dns;  ///< e.g. 192.168.3.1, 1.1.1.1
   } manual;
 };

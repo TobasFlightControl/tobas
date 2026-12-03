@@ -241,7 +241,7 @@ bool BMM350::applyConfiguration()
 
 bool BMM350::magneticResetAndWait()
 {
-  PmuCmdStatus0 status{};
+  PmuCmdStatus0 status;
   bool restore_normal = false;
 
   if (!getPmuCmdStatus0(status)) {
@@ -463,7 +463,7 @@ bool BMM350::readRawMagData(RawMagData& _raw)
 bool BMM350::readBytesWithDummy(uint8_t _reg_addr, size_t _length, uint8_t* _rx)
 {
   constexpr size_t kDummyBytes = 2;
-  uint8_t raw[MAG_TEMP_DATA_LEN + kDummyBytes] = {};
+  uint8_t raw[MAG_TEMP_DATA_LEN + kDummyBytes];
 
   if (!i2c_.readBytes(_reg_addr, _length + kDummyBytes, raw)) {
     return false;

@@ -52,8 +52,8 @@ private:
 
   linux::SPIdev spi_;
 
-  uint16_t tx_buf_[kPacketLength] = {};
-  uint16_t rx_buf_[kPacketLength] = {};
+  uint16_t tx_buf_[kPacketLength]{};
+  uint16_t rx_buf_[kPacketLength];
 
   algo::CRC32Left crc_;
 

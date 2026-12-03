@@ -177,7 +177,7 @@ std::string VideoDev::FCC2S(uint32_t _val)
 
 bool VideoDev::checkCapability()
 {
-  v4l2_capability cap = {};
+  v4l2_capability cap;
   if (ioctl(fd_, VIDIOC_QUERYCAP, &cap) < 0) {
     std::cerr << "Failed to query capability.\n";
     return false;
@@ -195,7 +195,7 @@ bool VideoDev::checkCapability()
 
 bool VideoDev::requestDeviceBuffer()
 {
-  v4l2_requestbuffers req = {};
+  v4l2_requestbuffers req{};
   req.count = kBufferSize;
   req.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   req.memory = V4L2_MEMORY_MMAP;
@@ -219,7 +219,7 @@ bool VideoDev::mapBuffer()
     return false;
   }
   for (uint32_t i = 0; i < kBufferSize; ++i) {
-    v4l2_buffer buf = {};
+    v4l2_buffer buf{};
     buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     buf.memory = V4L2_MEMORY_MMAP;
     buf.index = i;
@@ -236,7 +236,7 @@ bool VideoDev::mapBuffer()
 
 bool VideoDev::enqueue(uint32_t _i)
 {
-  v4l2_buffer buf = {};
+  v4l2_buffer buf{};
   buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   buf.memory = V4L2_MEMORY_MMAP;
   buf.index = _i;
@@ -282,7 +282,7 @@ int VideoDev::dequeue()
     std::cerr << "Start stream before getting image.\n";
     return -1;
   }
-  v4l2_buffer buf = {};
+  v4l2_buffer buf{};
   buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   buf.memory = V4L2_MEMORY_MMAP;
   if (ioctl(fd_, VIDIOC_DQBUF, &buf) < 0) {
@@ -294,7 +294,7 @@ int VideoDev::dequeue()
 
 bool VideoDev::setImgFormat(const char* _pixel_format, uint32_t _width, uint32_t _height)
 {
-  v4l2_format fmt_request = {};
+  v4l2_format fmt_request{};
   fmt_request.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   if (ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to get image format.\n";
@@ -329,7 +329,7 @@ bool VideoDev::setImgFormat(const char* _pixel_format, uint32_t _width, uint32_t
 
 bool VideoDev::requestImgFormat()
 {
-  v4l2_format fmt_request = {};
+  v4l2_format fmt_request{};
   fmt_request.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   if (ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to get image format.\n";

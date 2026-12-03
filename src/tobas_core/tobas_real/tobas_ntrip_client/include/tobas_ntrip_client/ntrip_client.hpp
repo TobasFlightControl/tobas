@@ -68,7 +68,7 @@ private:
 
   int socket_ = -1;
   std::atomic<Status> status_ = Status::kDisconnected;
-  char recv_buf_[kChunkSize] = {};  ///< Buffer for received data, parsed after moving to the deque
+  char recv_buf_[kChunkSize];       ///< Buffer for received data, parsed after moving to the deque
   std::deque<uint8_t> recv_deque_;  ///< Received data, pushed at the back and popped from the front
   RtcmScanner scanner_;
   std::jthread initialize_thread_;

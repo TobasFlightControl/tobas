@@ -335,7 +335,7 @@ private:
       FLASH = 0b100,
     } const layers = CfgLayer::RAM;
 
-    const uint8_t reserved1[2] = {};  ///< Reserved
+    const uint8_t reserved1[2]{};  ///< Reserved
 
     CfgData<ValueType> data[N];  ///< Configuration data
   };

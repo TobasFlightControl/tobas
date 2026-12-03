@@ -53,7 +53,7 @@ private:
   const std::string spi_device_;
 
   t2::PwmBattImu driver_;
-  uint16_t pwm_periods_[t2::PwmBattImu::kPwmChannels] = {};
+  uint16_t pwm_periods_[t2::PwmBattImu::kPwmChannels]{};
   clock::time_point last_comm_time_;
 
   ros2::PublisherPtr<tobas_msgs::msg::Battery> batt_pub_;

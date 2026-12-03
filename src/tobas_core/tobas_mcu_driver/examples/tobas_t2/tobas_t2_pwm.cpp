@@ -34,7 +34,7 @@ int main(int _argc, char* _argv[])
     return EXIT_FAILURE;
   }
 
-  uint16_t periods[tobas::t2::PwmBattImu::kPwmChannels] = {};
+  uint16_t periods[tobas::t2::PwmBattImu::kPwmChannels]{};
   periods[channel] = period;
 
   std::cout << "Commanding the PWM period...\n";
