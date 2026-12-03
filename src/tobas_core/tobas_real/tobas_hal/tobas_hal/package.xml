@@ -1,0 +1,17 @@
+<package format="3">
+  <name>tobas_hal</name>
+  <version>2.18.0</version>
+  <description>Aggregation package for Tobas flight-controller hardware drivers.</description>
+  <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
+  <license>GPL-3.0-or-later</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>tobas_fc1xx</exec_depend>
+  <exec_depend>tobas_fc2xx</exec_depend>
+  <exec_depend>tobas_hal_common</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
