@@ -533,29 +533,4 @@ struct NAV_VELNED : public Payload
   void decode(const uint8_t* _p) override;
   void print(std::ostream& _os) const override;
 };
-
-struct RXM_RTCM : public Payload
-{
-  uint8_t version;  ///< Message version (0x02 for this version)
-
-  // flags: RTCM input status flags
-  /**
-   * 0 when RTCM message received and passed CRC check,
-   * 1 when failed, in which case refStation and msgType might be corrupted and misleading.
-   */
-  bool crcFailed;
-  enum MessageUsage : uint8_t
-  {
-    UNKNOWN = 0,   ///< do not know
-    NOT_USED = 1,  ///< not used
-    USED = 2,      ///< RTCM message used successfully by the receiver
-  } msgUsed;
-
-  uint16_t subType;     ///< Message subtype, only applicable to u-blox proprietary RTCM message 4072
-  uint16_t refStation;  ///< Reference station ID
-  uint16_t msgType;     ///< Message type
-
-  void decode(const uint8_t* _p) override;
-  void print(std::ostream& _os) const override;
-};
 }  // namespace tobas::ublox::payload

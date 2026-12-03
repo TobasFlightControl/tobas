@@ -139,11 +139,6 @@ bool GnssReceiver::enableMessage(UbxNavId _id, bool _enable)
   return enableMessage(UbxClass::NAV, static_cast<uint8_t>(_id), _enable);
 }
 
-bool GnssReceiver::enableMessage(UbxRxmId _id, bool _enable)
-{
-  return enableMessage(UbxClass::RXM, static_cast<uint8_t>(_id), _enable);
-}
-
 bool GnssReceiver::configureDynamicsModel(DynamicsModel _model)
 {
   // CFG-NAVSPG-DYNMODEL
@@ -474,31 +469,25 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
 
   // Look up the SPI and UART1 CFG-MSGOUT item IDs for the requested UBX class and message ID.
   switch (_cls) {
-    case UbxClass::ACK: {
+    case UbxClass::ACK:
       std::cerr << kNotReceivable;
       return false;
-    }
-    case UbxClass::CFG: {
+    case UbxClass::CFG:
       std::cerr << kNotReceivable;
       return false;
-    }
-    case UbxClass::INF: {
+    case UbxClass::INF:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::LOG: {
+    case UbxClass::LOG:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::MGA: {
+    case UbxClass::MGA:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::MON: {
+    case UbxClass::MON:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::NAV: {
+    case UbxClass::NAV:
       switch (static_cast<UbxNavId>(_id)) {
         case UbxNavId::CLOCK:
           msgout_ids = { 0x069, 0x066 };  // CFG-MSGOUT-UBX_NAV_CLOCK: SPI, UART1
@@ -595,48 +584,24 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
           return false;
       }
       break;
-    }
-    case UbxClass::NAV2: {
+    case UbxClass::NAV2:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::RXM: {
-      switch (static_cast<UbxRxmId>(_id)) {
-        case UbxRxmId::RTCM:
-          msgout_ids = { 0x26C, 0x269 };  // CFG-MSGOUT-UBX_RXM_RTCM: SPI, UART1
-          break;
-        case UbxRxmId::COR:
-        case UbxRxmId::MEASX:
-        case UbxRxmId::PMP:
-        case UbxRxmId::PMREQ:
-        case UbxRxmId::QZSSL6:
-        case UbxRxmId::RAWX:
-        case UbxRxmId::RLM:
-        case UbxRxmId::SFRBX:
-        case UbxRxmId::SPARTN:
-        case UbxRxmId::SPARTNKEY:
-        default:
-          std::cerr << kNotImplemented;  // TODO
-          return false;
-      }
-      break;
-    }
-    case UbxClass::SEC: {
+    case UbxClass::RXM:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::TIM: {
+    case UbxClass::SEC:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    case UbxClass::UPD: {
+    case UbxClass::TIM:
       std::cerr << kNotImplemented;  // TODO
       return false;
-    }
-    default: {
+    case UbxClass::UPD:
+      std::cerr << kNotImplemented;  // TODO
+      return false;
+    default:
       std::cerr << "Invalid UBX class type: " << std::hex << static_cast<int>(_cls) << '\n';
       return false;
-    }
   }
 
   // Select the CFG-MSGOUT item ID for the active transport interface.
