@@ -43,6 +43,4 @@ int main(int _argc, char* _argv[])
     }
     std::this_thread::sleep_for(100ms);
   }
-
-  return EXIT_SUCCESS;
 }
