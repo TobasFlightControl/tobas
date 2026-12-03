@@ -44,25 +44,24 @@ bool UbxTransportUart::initialize() noexcept
   return configureBaudRate();
 }
 
-std::optional<uint8_t> UbxTransportUart::receiveByte() noexcept
+ssize_t UbxTransportUart::transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept
 {
-  return uart_.receiveByte();
-}
+  // Send the provided data, or skip transmission when polling.
+  if (_tx_data && !uart_.send(_tx_data, _length)) {
+    return -1;
+  }
 
-bool UbxTransportUart::send(const uint8_t* _data, size_t _length) noexcept
-{
-  return uart_.send(_data, _length);
-}
+  // Read up to `_length` available bytes without waiting for more data.
+  size_t received = 0;
+  while (received < _length) {
+    const auto byte = uart_.receiveByte();
+    if (!byte) {
+      break;
+    }
+    _rx_data[received++] = *byte;
+  }
 
-bool UbxTransportUart::enqueue(const uint8_t* _data, size_t _length) noexcept
-{
-  // UART sends and receives independently, so the data can be sent immediately.
-  return send(_data, _length);
-}
-
-bool UbxTransportUart::hasPendingData() const noexcept
-{
-  return false;
+  return static_cast<ssize_t>(received);
 }
 
 UbxTransport::Interface UbxTransportUart::interface() const noexcept

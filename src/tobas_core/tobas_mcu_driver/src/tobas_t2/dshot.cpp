@@ -28,7 +28,7 @@ DShot::DShot() noexcept : crc_(algo::CRC32Left::CRC_32)
 bool DShot::initialize(const char* _spi_device) noexcept
 {
   // Initialize SPI communication.
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 12'000'000)) {
+  if (!spi_.initialize(_spi_device, 12'000'000)) {
     return false;
   }
 
@@ -41,7 +41,7 @@ bool DShot::initialize(const char* _spi_device) noexcept
   }
 
   // Discard the first response.
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return false;
   }
 
@@ -54,7 +54,7 @@ std::expected<void, std::string> DShot::transfer() noexcept
   tx_buf_[kChannelSize] = crc_.compute(reinterpret_cast<const uint8_t*>(tx_buf_), sizeof(uint32_t) * kChannelSize);
 
   // Transfer.
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return std::unexpected("SPI transfer failed: " + st::strError());
   }
 

@@ -16,14 +16,14 @@ Battery::Battery()
 
 bool Battery::initialize(const char* _spi_device)
 {
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 30'000'000)) {
+  if (!spi_.initialize(_spi_device, 30'000'000)) {
     return false;
   }
 
   // Discard the initial data.
   for (int _ = 0; _ < 10; ++_) {
     std::this_thread::sleep_for(1ms);
-    if (!spi_.transfer(sizeof(tx_buf_))) {
+    if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
       return false;
     }
   }
@@ -33,7 +33,7 @@ bool Battery::initialize(const char* _spi_device)
 
 bool Battery::read(float& _voltage, float& _current)
 {
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return false;
   }
 

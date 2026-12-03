@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include <sys/types.h>
+
 #include <array>
+#include <deque>
 #include <expected>
 #include <memory>
 #include <mutex>
@@ -167,10 +170,10 @@ public:
   Module getModule() const;
 
   /**
-   * Pass RTCM correction data to the transport to be sent to the receiver.
+   * Send RTCM correction data synchronously and queue any incoming data for `update()`.
    * Observations of a GNSS disabled in the receiver are discarded unless they end an epoch.
    *
-   * @return false if the transport failed to accept the data.
+   * @return false if the transport failed to send the data.
    */
   bool registerRtcmCorrectionData(const std::vector<uint8_t>& _data);
 
@@ -338,6 +341,8 @@ private:
   UbxScanner scanner_;
   tim::Rate scan_rate_;
   std::optional<Module> module_;
+  std::vector<uint8_t> rx_buf_;   ///< Reusable receive buffer for transfers
+  std::deque<uint8_t> rx_queue_;  ///< Incoming data retained across transfers and messages
 
   /**
    * Whether each GNSS is enabled in the receiver, indexed by `GnssId`.
@@ -348,6 +353,20 @@ private:
 
   template <typename T>
   bool cfgValSetSingle(CfgSize _size, CfgGroup _group, uint16_t _id, T _value);
+
+  /**
+   * Transfer data and retain received bytes.
+   *
+   * @return The received byte count (possibly zero), or -1 on failure.
+   */
+  ssize_t transfer(const uint8_t* _data, size_t _length);
+
+  /**
+   * Receive one queued byte, polling the transport only when the queue is empty.
+   *
+   * @return The next byte, or std::nullopt if no data is available.
+   */
+  std::optional<uint8_t> receiveByte();
 
   bool sendMessage(UbxClass _cls, uint8_t _id, const void* _msg, uint16_t _size);
   bool waitForAcknowledge(UbxClass _cls, uint8_t _id);

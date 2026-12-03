@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include <deque>
-#include <mutex>
+#include <vector>
 
 #include <tobas_linux/spi_dev.hpp>
 
@@ -23,23 +22,13 @@ public:
   UbxTransportSpi& operator=(const UbxTransportSpi& _other) = delete;
 
   bool initialize() noexcept override;
-  std::optional<uint8_t> receiveByte() noexcept override;
-  bool send(const uint8_t* _data, size_t _length) noexcept override;
-  bool enqueue(const uint8_t* _data, size_t _length) noexcept override;
-  bool hasPendingData() const noexcept override;
+  ssize_t transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept override;
   Interface interface() const noexcept override;
 
 private:
-  static constexpr uint32_t kSpiClockFreq = 5'500'000;  ///< Maximum frequency is 5.5MHz.
-  static constexpr size_t kSpiBufSize = 256;
-
   const char* device_;
 
   linux::SPIdev spi_;
-  uint8_t tx_buf_[kSpiBufSize];
-  uint8_t rx_buf_[kSpiBufSize];
-
-  std::deque<uint8_t> send_queue_;  ///< Data sent byte by byte in `receiveByte()`
-  mutable std::mutex send_queue_mutex_;
+  std::vector<uint8_t> idle_data_;  ///< Reusable idle bytes, extended only when a larger transfer is requested.
 };
 }  // namespace tobas::ublox

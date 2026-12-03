@@ -3,8 +3,6 @@
 
 #include "tobas_ic_drivers/ublox/ubx_transport_spi.hpp"
 
-#include <cstring>
-
 namespace tobas::ublox
 {
 UbxTransportSpi::UbxTransportSpi(const char* _device) : device_(_device)
@@ -13,53 +11,26 @@ UbxTransportSpi::UbxTransportSpi(const char* _device) : device_(_device)
 
 bool UbxTransportSpi::initialize() noexcept
 {
-  return spi_.initialize(device_, tx_buf_, rx_buf_, kSpiClockFreq);
+  constexpr uint32_t kSpiClockFreq = 5'500'000;  // Maximum SPI clock frequency for NEO-M8N and ZED-F9P.
+  return spi_.initialize(device_, kSpiClockFreq);
 }
 
-std::optional<uint8_t> UbxTransportSpi::receiveByte() noexcept
+ssize_t UbxTransportSpi::transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept
 {
-  constexpr uint8_t kIdleData = 0xFF;  // Sent while there is no queued data.
-
-  // SPI is full duplex, so send one byte of the queued data in exchange for each received byte.
-  const std::lock_guard lock(send_queue_mutex_);
-  tx_buf_[0] = send_queue_.empty() ? kIdleData : send_queue_.front();
-  if (!spi_.transfer(1)) {
-    return std::nullopt;
-  }
-  if (!send_queue_.empty()) {
-    send_queue_.pop_front();
+  // Send `0xFF` idle bytes when polling without a transmit buffer.
+  if (!_tx_data) {
+    if (idle_data_.size() < _length) {
+      idle_data_.resize(_length, 0xFF);
+    }
+    _tx_data = idle_data_.data();
   }
 
-  return rx_buf_[0];
-}
-
-bool UbxTransportSpi::send(const uint8_t* _data, size_t _length) noexcept
-{
-  if (_length > kSpiBufSize) {
-    return false;
+  // Transmit and receive data simultaneously in a single synchronous transfer.
+  if (!spi_.transfer(_tx_data, _rx_data, static_cast<uint32_t>(_length))) {
+    return -1;
   }
 
-  std::memcpy(tx_buf_, _data, _length);
-  return spi_.transfer(_length);
-}
-
-bool UbxTransportSpi::enqueue(const uint8_t* _data, size_t _length) noexcept
-{
-  // Discard the queued data if it is not sent in time so that new data is not delayed.
-  constexpr size_t kMaxSendQueueSize = 4096;
-
-  const std::lock_guard lock(send_queue_mutex_);
-  if (send_queue_.size() > kMaxSendQueueSize) {
-    send_queue_.clear();
-  }
-  send_queue_.insert(send_queue_.end(), _data, _data + _length);
-  return true;
-}
-
-bool UbxTransportSpi::hasPendingData() const noexcept
-{
-  const std::lock_guard lock(send_queue_mutex_);
-  return !send_queue_.empty();
+  return static_cast<ssize_t>(_length);
 }
 
 UbxTransport::Interface UbxTransportSpi::interface() const noexcept

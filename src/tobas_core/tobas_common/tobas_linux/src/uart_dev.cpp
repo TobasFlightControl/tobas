@@ -6,7 +6,6 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include <cassert>
 #include <chrono>
 #include <iostream>
 #include <map>
@@ -245,7 +244,9 @@ bool UARTdev::setTimeout(uint8_t _minimum_chars, cc_t _msec_100)
 
 bool UARTdev::send(const uint8_t* _data, size_t _length)
 {
-  assert(_length > 0);
+  if (_length == 0) {
+    return true;
+  }
 
   const auto res = ::write(uart_fd_, _data, _length);
   if (res < 0) {
@@ -262,7 +263,9 @@ bool UARTdev::send(const uint8_t* _data, size_t _length)
 
 bool UARTdev::receive(uint8_t* _data, size_t _length)
 {
-  assert(_length > 0);
+  if (_length == 0) {
+    return true;
+  }
 
   const auto res = ::read(uart_fd_, _data, _length);
   if (res <= 0) {

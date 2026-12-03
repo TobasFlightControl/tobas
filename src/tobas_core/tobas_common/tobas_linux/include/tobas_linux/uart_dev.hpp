@@ -47,7 +47,10 @@ public:
    */
   bool setTimeout(uint8_t _minimum_chars, cc_t _msec_100);
 
+  /** Send `_length` bytes. A zero length succeeds without accessing `_data`. */
   bool send(const uint8_t* _data, size_t _length);
+
+  /** Receive `_length` bytes. A zero length succeeds without accessing `_data`. */
   bool receive(uint8_t* _data, size_t _length);
 
   /** Receive 1 byte. */

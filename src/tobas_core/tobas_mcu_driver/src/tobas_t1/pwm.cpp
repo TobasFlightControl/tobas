@@ -17,7 +17,7 @@ PWM::PWM() : crc_(algo::CRC32Left::CRC_32)
 
 bool PWM::initialize(const char* _spi_device)
 {
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 50'000'000)) {
+  if (!spi_.initialize(_spi_device, 50'000'000)) {
     return false;
   }
 
@@ -37,7 +37,7 @@ bool PWM::transfer()
   std::memcpy(tx_buf_ + kChannelSize, &crc, sizeof(crc));
 
   // Transfer.
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return false;
   }
 

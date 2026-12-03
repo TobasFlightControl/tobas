@@ -71,40 +71,36 @@ bool GnssReceiver::update(bool _blocking)
 {
   scanner_.reset();
 
+  // In non-blocking mode, check for a message start before waiting for a complete message.
   if (!_blocking) {
-    // Check the start byte.
-    // Keep receiving while queued data remains, because some transports (e.g. SPI) send it only while receiving.
-    scan_rate_.start();
-    while (true) {
-      const auto first_byte = transport_->receiveByte();
-      if (!first_byte) {
-        return false;
-      }
-      scanner_.update(*first_byte);
+    // Poll for one byte only when the receive queue is empty.
+    if (rx_queue_.empty() && transfer(nullptr, 1) < 0) {
+      return false;
+    }
 
-      if (scanner_.state() != UbxScanner::kSync1) {
-        break;
-      }
+    // Search queued bytes for the first sync byte, discarding preceding idle or unrelated data.
+    while (!rx_queue_.empty() && scanner_.state() == UbxScanner::kSync1) {
+      scanner_.update(rx_queue_.front());
+      rx_queue_.pop_front();
+    }
 
-      // Return if no data has arrived and no data is left to send.
-      if (!transport_->hasPendingData()) {
-        return false;
-      }
-
-      scan_rate_.sleep();
+    // Return if the available data contains no message start.
+    if (scanner_.state() == UbxScanner::kSync1) {
+      return false;
     }
   }
 
-  // Scan one message.
+  // Continue receiving until one complete message has been scanned.
   scan_rate_.start();
   while (scanner_.state() != UbxScanner::kDone) {
-    const auto data = transport_->receiveByte();
+    const auto data = receiveByte();
     if (data) {
       scanner_.update(*data);
     }
     scan_rate_.sleep();
   }
 
+  // Validate the sync bytes and checksum before exposing the message.
   if (!verifyMessage()) {
     return false;
   }
@@ -127,7 +123,7 @@ bool GnssReceiver::registerRtcmCorrectionData(const std::vector<uint8_t>& _data)
     }
   }
 
-  return transport_->enqueue(_data.data(), _data.size());
+  return transfer(_data.data(), _data.size()) >= 0;
 }
 
 std::optional<GnssReceiver::RtcmObservation> GnssReceiver::parseRtcmObservation(const std::vector<uint8_t>& _frame)
@@ -691,6 +687,40 @@ bool GnssReceiver::cfgValSetSingle(CfgSize _size, CfgGroup _group, uint16_t _id,
   return configure(CFG_VALSET, &cfg, sizeof(cfg));
 }
 
+ssize_t GnssReceiver::transfer(const uint8_t* _data, size_t _length)
+{
+  // Reuse the receive buffer, growing it only when a larger transfer is requested.
+  if (rx_buf_.size() < _length) {
+    rx_buf_.resize(_length);
+  }
+
+  // Send data synchronously and capture any bytes received during the transfer.
+  const auto received = transport_->transfer(_data, rx_buf_.data(), _length);
+  if (received < 0) {
+    return received;
+  }
+
+  // Queue only the received bytes.
+  rx_queue_.insert(rx_queue_.end(), rx_buf_.begin(), rx_buf_.begin() + received);
+  return received;
+}
+
+std::optional<uint8_t> GnssReceiver::receiveByte()
+{
+  // Poll for one byte only when no previously received data remains.
+  if (rx_queue_.empty()) {
+    if (transfer(nullptr, 1) <= 0) {
+      return std::nullopt;
+    }
+  }
+
+  // Consume the oldest queued byte.
+  assert(rx_queue_.size() > 0);
+  const auto byte = rx_queue_.front();
+  rx_queue_.pop_front();
+  return byte;
+}
+
 bool GnssReceiver::sendMessage(UbxClass _cls, uint8_t _id, const void* _msg, uint16_t _size)
 {
   // Allocate space for the header, payload, and checksum of this message.
@@ -709,7 +739,7 @@ bool GnssReceiver::sendMessage(UbxClass _cls, uint8_t _id, const void* _msg, uin
   const auto ck = computeChecksum(tx_buf.data(), checksum_pos);
   const auto message_length = spliceMemory(tx_buf.data(), &ck, sizeof(CheckSum), checksum_pos);
 
-  return transport_->send(tx_buf.data(), message_length);
+  return transfer(tx_buf.data(), message_length) >= 0;
 }
 
 bool GnssReceiver::waitForAcknowledge(UbxClass _cls, uint8_t _id)
