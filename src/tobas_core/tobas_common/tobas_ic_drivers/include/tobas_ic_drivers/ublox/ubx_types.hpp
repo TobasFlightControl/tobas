@@ -219,21 +219,40 @@ struct PACKED CfgData
 };
 
 template <typename ValueType, size_t N>
+struct PACKED CfgValGet
+{
+  const uint8_t version = 0x01;  ///< Message version (0x01 for this version)
+
+  /** The layer from which the configuration item was retrieved */
+  enum Layer : uint8_t
+  {
+    RAM = 0,
+    BBR = 1,
+    FLASH = 2,
+    DEFAULT = 7,
+  } const layer = RAM;
+
+  uint16_t position = 0;  ///< Number of configuration items skipped in the result set before constructing this message
+
+  CfgData<ValueType> data[N];  ///< Configuration data (key and value pairs)
+};
+
+template <typename ValueType, size_t N>
 struct PACKED CfgValSet
 {
-  const uint8_t version = 0x00;  ///< Message version, set to 0
+  const uint8_t version = 0x00;  ///< Message version (0x00 for this version)
 
-  /** The layers where the configuration should be applied. */
-  enum class CfgLayer : uint8_t
+  /** The layers where the configuration should be applied */
+  enum Layer : uint8_t
   {
     RAM = 0b001,
     BBR = 0b010,
     FLASH = 0b100,
-  } const layers = CfgLayer::RAM;
+  } const layers = RAM;
 
   const uint8_t reserved1[2]{};  ///< Reserved
 
-  CfgData<ValueType> data[N];  ///< Configuration data
+  CfgData<ValueType> data[N];  ///< Configuration data (key and value pairs)
 };
 }  // namespace packet
 }  // namespace tobas::ublox
