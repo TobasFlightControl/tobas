@@ -24,7 +24,7 @@
   {                                                                                                                    \
     TOBAS_FATAL(__VA_ARGS__);                                                                                          \
     rclcpp::shutdown();                                                                                                \
-    abort();                                                                                                           \
+    ::abort();                                                                                                         \
   }
 
 /** Assertion that also works in release mode. Use it to check operations that should almost never fail. */
@@ -33,7 +33,7 @@
     if (!static_cast<bool>(expr)) {                                                                                    \
       TOBAS_FATAL("Assertion failed: ", __FILE__, ": ", __LINE__);                                                     \
       rclcpp::shutdown();                                                                                              \
-      abort();                                                                                                         \
+      ::abort();                                                                                                       \
     }                                                                                                                  \
   }
 

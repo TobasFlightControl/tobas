@@ -63,7 +63,7 @@ UartDev::UartDev()
 UartDev::~UartDev()
 {
   if (uart_fd_ >= 0) {
-    close(uart_fd_);
+    ::close(uart_fd_);
   }
 }
 
@@ -73,7 +73,7 @@ bool UartDev::initialize(const char* _uart_dev, bool _block_mode)
 
   // Close UART device if already opened.
   if (uart_fd_ >= 0) {
-    close(uart_fd_);
+    ::close(uart_fd_);
   }
 
   // Open UART device.
@@ -81,7 +81,7 @@ bool UartDev::initialize(const char* _uart_dev, bool _block_mode)
   if (!_block_mode) {
     oflag |= O_NONBLOCK;
   }
-  uart_fd_ = open(_uart_dev, oflag);
+  uart_fd_ = ::open(_uart_dev, oflag);
   if (uart_fd_ < 0) {
     std::cerr << "Failed to open UART device '" << _uart_dev << "': " << st::strError() << '\n';
     return false;
@@ -126,7 +126,7 @@ bool UartDev::initialize(const char* _uart_dev, bool _block_mode)
   }
 
   // Reset input buffer.
-  if (tcflush(uart_fd_, TCIFLUSH) != 0) {
+  if (::tcflush(uart_fd_, TCIFLUSH) != 0) {
     std::cerr << "Failed to reset input buffer: " << st::strError() << '\n';
     return false;
   }
@@ -137,7 +137,7 @@ bool UartDev::initialize(const char* _uart_dev, bool _block_mode)
 bool UartDev::setBaudRate(uint32_t _baud_rate)
 {
   // Wait for pending transmission before changing the baudrate.
-  if (tcdrain(uart_fd_) != 0) {
+  if (::tcdrain(uart_fd_) != 0) {
     std::cerr << "Failed to drain UART output: " << st::strError() << '\n';
     return false;
   }
@@ -292,7 +292,7 @@ std::optional<uint8_t> UartDev::receiveByte()
 
 bool UartDev::getConfig()
 {
-  if (tcgetattr(uart_fd_, &options_) != 0) {
+  if (::tcgetattr(uart_fd_, &options_) != 0) {
     std::cerr << "Failed to get serial port settings.\n";
     return false;
   }
@@ -301,7 +301,7 @@ bool UartDev::getConfig()
 
 bool UartDev::setConfig()
 {
-  if (tcsetattr(uart_fd_, TCSANOW, &options_) != 0) {
+  if (::tcsetattr(uart_fd_, TCSANOW, &options_) != 0) {
     std::cerr << "Failed to set serial port settings.\n";
     return false;
   }
@@ -320,7 +320,7 @@ bool UartDev::setStandardBaudRate(uint32_t _baud_rate)
 {
   const auto& flag = kBaudrateConstants.at(_baud_rate);
 
-  if (cfsetspeed(&options_, flag) != 0) {
+  if (::cfsetspeed(&options_, flag) != 0) {
     std::cerr << "Failed to set UART baud rate: " << st::strError() << '\n';
     return false;
   }

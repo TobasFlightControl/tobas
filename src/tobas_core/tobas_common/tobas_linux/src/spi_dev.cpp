@@ -19,13 +19,13 @@ SpiDev::SpiDev() noexcept
 SpiDev::~SpiDev() noexcept
 {
   if (spi_fd_ >= 0) {
-    close(spi_fd_);
+    ::close(spi_fd_);
   }
 }
 
 bool SpiDev::initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_per_word) noexcept
 {
-  spi_fd_ = open(_spi_dev, O_RDWR);
+  spi_fd_ = ::open(_spi_dev, O_RDWR);
   if (spi_fd_ < 0) {
     return false;
   }
@@ -49,6 +49,6 @@ bool SpiDev::transfer(const void* _tx_buf, void* _rx_buf, uint32_t _length) noex
   transfer.tx_buf = reinterpret_cast<std::uintptr_t>(_tx_buf);
   transfer.rx_buf = reinterpret_cast<std::uintptr_t>(_rx_buf);
   transfer.len = _length;
-  return ioctl(spi_fd_, SPI_IOC_MESSAGE(1), &transfer) >= 0;
+  return ::ioctl(spi_fd_, SPI_IOC_MESSAGE(1), &transfer) >= 0;
 }
 }  // namespace tobas::linux

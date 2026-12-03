@@ -50,7 +50,7 @@ std::expected<std::string, std::string> prettify(const Data& _src)
   }
 
   // Type name.
-  const auto key_type_name = ssh_key_type_to_char(_src.key_type);
+  const auto key_type_name = ::ssh_key_type_to_char(_src.key_type);
   if (!key_type_name) {
     return std::unexpected("Failed to get the key type name.");
   }
@@ -58,12 +58,12 @@ std::expected<std::string, std::string> prettify(const Data& _src)
   // SHA256 fingerprint, matching the default OpenSSH display.
   uint8_t* hash = nullptr;
   size_t hlen = 0;
-  if (ssh_get_publickey_hash(_src.key, SSH_PUBLICKEY_HASH_SHA256, &hash, &hlen) != SSH_OK || !hash || hlen == 0) {
+  if (::ssh_get_publickey_hash(_src.key, SSH_PUBLICKEY_HASH_SHA256, &hash, &hlen) != SSH_OK || !hash || hlen == 0) {
     return std::unexpected("SHA256 is unavailable.");
   }
 
   const auto fp_sha256 = "SHA256:" + base64NoPad(hash, hlen);
-  ssh_clean_pubkey_hash(&hash);
+  ::ssh_clean_pubkey_hash(&hash);
 
   return std::string(key_type_name) + " " + fp_sha256 + " " + _src.comment;
 }

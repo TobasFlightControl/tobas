@@ -63,7 +63,7 @@ void MON_VER::decode(const uint8_t* _p)
     // Read the module name within the current extension.
     const auto* name = extension + kModulePrefixLength;
     constexpr auto kMaxLength = kExtensionLength - kModulePrefixLength;
-    const auto length = strnlen(name, kMaxLength);
+    const auto length = ::strnlen(name, kMaxLength);
     if (length < kMaxLength) {
       moduleId.assign(name, length);
     }

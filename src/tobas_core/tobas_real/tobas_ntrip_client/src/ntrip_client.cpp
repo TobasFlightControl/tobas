@@ -347,7 +347,7 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   // Set the caster's IPv4 address and TCP port, resolving the hostname when necessary.
   sockaddr_in server_address{};
   server_address.sin_family = AF_INET;
-  server_address.sin_port = htons(_server_port);
+  server_address.sin_port = ::htons(_server_port);
   if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {
     return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_ip));
   }

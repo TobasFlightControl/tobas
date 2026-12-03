@@ -251,7 +251,7 @@ std::string snakeFromPascal(const std::string& _pascal_case)
 {
   std::stringstream result;
   for (size_t i = 0; i < _pascal_case.size(); ++i) {
-    if (isupper(_pascal_case[i]) && i > 0) {
+    if (::isupper(_pascal_case[i]) && i > 0) {
       result << '_';
     }
     result << static_cast<char>(std::tolower(_pascal_case[i]));

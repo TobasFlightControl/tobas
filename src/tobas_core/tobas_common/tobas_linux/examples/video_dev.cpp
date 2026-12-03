@@ -33,14 +33,14 @@ int main(int _argc, char* _argv[])
   uint32_t image_size = 0;
   void* image_ptr = camera.getImage(image_size);
   // Save image.
-  int out = open("out.jpg", O_RDWR | O_CREAT, S_IRWXU | S_IRWXO | S_IRWXG);
+  int out = ::open("out.jpg", O_RDWR | O_CREAT, S_IRWXU | S_IRWXO | S_IRWXG);
   if (out < 0) {
     std::cerr << "file error\n";
   }
-  if (!write(out, image_ptr, image_size)) {
+  if (!::write(out, image_ptr, image_size)) {
     std::cerr << "Failed to write image.\n";
   }
-  close(out);
+  ::close(out);
   std::cout << "Successfully filmed out.jpg\n";
 
   return 0;

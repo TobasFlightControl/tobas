@@ -27,10 +27,10 @@ int main(int _argc, char* _argv[])
 {
   // All ROS and executor threads inherit this mask. Consume stop signals outside a signal handler.
   sigset_t stop_signals;
-  sigemptyset(&stop_signals);
-  sigaddset(&stop_signals, SIGINT);
-  sigaddset(&stop_signals, SIGTERM);
-  if (const auto error = pthread_sigmask(SIG_BLOCK, &stop_signals, nullptr); error != 0) {
+  ::sigemptyset(&stop_signals);
+  ::sigaddset(&stop_signals, SIGINT);
+  ::sigaddset(&stop_signals, SIGTERM);
+  if (const auto error = ::pthread_sigmask(SIG_BLOCK, &stop_signals, nullptr); error != 0) {
     std::cerr << "Failed to block stop signals: " << std::strerror(error) << '\n';
     return EXIT_FAILURE;
   }
@@ -87,7 +87,7 @@ int main(int _argc, char* _argv[])
     {
       constexpr timespec timeout{ 0, 100'000'000 };  // 100ms
       while (rclcpp::ok()) {
-        if (sigtimedwait(&stop_signals, nullptr, &timeout) >= 0) {
+        if (::sigtimedwait(&stop_signals, nullptr, &timeout) >= 0) {
           return;
         }
         if (errno != EAGAIN && errno != EINTR) {

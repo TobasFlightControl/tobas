@@ -32,8 +32,8 @@ int main(int _argc, char* _argv[])
   }
 
   const auto scalar = _argv[1];
-  const auto n = atoi(_argv[2]);
-  const auto iter = atoi(_argv[3]);
+  const auto n = ::atoi(_argv[2]);
+  const auto iter = ::atoi(_argv[3]);
 
   if (std::strcmp(scalar, "char") == 0) {
     process<char>(n, iter);

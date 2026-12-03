@@ -24,7 +24,7 @@ std::expected<Data, std::string> parseLine(const std::string& _line)
   // Detect the key type.
   size_t key_type_idx = 0;
   for (size_t i = 0; i < tokens.size(); ++i) {
-    res.key_type = ssh_key_type_from_name(tokens[i].c_str());
+    res.key_type = ::ssh_key_type_from_name(tokens[i].c_str());
     if (res.key_type != SSH_KEYTYPE_UNKNOWN) {
       key_type_idx = i;
       break;
@@ -36,7 +36,7 @@ std::expected<Data, std::string> parseLine(const std::string& _line)
 
   // Get the key data.
   const auto key_b64 = tokens[key_type_idx + 1];
-  if (ssh_pki_import_pubkey_base64(key_b64.c_str(), res.key_type, &res.key) != SSH_OK) {
+  if (::ssh_pki_import_pubkey_base64(key_b64.c_str(), res.key_type, &res.key) != SSH_OK) {
     return std::unexpected("libssh: import failed");
   }
 

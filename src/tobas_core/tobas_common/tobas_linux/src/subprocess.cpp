@@ -19,7 +19,7 @@ std::expected<pid_t, std::string> createSubprocess(const std::vector<char*>& _ar
 
   // Clone the caller process.
   // At this point, there are two processes with exactly the same contents.
-  const auto pid = fork();
+  const auto pid = ::fork();
   if (pid < 0) {
     return std::unexpected("Failed to clone the calling process: " + st::strError());
   }
@@ -42,11 +42,11 @@ std::expected<pid_t, std::string> createSubprocess(const std::vector<char*>& _ar
     argv.push_back(nullptr);
 
     // Execute the child process (blocking).
-    execvp(argv.front(), argv.data());
+    ::execvp(argv.front(), argv.data());
 
     // execvp returns only on failure.
     std::cerr << "Subprocess failed.\n" << std::flush;
-    _exit(127);  // Error code commonly used when an exec call fails.
+    ::_exit(127);  // Error code commonly used when an exec call fails.
   }
 }
 

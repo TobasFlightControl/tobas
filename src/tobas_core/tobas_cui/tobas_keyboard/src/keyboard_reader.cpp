@@ -16,7 +16,7 @@ constexpr int kStandardInputFd = 0;
 
 KeyboardReader::KeyboardReader()
 {
-  tcgetattr(kStandardInputFd, &tempcopy_);
+  ::tcgetattr(kStandardInputFd, &tempcopy_);
   std::memcpy(&changed_, &tempcopy_, sizeof(termios));
 
   changed_.c_lflag &= ~(ICANON | ECHO);
@@ -28,18 +28,18 @@ KeyboardReader::KeyboardReader()
   changed_.c_cc[VMIN] = 0;  // Set the minimum character count to 0, so this returns immediately without input.
   changed_.c_cc[VTIME] = 0;
 
-  tcsetattr(kStandardInputFd, TCSANOW, &changed_);
+  ::tcsetattr(kStandardInputFd, TCSANOW, &changed_);
 }
 
 KeyboardReader::~KeyboardReader()
 {
-  tcsetattr(kStandardInputFd, TCSANOW, &tempcopy_);
+  ::tcsetattr(kStandardInputFd, TCSANOW, &tempcopy_);
 }
 
 signed char KeyboardReader::readKey()
 {
   char buf = 0;
-  if (read(kStandardInputFd, &buf, 1) < 0) {
+  if (::read(kStandardInputFd, &buf, 1) < 0) {
     return -1;
   }
   return buf;

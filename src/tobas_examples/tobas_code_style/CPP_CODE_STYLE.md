@@ -85,6 +85,10 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
   put it in an anonymous namespace to make it clear that other translation units cannot refer to it.
 - Keep the scope of functions and variables as narrow as possible, and define variables as close as possible to where they are used.
 - Global variables may be defined only as `constexpr`.
+- Explicitly qualify calls and references to functions in the global namespace with `::`,
+  including POSIX APIs and C library APIs, e.g. `::open()`, `::ioctl()`, and `::pthread_self()`.
+  Keep functions in named namespaces qualified with their namespace, e.g. `std::memcpy()`.
+  Do not add `::` to macros or member function calls.
 
 ## Classes
 

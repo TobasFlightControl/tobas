@@ -14,7 +14,7 @@
 
 int main(int _argc, char* _argv[])
 {
-  qInstallMessageHandler(tobas::qt::colorMessageHandler);
+  ::qInstallMessageHandler(tobas::qt::colorMessageHandler);
 
   QApplication qapp(_argc, _argv);
   QApplication::setOrganizationName("tobas");
@@ -26,7 +26,7 @@ int main(int _argc, char* _argv[])
   tobas::qt::MainWidget main(title, QString::fromStdString(icon_path), widget);
   main.show();
 
-  signal(SIGINT, [](int) { QApplication::quit(); });
+  ::signal(SIGINT, [](int) { QApplication::quit(); });
 
   const auto result = qapp.exec();
   return result;

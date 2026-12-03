@@ -47,7 +47,7 @@ std::string createGgaSentence(
 
   const auto time_t_value = seconds.count();
   std::tm utc_tm;
-  gmtime_r(&time_t_value, &utc_tm);
+  ::gmtime_r(&time_t_value, &utc_tm);
 
   char time_buf[16];
   std::snprintf(

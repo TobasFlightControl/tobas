@@ -24,7 +24,7 @@ int main(int _argc, char* _argv[])
   }
 
   // Colorize console output.
-  qInstallMessageHandler(tobas::qt::colorMessageHandler);
+  ::qInstallMessageHandler(tobas::qt::colorMessageHandler);
 
   // Start a ROS node for local communication.
   tobas::ros2::AsyncNodeManager node_manager(_argc, _argv, "gcs_local_interface");
@@ -40,7 +40,7 @@ int main(int _argc, char* _argv[])
   main.show();
 
   // Exit immediately on Ctrl+C.
-  signal(SIGINT, [](int) { QApplication::quit(); });
+  ::signal(SIGINT, [](int) { QApplication::quit(); });
 
   return qapp.exec();
 }

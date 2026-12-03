@@ -66,7 +66,7 @@ QString endpointText(const DiscoveredFlightController& _fc)
 
 rclcpp::Context::SharedPtr createRosContext(const QString& _static_peer, std::vector<std::string> _ros_args)
 {
-  TOBAS_CHECK(qputenv("ROS_STATIC_PEERS", _static_peer.toUtf8()));
+  TOBAS_CHECK(::qputenv("ROS_STATIC_PEERS", _static_peer.toUtf8()));
 
   std::vector<char*> ros_argv;
   for (auto& arg : _ros_args) {

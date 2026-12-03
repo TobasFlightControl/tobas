@@ -163,7 +163,7 @@ void UrdfBuilderPanel::onLoadButtonClicked()
 
     // Expand XACRO.
     const auto command = "xacro " + file_path + " > " + kTemporaryUrdfPath;
-    if (system(command.toUtf8().constData()) != EXIT_SUCCESS) {
+    if (::system(command.toUtf8().constData()) != EXIT_SUCCESS) {
       QMessageBox::warning(this, kError, "Failed to convert XACRO to URDF.");
       return;
     }

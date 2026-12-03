@@ -29,7 +29,7 @@ std::pair<QString, QString> getVendorAndModel(udev_device* _dev)
 
   // If this cannot be obtained, fill it from the USB device.
   if (vendor.isEmpty() || model.isEmpty()) {
-    const auto usb = udev_device_get_parent_with_subsystem_devtype(_dev, "usb", "usb_device");
+    const auto usb = ::udev_device_get_parent_with_subsystem_devtype(_dev, "usb", "usb_device");
     if (!usb) {
       return {};
     }
@@ -101,12 +101,12 @@ void MediaManagerWidget::onConnectButtonClicked()
   }
 
   // Create the mount directory.
-  if (mkdir(kBootPath, kPermission) < 0 && errno != EEXIST) {
+  if (::mkdir(kBootPath, kPermission) < 0 && errno != EEXIST) {
     qt::qErrorBox(this, "Failed to create " + QString(kBootPath) + ".");
     connect_btn_->setChecked(false);
     return;
   }
-  if (mkdir(kRootPath, kPermission) < 0 && errno != EEXIST) {
+  if (::mkdir(kRootPath, kPermission) < 0 && errno != EEXIST) {
     qt::qErrorBox(this, "Failed to create " + QString(kRootPath) + ".");
     connect_btn_->setChecked(false);
     return;
@@ -122,12 +122,12 @@ void MediaManagerWidget::onConnectButtonClicked()
   linux::executeCommand("udisksctl unmount -b " + sdx2.toStdString() + " || true");
 
   // Mount the external storage.
-  if (mount(sdx1.toUtf8().constData(), kBootPath, "vfat", MS_NOATIME, nullptr) < 0) {
+  if (::mount(sdx1.toUtf8().constData(), kBootPath, "vfat", MS_NOATIME, nullptr) < 0) {
     qt::qErrorBox(this, "Failed to mount " + sdx1 + " on " + kBootPath + ": " + st::strError().c_str());
     connect_btn_->setChecked(false);
     return;
   }
-  if (mount(sdx2.toUtf8().constData(), kRootPath, "ext4", MS_NOATIME, nullptr) < 0) {
+  if (::mount(sdx2.toUtf8().constData(), kRootPath, "ext4", MS_NOATIME, nullptr) < 0) {
     qt::qErrorBox(this, "Failed to mount " + sdx2 + " on " + kRootPath + ": " + st::strError().c_str());
     connect_btn_->setChecked(false);
     return;
@@ -149,12 +149,12 @@ void MediaManagerWidget::onDisconnectButtonClicked()
   sync();
 
   // Unmount the external storage.
-  if (umount2(kBootPath, 0) < 0) {
+  if (::umount2(kBootPath, 0) < 0) {
     qt::qErrorBox(this, "Failed to unmount " + QString(kBootPath) + ": " + st::strError().c_str());
     connect_btn_->setChecked(true);
     return;
   }
-  if (umount2(kRootPath, 0) < 0) {
+  if (::umount2(kRootPath, 0) < 0) {
     qt::qErrorBox(this, "Failed to unmount " + QString(kRootPath) + ": " + st::strError().c_str());
     connect_btn_->setChecked(true);
     return;
@@ -176,32 +176,32 @@ void MediaManagerWidget::onDisconnectButtonClicked()
 
 void MediaManagerWidget::onScanTimerTimeout()
 {
-  const auto udev_ctx = udev_new();
+  const auto udev_ctx = ::udev_new();
   if (!udev_ctx) {
     qWarning() << "udev init failed.";
     return;
   }
 
-  const auto en = udev_enumerate_new(udev_ctx);
-  udev_enumerate_add_match_subsystem(en, "block");
-  udev_enumerate_add_match_property(en, "DEVTYPE", "disk");
-  udev_enumerate_add_match_property(en, "ID_DRIVE_REMOVABLE", "1");  // Exclude internal disks.
+  const auto en = ::udev_enumerate_new(udev_ctx);
+  ::udev_enumerate_add_match_subsystem(en, "block");
+  ::udev_enumerate_add_match_property(en, "DEVTYPE", "disk");
+  ::udev_enumerate_add_match_property(en, "ID_DRIVE_REMOVABLE", "1");  // Exclude internal disks.
 
-  udev_enumerate_scan_devices(en);
-  const auto devs = udev_enumerate_get_list_entry(en);
+  ::udev_enumerate_scan_devices(en);
+  const auto devs = ::udev_enumerate_get_list_entry(en);
 
   // Search for valid media.
   std::unordered_map<QString, BootMedia> new_medias;
-  for (auto it = devs; it; it = udev_list_entry_get_next(it)) {
-    const auto syspath = udev_list_entry_get_name(it);
-    const auto disk = udev_device_new_from_syspath(udev_ctx, syspath);
+  for (auto it = devs; it; it = ::udev_list_entry_get_next(it)) {
+    const auto syspath = ::udev_list_entry_get_name(it);
+    const auto disk = ::udev_device_new_from_syspath(udev_ctx, syspath);
     if (!disk) {
       continue;
     }
 
     const auto devnode = udv::getDevNode(disk);  // e.g. /dev/sda
     if (devnode.empty()) {
-      udev_device_unref(disk);
+      ::udev_device_unref(disk);
       continue;
     }
 
@@ -209,19 +209,19 @@ void MediaManagerWidget::onScanTimerTimeout()
     const auto label1 = udv::getBlockLabel(udev_ctx, devnode + '1');
     const auto label2 = udv::getBlockLabel(udev_ctx, devnode + '2');
     if (label1 != "bootfs" || label2 != "rootfs") {
-      udev_device_unref(disk);
+      ::udev_device_unref(disk);
       continue;
     }
 
     // Get the vendor and model.
     const auto [vendor, model] = getVendorAndModel(disk);
     if (vendor.isEmpty() || model.isEmpty()) {
-      udev_device_unref(disk);
+      ::udev_device_unref(disk);
       continue;
     }
 
     // Release the device.
-    udev_device_unref(disk);
+    ::udev_device_unref(disk);
 
     // Add the media.
     const BootMedia media(vendor, model, QString::fromStdString(devnode));
@@ -229,8 +229,8 @@ void MediaManagerWidget::onScanTimerTimeout()
   }
 
   // Release `udev`.
-  udev_enumerate_unref(en);
-  udev_unref(udev_ctx);
+  ::udev_enumerate_unref(en);
+  ::udev_unref(udev_ctx);
 
   // Collect missing media first because deleting them inside the loop invalidates iterators.
   QSet<QString> removed_medias;

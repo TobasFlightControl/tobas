@@ -83,7 +83,7 @@ void MultiComponentManagers::spin(const std::function<void()>& _wait_for_stop)
     manager.thread = std::thread(
       [cfg, logger, executor_ready = std::move(executor_ready), node_future = std::move(node_future)]() mutable
       {
-        const auto thread = pthread_self();
+        const auto thread = ::pthread_self();
         if (cfg.priority > 0) {
           if (!linux::setThreadPriority(thread, cfg.priority, cfg.policy)) {
             RCLCPP_WARN(logger, "Failed to set thread realtime priority.");

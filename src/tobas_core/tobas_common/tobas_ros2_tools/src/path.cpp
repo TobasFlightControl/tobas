@@ -18,6 +18,6 @@ int createTemporalFile(std::string& _path)
   _path = (tmp_dir / "tobas_temporal_file_XXXXXX").string();
 
   // `mkstemp()` replaces the X part of the template with random characters and creates a temporary file.
-  return mkstemp(_path.data());
+  return ::mkstemp(_path.data());
 }
 }  // namespace tobas::ros2

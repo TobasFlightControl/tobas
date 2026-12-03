@@ -75,7 +75,7 @@ bool atomicOverwrite(const std::string& _path, const std::string& _content)
 {
   // Save existing metadata.
   struct stat st;
-  if (stat(_path.c_str(), &st) < 0) {
+  if (::stat(_path.c_str(), &st) < 0) {
     std::cerr << "stat failed on " + _path + ": " << st::strError() << '\n';
     return false;
   }
@@ -94,11 +94,11 @@ bool atomicOverwrite(const std::string& _path, const std::string& _content)
   tmp.assign(tmpc.data());
 
   // Match permissions and owner, overwriting with 0640 for safety.
-  if (fchmod(fd, st.st_mode & 0640 ? st.st_mode : 0640) < 0) {
+  if (::fchmod(fd, st.st_mode & 0640 ? st.st_mode : 0640) < 0) {
     std::cerr << "Failed to change mode.\n";
     return false;
   }
-  if (fchown(fd, st.st_uid, st.st_gid) < 0) {
+  if (::fchown(fd, st.st_uid, st.st_gid) < 0) {
     std::cerr << "Failed to change owner.\n";
     return false;
   }

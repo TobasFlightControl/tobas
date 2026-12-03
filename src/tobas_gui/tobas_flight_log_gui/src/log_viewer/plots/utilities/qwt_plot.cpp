@@ -83,7 +83,7 @@ public:
 
   QwtText label(double _value) const override
   {
-    const auto idx = qRound(_value);
+    const auto idx = ::qRound(_value);
     if (idx < 0 || labels_.size() <= idx) {
       return {};
     }

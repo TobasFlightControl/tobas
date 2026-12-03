@@ -28,7 +28,7 @@ std::string sanitize(const char* _s)
 
 std::string getDevNode(udev_device* _dev)
 {
-  const auto devnode = udev_device_get_devnode(_dev);
+  const auto devnode = ::udev_device_get_devnode(_dev);
   if (!devnode) {
     return {};
   }
@@ -37,7 +37,7 @@ std::string getDevNode(udev_device* _dev)
 
 std::string getPropertyValue(udev_device* _dev, const char* _key)
 {
-  const auto value = udev_device_get_property_value(_dev, _key);
+  const auto value = ::udev_device_get_property_value(_dev, _key);
   if (!value) {
     return {};
   }
@@ -46,7 +46,7 @@ std::string getPropertyValue(udev_device* _dev, const char* _key)
 
 std::string getSysAttrValue(udev_device* _dev, const char* _attr)
 {
-  const auto value = udev_device_get_sysattr_value(_dev, _attr);
+  const auto value = ::udev_device_get_sysattr_value(_dev, _attr);
   if (!value) {
     return {};
   }
@@ -56,7 +56,7 @@ std::string getSysAttrValue(udev_device* _dev, const char* _attr)
 std::string getBlockLabel(udev* _u, const fs::path& _devnode)
 {
   const auto sysname = _devnode.filename().c_str();
-  const auto dev = udev_device_new_from_subsystem_sysname(_u, "block", sysname);
+  const auto dev = ::udev_device_new_from_subsystem_sysname(_u, "block", sysname);
   if (!dev) {
     return {};
   }

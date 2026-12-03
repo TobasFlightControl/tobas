@@ -80,14 +80,14 @@ int main(int _argc, char* _argv[])
       uint32_t image_size = 0;
       void* image_ptr = camera.getImage(image_size);
       // Save image.
-      int out = open("out.jpg", O_RDWR | O_CREAT, S_IRWXU | S_IRWXO | S_IRWXG);
+      int out = ::open("out.jpg", O_RDWR | O_CREAT, S_IRWXU | S_IRWXO | S_IRWXG);
       if (out < 0) {
         std::cerr << "file error\n";
       }
-      if (!write(out, image_ptr, image_size)) {
+      if (!::write(out, image_ptr, image_size)) {
         std::cerr << "Failed to write image.\n";
       }
-      close(out);
+      ::close(out);
       is_first_time = false;
     }
     std::this_thread::sleep_for(50ms);  // Can this be increased up to 30 Hz?

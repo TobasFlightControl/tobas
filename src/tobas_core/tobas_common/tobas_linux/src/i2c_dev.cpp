@@ -25,7 +25,7 @@ I2cDev::I2cDev()
 I2cDev::~I2cDev()
 {
   if (i2c_fd_ >= 0) {
-    close(i2c_fd_);
+    ::close(i2c_fd_);
   }
 }
 
@@ -36,7 +36,7 @@ bool I2cDev::initialize(const char* _i2c_dev, uint8_t _dev_addr)
     return false;
   }
 
-  i2c_fd_ = open(_i2c_dev, O_RDWR);
+  i2c_fd_ = ::open(_i2c_dev, O_RDWR);
   if (i2c_fd_ < 0) {
     std::cerr << "Failed to open I2C device: " << _i2c_dev << '\n';
     return false;
@@ -179,7 +179,7 @@ bool I2cDev::selectDevice() const
   // Register the slave address.
   // The I2C standard allows sending a command after the slave address,
   // but the Linux I2C driver only checks for an acknowledgment first.
-  if (ioctl(i2c_fd_, I2C_SLAVE, dev_addr_) < 0) {
+  if (::ioctl(i2c_fd_, I2C_SLAVE, dev_addr_) < 0) {
     std::cerr << "Failed to select I2C device.\n";
     return false;
   }

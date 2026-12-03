@@ -25,7 +25,7 @@ void ensureMetaTypeRegistered()
     "Add Q_DECLARE_METATYPE(Type) in global namespace and include the header here.");
 
   // Custom types often need to be registered before signal-slot connections.
-  qRegisterMetaType<D>();
+  ::qRegisterMetaType<D>();
 }
 
 template <class... Ts>

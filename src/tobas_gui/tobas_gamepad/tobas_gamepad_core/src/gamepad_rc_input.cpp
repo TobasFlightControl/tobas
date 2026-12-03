@@ -21,7 +21,7 @@ namespace tobas::gamepad
 void GamepadDriver::LibevdevDeleter::operator()(libevdev* _dev) const
 {
   if (_dev) {
-    libevdev_free(_dev);
+    ::libevdev_free(_dev);
   }
 }
 
@@ -36,13 +36,13 @@ GamepadDriver::~GamepadDriver()
 
 std::expected<void, std::string> GamepadDriver::initialize(const std::string& _device_path)
 {
-  fd_ = open(_device_path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+  fd_ = ::open(_device_path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
   if (fd_ < 0) {
     return std::unexpected("Failed to open input device: " + st::strError());
   }
 
   libevdev* dev = nullptr;
-  const auto rc = libevdev_new_from_fd(fd_, &dev);
+  const auto rc = ::libevdev_new_from_fd(fd_, &dev);
   if (rc < 0) {
     close();
     return std::unexpected("Failed to initialize libevdev: " + st::strError(-rc));
@@ -93,7 +93,7 @@ std::expected<void, std::string> GamepadDriver::poll()
 
   // Ref: https://github.com/whot/libevdev/blob/master/tools/libevdev-events.c
   while (true) {
-    const auto rc = libevdev_next_event(dev_.get(), LIBEVDEV_READ_FLAG_NORMAL, &event);
+    const auto rc = ::libevdev_next_event(dev_.get(), LIBEVDEV_READ_FLAG_NORMAL, &event);
     // A new event was read successfully.
     if (rc == LIBEVDEV_READ_STATUS_SUCCESS) {
       if (event.type == EV_KEY) {
@@ -114,7 +114,7 @@ std::expected<void, std::string> GamepadDriver::poll()
         else if (event.type == EV_ABS) {
           applyAbs(event.code, event.value);
         }
-      } while (libevdev_next_event(dev_.get(), LIBEVDEV_READ_FLAG_SYNC, &event) == LIBEVDEV_READ_STATUS_SYNC);
+      } while (::libevdev_next_event(dev_.get(), LIBEVDEV_READ_FLAG_SYNC, &event) == LIBEVDEV_READ_STATUS_SYNC);
 
       continue;
     }
@@ -136,7 +136,7 @@ double GamepadDriver::normalizeAbs(int _code, int _value, bool _invert) const
     return 0.0;
   }
 
-  const auto info = libevdev_get_abs_info(dev_.get(), _code);
+  const auto info = ::libevdev_get_abs_info(dev_.get(), _code);
 
   if (!info || info->minimum >= 0 || info->maximum <= 0) {
     return 0.0;

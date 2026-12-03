@@ -33,7 +33,7 @@ VideoDev::~VideoDev()
 
   if (buffer_mapped_) {
     for (uint32_t i = 0; i < kBufferSize; ++i) {
-      if (munmap(buffers_[i].start, buffers_[i].length) < 0) {
+      if (::munmap(buffers_[i].start, buffers_[i].length) < 0) {
         std::cerr << "Failed to munmap memory\n";
       }
     }
@@ -41,7 +41,7 @@ VideoDev::~VideoDev()
   }
 
   if (fd_ >= 0) {
-    close(fd_);
+    ::close(fd_);
   }
 }
 
@@ -53,11 +53,11 @@ bool VideoDev::initialize(
   uint32_t _height)
 {
   if (fd_ >= 0) {
-    close(fd_);
+    ::close(fd_);
   }
 
   // Open device.
-  fd_ = open(_video_dev, O_RDWR);
+  fd_ = ::open(_video_dev, O_RDWR);
   if (fd_ < 0) {
     std::cerr << "Failed to open video device: " << _video_dev << '\n';
     return false;
@@ -97,16 +97,16 @@ void VideoDev::displaySupportedFormats()
 
   current_format->type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   current_format->index = 0;
-  for (current_format->index = 0; ioctl(fd_, VIDIOC_ENUM_FMT, current_format) == 0; ++current_format->index) {
+  for (current_format->index = 0; ::ioctl(fd_, VIDIOC_ENUM_FMT, current_format) == 0; ++current_format->index) {
     current_size->index = 0;
     current_size->pixel_format = current_format->pixelformat;
 
-    for (current_size->index = 0; ioctl(fd_, VIDIOC_ENUM_FRAMESIZES, current_size) == 0; ++current_size->index) {
+    for (current_size->index = 0; ::ioctl(fd_, VIDIOC_ENUM_FRAMESIZES, current_size) == 0; ++current_size->index) {
       current_interval->index = 0;
       current_interval->pixel_format = current_size->pixel_format;
       current_interval->width = current_size->discrete.width;
       current_interval->height = current_size->discrete.height;
-      for (current_interval->index = 0; ioctl(fd_, VIDIOC_ENUM_FRAMEINTERVALS, current_interval) == 0;
+      for (current_interval->index = 0; ::ioctl(fd_, VIDIOC_ENUM_FRAMEINTERVALS, current_interval) == 0;
            ++current_interval->index) {
         if (current_interval->type == V4L2_FRMIVAL_TYPE_DISCRETE) {
           std::cout << "      Format : " << FCC2S(current_format->pixelformat)
@@ -119,7 +119,7 @@ void VideoDev::displaySupportedFormats()
 
 bool VideoDev::execUvcControl(const uvc_xu_control_query& _query)
 {
-  if (ioctl(fd_, UVCIOC_CTRL_QUERY, &_query) < 0) {
+  if (::ioctl(fd_, UVCIOC_CTRL_QUERY, &_query) < 0) {
     std::cerr << "Failed to execute UVC control: " << st::strError() << '\n';
     return false;
   }
@@ -178,7 +178,7 @@ std::string VideoDev::FCC2S(uint32_t _val)
 bool VideoDev::checkCapability()
 {
   v4l2_capability cap;
-  if (ioctl(fd_, VIDIOC_QUERYCAP, &cap) < 0) {
+  if (::ioctl(fd_, VIDIOC_QUERYCAP, &cap) < 0) {
     std::cerr << "Failed to query capability.\n";
     return false;
   }
@@ -199,7 +199,7 @@ bool VideoDev::requestDeviceBuffer()
   req.count = kBufferSize;
   req.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   req.memory = V4L2_MEMORY_MMAP;
-  if (ioctl(fd_, VIDIOC_REQBUFS, &req) < 0) {
+  if (::ioctl(fd_, VIDIOC_REQBUFS, &req) < 0) {
     std::cerr << "Failed to request buffer.\n";
     return false;
   }
@@ -223,12 +223,12 @@ bool VideoDev::mapBuffer()
     buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     buf.memory = V4L2_MEMORY_MMAP;
     buf.index = i;
-    if (ioctl(fd_, VIDIOC_QUERYBUF, &buf) < 0) {
+    if (::ioctl(fd_, VIDIOC_QUERYBUF, &buf) < 0) {
       std::cerr << "Failed to query buffer.\n";
       return false;
     }
     buffers_[i].length = buf.length;
-    buffers_[i].start = mmap(nullptr, buf.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, buf.m.offset);
+    buffers_[i].start = ::mmap(nullptr, buf.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, buf.m.offset);
   }
   buffer_mapped_ = true;
   return true;
@@ -240,7 +240,7 @@ bool VideoDev::enqueue(uint32_t _i)
   buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   buf.memory = V4L2_MEMORY_MMAP;
   buf.index = _i;
-  if (ioctl(fd_, VIDIOC_QBUF, &buf) < 0) {
+  if (::ioctl(fd_, VIDIOC_QBUF, &buf) < 0) {
     std::cerr << "Failed to query buffer.\n";
     return false;
   }
@@ -258,7 +258,7 @@ bool VideoDev::fillDeviceBuffer()
 bool VideoDev::streamOn()
 {
   v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-  if (ioctl(fd_, VIDIOC_STREAMON, &type) < 0) {
+  if (::ioctl(fd_, VIDIOC_STREAMON, &type) < 0) {
     std::cerr << "Stream ON failed.\n";
     return false;
   }
@@ -268,7 +268,7 @@ bool VideoDev::streamOn()
 bool VideoDev::streamOff()
 {
   v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-  if (ioctl(fd_, VIDIOC_STREAMOFF, &type) < 0) {
+  if (::ioctl(fd_, VIDIOC_STREAMOFF, &type) < 0) {
     std::cerr << "Stream Off failed.\n";
     return false;
   }
@@ -285,7 +285,7 @@ int VideoDev::dequeue()
   v4l2_buffer buf{};
   buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   buf.memory = V4L2_MEMORY_MMAP;
-  if (ioctl(fd_, VIDIOC_DQBUF, &buf) < 0) {
+  if (::ioctl(fd_, VIDIOC_DQBUF, &buf) < 0) {
     std::cerr << "Failed to retrieve Frame\n";
     return -1;
   }
@@ -296,7 +296,7 @@ bool VideoDev::setImgFormat(const char* _pixel_format, uint32_t _width, uint32_t
 {
   v4l2_format fmt_request{};
   fmt_request.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-  if (ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
+  if (::ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to get image format.\n";
     return false;
   }
@@ -311,12 +311,12 @@ bool VideoDev::setImgFormat(const char* _pixel_format, uint32_t _width, uint32_t
     fmt_request.fmt.pix.width = _width;
     fmt_request.fmt.pix.height = _height;
   }
-  if (ioctl(fd_, VIDIOC_S_FMT, &fmt_request) < 0) {
+  if (::ioctl(fd_, VIDIOC_S_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to set image format: " << st::strError() << '\n';
     return false;
   }
   // Check format.
-  if (ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
+  if (::ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to get image format.\n";
     return false;
   }
@@ -331,7 +331,7 @@ bool VideoDev::requestImgFormat()
 {
   v4l2_format fmt_request{};
   fmt_request.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-  if (ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
+  if (::ioctl(fd_, VIDIOC_G_FMT, &fmt_request) < 0) {
     std::cerr << "Failed to get image format.\n";
     return false;
   }

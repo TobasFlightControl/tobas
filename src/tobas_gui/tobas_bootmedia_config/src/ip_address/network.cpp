@@ -25,19 +25,19 @@ constexpr char kDnsKey[] = "DNS";
 std::optional<uint32_t> ipv4StringToInt(const std::string& _text)
 {
   in_addr addr{};
-  if (inet_pton(AF_INET, _text.c_str(), &addr) != 1) {
+  if (::inet_pton(AF_INET, _text.c_str(), &addr) != 1) {
     return std::nullopt;
   }
-  return ntohl(addr.s_addr);
+  return ::ntohl(addr.s_addr);
 }
 
 std::string ipv4IntToString(uint32_t _addr)
 {
   in_addr addr{};
-  addr.s_addr = htonl(_addr);  // little endian -> big endian
+  addr.s_addr = ::htonl(_addr);  // little endian -> big endian
 
   char buffer[INET_ADDRSTRLEN]{};
-  inet_ntop(AF_INET, &addr, buffer, sizeof(buffer));
+  ::inet_ntop(AF_INET, &addr, buffer, sizeof(buffer));
 
   return std::string(buffer);
 }

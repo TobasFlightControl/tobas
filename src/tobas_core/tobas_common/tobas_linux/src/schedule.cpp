@@ -17,7 +17,7 @@ bool checkRealtimePriority(pthread_t _thread, int _tar_policy, int _tar_priority
   int cur_policy;
   sched_param cur_param;
 
-  if (pthread_getschedparam(_thread, &cur_policy, &cur_param) != 0) {
+  if (::pthread_getschedparam(_thread, &cur_policy, &cur_param) != 0) {
     std::cerr << "Failed to get scheduling parameters.\n";
     return false;
   }
@@ -47,12 +47,12 @@ bool setRealtimePriority(int _tar_policy, int _tar_priority)
     return false;
   }
 
-  const auto this_thread = pthread_self();
+  const auto this_thread = ::pthread_self();
 
   sched_param tar_param;
   tar_param.sched_priority = _tar_priority;
 
-  if (pthread_setschedparam(this_thread, _tar_policy, &tar_param) != 0) {
+  if (::pthread_setschedparam(this_thread, _tar_policy, &tar_param) != 0) {
     std::cerr << "Failed to set scheduling parameters.\n";
     return false;
   }

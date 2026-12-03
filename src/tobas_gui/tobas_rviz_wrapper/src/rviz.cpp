@@ -124,7 +124,7 @@ void RvizFrameManager::setOrbitView(
 
   const auto set_float = [this, view](const char* _name, float _value)
   {
-    const auto prop = qobject_cast<rviz_common::properties::FloatProperty*>(view->subProp(_name));
+    const auto prop = ::qobject_cast<rviz_common::properties::FloatProperty*>(view->subProp(_name));
     if (!prop) {
       qWarning() << "Failed to get RViz view property:" << _name;
       return;
@@ -137,7 +137,7 @@ void RvizFrameManager::setOrbitView(
   set_float("Pitch", _pitch);
 
   constexpr char kFocalPoint[] = "Focal Point";
-  const auto focal_point = qobject_cast<rviz_common::properties::VectorProperty*>(view->subProp(kFocalPoint));
+  const auto focal_point = ::qobject_cast<rviz_common::properties::VectorProperty*>(view->subProp(kFocalPoint));
   if (!focal_point) {
     qWarning() << "Failed to get RViz view property:" << kFocalPoint;
     return;
