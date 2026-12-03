@@ -7,12 +7,12 @@ tobas_default_build_type()
 set(AMENT_DEPENDENCIES
     tobas_dsp
     tobas_ic_drivers
+    tobas_node
     tobas_tools
     tobas_msgs_adapter
     tobas_drone_msgs_adapter
     tobas_real_common
     tobas_hardware_common
-    tobas_fc1xx_core
 )
 
 find_package(ament_cmake REQUIRED)
@@ -29,12 +29,12 @@ target_link_libraries(
   ${PROJECT_NAME}_node
   tobas_dsp::tobas_dsp
   tobas_ic_drivers::tobas_ic_drivers
+  tobas_node::tobas_node
   tobas_tools::tobas_tools
   tobas_msgs_adapter::tobas_msgs_adapter
   tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
   tobas_real_common::tobas_real_common
   tobas_hardware_common::tobas_hardware_common
-  tobas_fc1xx_core::tobas_fc1xx_core
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::ImuDriverNode" EXECUTABLE imu_driver)

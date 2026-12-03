@@ -6,7 +6,6 @@ tobas_default_build_type()
 
 set(AMENT_DEPENDENCIES
     tobas_ic_drivers
-    tobas_mcu_driver
     tobas_tools
     tobas_node
     tobas_msgs_adapter
@@ -28,7 +27,6 @@ tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(
   ${PROJECT_NAME}_node
   tobas_ic_drivers::tobas_ic_drivers
-  tobas_mcu_driver::tobas_mcu_driver
   tobas_tools::tobas_tools
   tobas_node::tobas_node
   tobas_msgs_adapter::tobas_msgs_adapter

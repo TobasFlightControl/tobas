@@ -11,7 +11,6 @@
   <depend>tobas_drone_msgs_adapter</depend>
   <depend>tobas_hardware_common</depend>
   <depend>tobas_ic_drivers</depend>
-  <depend>tobas_mcu_driver</depend>
   <depend>tobas_msgs_adapter</depend>
   <depend>tobas_node</depend>
   <depend>tobas_real_common</depend>

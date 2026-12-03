@@ -17,8 +17,8 @@ ISM330DLC::ISM330DLC()
 
 bool ISM330DLC::initialize(const char* _spi_device)
 {
-  constexpr uint32_t kSpiClockFreq = 10'000'000;  // Maximum frequency is 10MHz.
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, kSpiClockFreq)) {
+  constexpr uint32_t kSpiClockFreq = 10'000'000;  // The maximum SPI clock frequency is 10MHz.
+  if (!spi_.initialize(_spi_device, kSpiClockFreq)) {
     return false;
   }
 
@@ -256,7 +256,7 @@ bool ISM330DLC::readRegs(uint8_t _addr, size_t _bytes)
   constexpr uint8_t kReadFlag = 0x80;
   tx_buf_[0] = _addr | kReadFlag;
 
-  if (!spi_.transfer(_bytes + 1)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, _bytes + 1)) {
     return false;
   }
 
@@ -269,7 +269,7 @@ bool ISM330DLC::writeReg(uint8_t _addr, uint8_t _data)
 {
   tx_buf_[0] = _addr;
   tx_buf_[1] = _data;
-  return spi_.transfer(2);
+  return spi_.transfer(tx_buf_, rx_buf_, 2);
 }
 
 bool ISM330DLC::checkWhoAmI()

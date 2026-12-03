@@ -7,7 +7,7 @@
 
 #include <tobas_linux/spi_dev.hpp>
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
 class Battery
 {
@@ -16,7 +16,7 @@ class Battery
 public:
   explicit Battery();
 
-  bool initialize();
+  bool initialize(const char* _spi_device);
   bool read(float& _voltage, float& _current);
 
 private:
@@ -24,4 +24,4 @@ private:
   uint32_t tx_buf_[kChannelSize];
   uint32_t rx_buf_[kChannelSize];
 };
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

@@ -44,6 +44,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 - Sort the headers in each section alphabetically.
 - Do not use Unix directory aliases when including a related header: `../include/my_library/my_class.hpp` -> `my_library/my_class.hpp`
 - Use double quotes only for headers from the same library.
+- In `examples/`, use angle brackets for public library headers, including those from the same package.
+  Examples demonstrate how consumers use the library's public API.
 - Prefer C++ standard library headers over C-style headers whenever possible.
   - e.g. `<string.h>` -> `<cstring>`, `<stdlib.h>` -> `<cstdlib>`
 - Avoid expensive umbrella headers when more specific headers are available.

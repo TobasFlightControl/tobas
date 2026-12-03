@@ -3,7 +3,7 @@
 
 #include <iostream>
 
-#include "tobas_version/version.hpp"
+#include <tobas_version/version.hpp>
 
 int main()
 {

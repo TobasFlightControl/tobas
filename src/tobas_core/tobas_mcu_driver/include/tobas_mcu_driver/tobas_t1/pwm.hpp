@@ -6,7 +6,7 @@
 #include <tobas_algorithm/crc.hpp>
 #include <tobas_linux/spi_dev.hpp>
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
 class PWM
 {
@@ -16,7 +16,7 @@ public:
 public:
   explicit PWM();
 
-  bool initialize();
+  bool initialize(const char* _spi_device);
 
   void setPeriod(size_t _ch, uint16_t _period_us);
   bool transfer();
@@ -28,4 +28,4 @@ private:
 
   algo::CRC32Left crc_;
 };
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

@@ -6,12 +6,26 @@
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include <ios>
+#include <ostream>
 #include <ranges>
+#include <string>
+
+#include <magic_enum/magic_enum.hpp>
 
 #include <tobas_algorithm/binary.hpp>
 
 namespace tobas::ublox::payload
 {
+namespace
+{
+template <typename Enum>
+std::string toString(Enum _value)
+{
+  return std::string(magic_enum::enum_name(_value)) + " (" + std::to_string(static_cast<int>(_value)) + ")";
+}
+}  // namespace
+
 MON_VER::MON_VER(size_t _payload_length) : payload_length_(_payload_length)
 {
 }
@@ -417,8 +431,11 @@ void NAV_CLOCK::print(std::ostream&) const
 
 void NAV_COV::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "GPS time of week: " << iTOW << "[ms]\n";
-  _os << "Message version (0x00 for this version): " << version << '\n';
+  _os << "Message version (0x00 for this version): " << static_cast<int>(version) << '\n';
   _os << "Position covariance matrix validity flag: " << posCovValid << '\n';
   _os << "Velocity covariance matrix validity flag: " << velCovValid << '\n';
 
@@ -434,6 +451,8 @@ void NAV_COV::print(std::ostream& _os) const
   _os << "Velocity covariance matrix value v_EE: " << velCovEE << "[m^2/s^2]\n";
   _os << "Velocity covariance matrix value v_ED: " << velCovED << "[m^2/s^2]\n";
   _os << "Velocity covariance matrix value v_DD: " << velCovDD << "[m^2/s^2]\n";
+
+  _os.flags(original_flags);
 }
 
 void NAV_DOP::print(std::ostream&) const
@@ -458,7 +477,10 @@ void NAV_HPPOSECEF::print(std::ostream&) const
 
 void NAV_HPPOSLLH::print(std::ostream& _os) const
 {
-  _os << "Message version (0x00 for this version): " << version << '\n';
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
+  _os << "Message version (0x00 for this version): " << static_cast<int>(version) << '\n';
 
   _os << "Invalid lon, lat, height, hMSL, lonHp, latHp, heightHp and hMSLHp: " << invalidLlh << '\n';
 
@@ -476,6 +498,8 @@ void NAV_HPPOSLLH::print(std::ostream& _os) const
 
   _os << "Horizontal accuracy estimate: " << hAcc << "[mm]\n";
   _os << "Vertical accuracy estimate: " << vAcc << "[mm]\n";
+
+  _os.flags(original_flags);
 }
 
 void NAV_ODO::print(std::ostream&) const
@@ -513,6 +537,9 @@ void NAV_POSLLH::print(std::ostream& _os) const
 
 void NAV_PVT::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "GPS time of week: " << iTOW << "[ms]\n";
 
   _os << "Year (UTC): " << static_cast<int>(year) << '\n';
@@ -530,13 +557,13 @@ void NAV_PVT::print(std::ostream& _os) const
   _os << "Time accuracy estimate (UTC): " << tAcc << "[ns]\n";
   _os << "Fraction of second, range -1e9 .. 1e9 (UTC): " << nano << "[ns]\n";
 
-  _os << "GNSSfix Type: " << static_cast<int>(fixType) << '\n';
+  _os << "GNSSfix Type: " << toString(fixType) << '\n';
 
   _os << "Valid fix (i.e within DOP & accuracy masks): " << gnssFixOk << '\n';
   _os << "Differential corrections were applied: " << diffSoln << '\n';
-  _os << "Power Save Mode state: " << static_cast<int>(psmState) << '\n';
+  _os << "Power Save Mode state: " << toString(psmState) << '\n';
   _os << "Heading of vehicle is valid: " << headVehValid << '\n';
-  _os << "Carrier phase range solution status: " << carrSoln << '\n';
+  _os << "Carrier phase range solution status: " << toString(carrSoln) << '\n';
 
   _os << "Information about UTC Date and Time of Day validity confirmation is available: " << confirmedAvai << '\n';
   _os << "UTC Date validity could be confirmed: " << confirmedDate << '\n';
@@ -564,6 +591,8 @@ void NAV_PVT::print(std::ostream& _os) const
   _os << "Heading of vehicle (2-D): " << headVeh << "[deg]\n";
   _os << "Magnetic declination: " << magDec << "[deg]\n";
   _os << "Magnetic declination accuracy: " << magAcc << "[deg]\n";
+
+  _os.flags(original_flags);
 }
 
 void NAV_RELPOSNED::print(std::ostream&) const
@@ -578,6 +607,9 @@ void NAV_RESETODO::print(std::ostream&) const
 
 void NAV_SAT::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "GPS time of week: " << iTOW << "[ms]\n";
   _os << "Message version: " << static_cast<int>(version) << '\n';
   _os << "Number of satellites: " << static_cast<int>(numSvs) << '\n';
@@ -587,17 +619,21 @@ void NAV_SAT::print(std::ostream& _os) const
         << "svId=" << static_cast<int>(sat.svId) << ", "
         << "cno=" << static_cast<int>(sat.cno) << "[dB-Hz], " << "elev=" << static_cast<int>(sat.elev) << "[deg], "
         << "azim=" << sat.azim << "[deg], " << "prRes=" << sat.prRes << "[m], "
-        << "qualityInd=" << static_cast<int>(sat.qualityInd) << ", "
-        << "svUsed=" << sat.svUsed << ", " << "health=" << static_cast<int>(sat.health) << ", "
+        << "qualityInd=" << toString(sat.qualityInd) << ", "
+        << "svUsed=" << sat.svUsed << ", "
+        << "health=" << toString(sat.health) << ", "
         << "diffCorr=" << sat.diffCorr << ", " << "smoothed=" << sat.smoothed << ", "
-        << "orbitSource=" << static_cast<int>(sat.orbitSource) << ", "
-        << "ephAvail=" << sat.ephAvail << ", " << "almAvail=" << sat.almAvail << ", " << "anoAvail=" << sat.anoAvail
-        << ", " << "aopAvail=" << sat.aopAvail << ", " << "sbasCorrUsed=" << sat.sbasCorrUsed << ", "
+        << "orbitSource=" << toString(sat.orbitSource) << ", "
+        << "ephAvail=" << sat.ephAvail << ", " << "almAvail=" << sat.almAvail << ", "
+        << "anoAvail=" << sat.anoAvail << ", " << "aopAvail=" << sat.aopAvail << ", "
+        << "sbasCorrUsed=" << sat.sbasCorrUsed << ", "
         << "rtcmCorrUsed=" << sat.rtcmCorrUsed << ", " << "slasCorrUsed=" << sat.slasCorrUsed << ", "
         << "spartnCorrUsed=" << sat.spartnCorrUsed << ", " << "prCorrUsed=" << sat.prCorrUsed << ", "
         << "crCorrUsed=" << sat.crCorrUsed << ", " << "doCorrUsed=" << sat.doCorrUsed << ", "
         << "clasCorrUsed=" << sat.clasCorrUsed << '\n';
   }
+
+  _os.flags(original_flags);
 }
 
 void NAV_SBAS::print(std::ostream&) const
@@ -617,8 +653,11 @@ void NAV_SLAS::print(std::ostream&) const
 
 void NAV_STATUS::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "GPS time of week: " << iTOW << "[ms]\n";
-  _os << "GPSfix Type: " << static_cast<int>(gpsFix) << '\n';
+  _os << "GPSfix Type: " << toString(gpsFix) << '\n';
 
   _os << "Position and velocity valid and within DOP and ACC Masks: " << gpsFixOk << '\n';
   _os << "Differential corrections were applied: " << diffSoln << '\n';
@@ -626,13 +665,15 @@ void NAV_STATUS::print(std::ostream& _os) const
   _os << "Time of Week valid: " << towSet << '\n';
 
   _os << "Differential corrections available: " << diffCorr << '\n';
-  _os << "Map matching status: " << static_cast<int>(mapMatching) << '\n';
+  _os << "Map matching status: " << toString(mapMatching) << '\n';
 
-  _os << "Power save mode state: " << static_cast<int>(psmState) << '\n';
-  _os << "Spoofing detection state: " << static_cast<int>(spoofDetState) << '\n';
+  _os << "Power save mode state: " << toString(psmState) << '\n';
+  _os << "Spoofing detection state: " << toString(spoofDetState) << '\n';
 
   _os << "Time to first fix: " << ttff << "[ms]\n";
   _os << "Milliseconds since Startup / Reset: " << msss << "[ms]\n";
+
+  _os.flags(original_flags);
 }
 
 void NAV_SVIN::print(std::ostream&) const
@@ -657,6 +698,9 @@ void NAV_TIMEGLO::print(std::ostream&) const
 
 void NAV_TIMEGPS::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "GPS time of week of the navigation epoch: " << iTOW << "[ms]\n";
   _os << "Fractional part of iTOW: " << fTOW << "[ns]\n";
   _os << "GPS week number of the navigation epoch: " << week << '\n';
@@ -667,6 +711,8 @@ void NAV_TIMEGPS::print(std::ostream& _os) const
   _os << "Valid GPS leap seconds: " << leapSValid << '\n';
 
   _os << "Time Accuracy Estimate: " << tAcc << "[ns]\n";
+
+  _os.flags(original_flags);
 }
 
 void NAV_TIMELS::print(std::ostream&) const
@@ -707,13 +753,18 @@ void NAV_VELNED::print(std::ostream& _os) const
 
 void RXM_RTCM::print(std::ostream& _os) const
 {
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
   _os << "Message version: " << static_cast<int>(version) << '\n';
 
   _os << "RTCM message was received with a CRC failure: " << crcFailed << '\n';
-  _os << "Status of the RTCM message usage: " << static_cast<int>(msgUsed) << '\n';
+  _os << "Status of the RTCM message usage: " << toString(msgUsed) << '\n';
 
   _os << "Message subtype: " << subType << '\n';
   _os << "Reference station ID: " << refStation << '\n';
   _os << "RTCM message type: " << msgType << '\n';
+
+  _os.flags(original_flags);
 }
 }  // namespace tobas::ublox::payload

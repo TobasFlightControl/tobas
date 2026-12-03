@@ -50,7 +50,7 @@ UserNode::UserNode(const rclcpp::NodeOptions& options)
 
 void UserNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& gnss)
 {
-  if (gnss->fix_type == tobas_msgs::msg::Gnss::FIX_3D) {
+  if (gnss->fix_type >= tobas_msgs::msg::Gnss::FIX_3D) {
     TOBAS_INFO_THROTTLE(1., "GNSS 3D Fix");
   }
 }

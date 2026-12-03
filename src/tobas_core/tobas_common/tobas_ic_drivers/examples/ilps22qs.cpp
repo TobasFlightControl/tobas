@@ -6,7 +6,7 @@
 #include <iostream>
 #include <thread>
 
-#include "tobas_ic_drivers/stmicro/ilps22qs.hpp"
+#include <tobas_ic_drivers/stmicro/ilps22qs.hpp>
 
 using namespace std::chrono_literals;
 

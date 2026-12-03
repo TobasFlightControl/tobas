@@ -6,16 +6,23 @@
 #include <iostream>
 #include <thread>
 
-#include "tobas_fc1xx_core/battery.hpp"
+#include <tobas_mcu_driver/tobas_t1/battery.hpp>
 
 using namespace std::chrono_literals;
 
-int main()
+int main(int _argc, char* _argv[])
 {
-  tobas::fc1xx::Battery battery;
+  // Parse arguments.
+  if (_argc != 2) {
+    std::cerr << "Usage: " << _argv[0] << " <SPI Device>\n";
+    return EXIT_FAILURE;
+  }
+  const auto device = _argv[1];
+
+  tobas::t1::Battery battery;
   float voltage, current;
 
-  if (!battery.initialize()) {
+  if (!battery.initialize(device)) {
     std::cerr << "Failed to initialize ADC.\n";
     return EXIT_FAILURE;
   }

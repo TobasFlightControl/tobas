@@ -21,7 +21,7 @@ ADS1220::ADS1220()
 bool ADS1220::initialize(const char* _spi_device)
 {
   constexpr uint32_t kSpiClockFreq = 5'000'000;  // Minimum period is 150ns (6.67MHz)
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, kSpiClockFreq)) {
+  if (!spi_.initialize(_spi_device, kSpiClockFreq)) {
     return false;
   }
 
@@ -54,7 +54,7 @@ bool ADS1220::readVoltage(double& _dst)
   // Ref: 8.5.4 Reading Data (p.37)
   // Ref: https://www.denshi.club/pc/python/circuitpython/circuitpython-10-step2-6-adc1220.html
   tx_buf_[0] = RDATA;
-  if (!spi_.transfer(3)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, 3)) {
     return false;
   }
   int lsb = (rx_buf_[0] << 16) | (rx_buf_[1] << 8) | rx_buf_[2];
@@ -109,7 +109,7 @@ bool ADS1220::powerDown()
 bool ADS1220::sendStandAloneCommand(uint8_t _cmd)
 {
   tx_buf_[0] = _cmd;
-  if (!spi_.transfer(1)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, 1)) {
     return false;
   }
 
@@ -124,7 +124,7 @@ bool ADS1220::configure(uint8_t _rr, uint8_t _tar_cfg)
   // Send write command.
   tx_buf_[0] = WREG | rrnn;
   tx_buf_[1] = _tar_cfg;
-  if (!spi_.transfer(2)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, 2)) {
     std::cerr << "Failed to send write register command.\n";
     return false;
   }
@@ -135,7 +135,7 @@ bool ADS1220::configure(uint8_t _rr, uint8_t _tar_cfg)
 
   // Verify that the configuration is reflected.
   tx_buf_[0] = RREG | rrnn;
-  if (!spi_.transfer(2)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, 2)) {
     std::cerr << "Failed to send read register command.\n";
     return false;
   }

@@ -1,75 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include <tobas_hardware_common/base_sensor_node.hpp>
-#include <tobas_hardware_common/constants.hpp>
-#include <tobas_ic_drivers/stmicro/iis2mdc.hpp>
-#include <tobas_real_common/ros_interface.hpp>
-
-#include <tobas_msgs_adapter/magnetic_field.hpp>
-
-using namespace std::chrono_literals;
+#include <tobas_hardware_common/iis2mdc_driver_node.hpp>
+#include <tobas_kdl/rotation.hpp>
 
 namespace tobas::fc1xx
 {
-class MagDriverNode : public hardware::BaseSensorNode
+class MagDriverNode : public hardware::IIS2MDCDriverNode
 {
-  using self = MagDriverNode;
-  using super = hardware::BaseSensorNode;
+  using super = hardware::IIS2MDCDriverNode;
 
 public:
-  explicit MagDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
-
-private:
-  stm::IIS2MDC mag_;
-  double mx_, my_, mz_;
-
-  ros2::PublisherPtr<tobas_msgs::MagneticField> mag_pub_;
-  ros2::TimerPtr initialize_timer_;
-
-  void initialize();
-  void mainTimerCb();
+  explicit MagDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions())
+    : super("fc1xx_mag_driver", "/dev/i2c-1", kdl::Rotation::Identity(), _options)
+  {
+  }
 };
-
-MagDriverNode::MagDriverNode(const rclcpp::NodeOptions& _options)
-  : super("fc1xx_mag_driver", nodeOptions_Default(_options))
-{
-  initialize_timer_ = createWallTimer(hardware::kRetryInitializationInterval, &self::initialize, this);
-}
-
-void MagDriverNode::initialize()
-{
-  if (!mag_.initialize("/dev/i2c-1")) {
-    TOBAS_ERROR("Failed to initialize Magnetometer. Retrying...");
-    return;
-  }
-
-  mag_pub_ = createPublisher<tobas_msgs::MagneticField>(real::topic::kMagneticField);
-
-  initialize_timer_->cancel();
-
-  constexpr auto kSamplingPeriod = 10ms;
-  main_timer_ = createWallTimer(kSamplingPeriod, &self::mainTimerCb, this);
-}
-
-void MagDriverNode::mainTimerCb()
-{
-  // Read sensor.
-  if (!mag_.readMag(mx_, my_, mz_)) {
-    TOBAS_FATAL("Failed to read magnetometer.");
-    return;
-  }
-
-  // Create a message.
-  auto msg = std::make_unique<tobas_msgs::MagneticField>();
-  msg->header.stamp = now();
-  msg->mag.x(mx_);
-  msg->mag.y(-my_);
-  msg->mag.z(mz_);
-
-  // Publish the message.
-  mag_pub_->publish(std::move(msg));
-}
 }  // namespace tobas::fc1xx
 
 RCLCPP_COMPONENTS_REGISTER_NODE(tobas::fc1xx::MagDriverNode)

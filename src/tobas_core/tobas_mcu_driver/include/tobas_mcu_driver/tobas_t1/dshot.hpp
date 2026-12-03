@@ -11,9 +11,9 @@
 #include <tobas_dshot/command.hpp>
 #include <tobas_linux/spi_dev.hpp>
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
-/** SPI interface for DShot motor commands and ESC telemetry on FC1XX hardware. */
+/** SPI interface for DShot motor commands and ESC telemetry on Tobas T1 hardware. */
 class DShot
 {
 public:
@@ -21,7 +21,7 @@ public:
 
   explicit DShot() noexcept;
 
-  bool initialize() noexcept;
+  bool initialize(const char* _spi_device) noexcept;
   std::expected<void, std::string> transfer() noexcept;
 
   /** Set the DShot throttle directory. */
@@ -64,4 +64,4 @@ private:
 
   algo::CRC32Left crc_;
 };
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

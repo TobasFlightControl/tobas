@@ -6,7 +6,7 @@
 #include <iostream>
 #include <thread>
 
-#include "tobas_ic_drivers/stmicro/iis2mdc.hpp"
+#include <tobas_ic_drivers/stmicro/iis2mdc.hpp>
 
 using namespace std::chrono_literals;
 

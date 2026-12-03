@@ -7,27 +7,28 @@
 #include <string>
 #include <thread>
 
-#include "tobas_fc1xx_core/dshot.hpp"
+#include <tobas_mcu_driver/tobas_t1/dshot.hpp>
 
 using namespace std::chrono_literals;
 
 int main(int _argc, char* _argv[])
 {
   // Parse arguments.
-  if (_argc != 3) {
-    std::cerr << "Usage: " << _argv[0] << " <Channel> <Throttle>\n";
+  if (_argc != 4) {
+    std::cerr << "Usage: " << _argv[0] << " <SPI Device> <Channel> <Throttle>\n";
     return EXIT_FAILURE;
   }
-  const auto channel = std::stoul(_argv[1]);
-  const auto throttle = std::stoul(_argv[2]);
-  if (channel >= tobas::fc1xx::DShot::kChannelSize) {
+  const auto device = _argv[1];
+  const auto channel = std::stoul(_argv[2]);
+  const auto throttle = std::stoul(_argv[3]);
+  if (channel >= tobas::t1::DShot::kChannelSize) {
     std::cerr << "DShot channel is out of range.\n";
     return EXIT_FAILURE;
   }
 
   // Initialize driver.
-  tobas::fc1xx::DShot dshot;
-  if (!dshot.initialize()) {
+  tobas::t1::DShot dshot;
+  if (!dshot.initialize(device)) {
     std::cerr << "Failed to initialize DShot driver.\n";
     return EXIT_FAILURE;
   }

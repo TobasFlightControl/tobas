@@ -1,79 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include <tobas_constants/ros.hpp>
-#include <tobas_constants/time.hpp>
-#include <tobas_fc1xx_core/battery.hpp>
-#include <tobas_hardware_common/base_sensor_node.hpp>
-#include <tobas_hardware_common/constants.hpp>
-
-#include <tobas_msgs/msg/battery.hpp>
-
-using namespace std::chrono_literals;
+#include <tobas_hardware_common/t1_battery_driver_node.hpp>
 
 namespace tobas::fc1xx
 {
-class BatteryDriverNode : public hardware::BaseSensorNode
+class BatteryDriverNode : public hardware::T1BatteryDriverNode
 {
-  using self = BatteryDriverNode;
-  using super = hardware::BaseSensorNode;
+  using super = hardware::T1BatteryDriverNode;
 
 public:
-  explicit BatteryDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
-
-private:
-  Battery battery_;
-  float voltage_, current_;
-
-  ros2::PublisherPtr<tobas_msgs::msg::Battery> battery_pub_;
-  ros2::TimerPtr initialize_timer_;
-
-  void initialize();
-  void mainTimerCb();
+  explicit BatteryDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions())
+    : super("fc1xx_battery_driver", "/dev/spidev0.1", _options)
+  {
+  }
 };
-
-BatteryDriverNode::BatteryDriverNode(const rclcpp::NodeOptions& _options)
-  : super("fc1xx_battery_driver", nodeOptions_Default(_options))
-{
-  initialize_timer_ = createWallTimer(hardware::kRetryInitializationInterval, &self::initialize, this);
-}
-
-void BatteryDriverNode::initialize()
-{
-  if (!battery_.initialize()) {
-    TOBAS_ERROR("Failed to initialize battery driver. Retrying...");
-    return;
-  }
-
-  battery_pub_ = createPublisher<tobas_msgs::msg::Battery>(topic::kBattery);
-
-  initialize_timer_->cancel();
-
-  constexpr auto kSamplingPeriod = 100ms;  // TODO: Increase this after properly separating SPI devices.
-  main_timer_ = createWallTimer(kSamplingPeriod, &self::mainTimerCb, this);
-}
-
-void BatteryDriverNode::mainTimerCb()
-{
-  // Read data.
-  if (!battery_.read(voltage_, current_)) {
-    TOBAS_ERROR("Failed to read battery state.");
-    return;
-  }
-
-  // Check data.
-  if (voltage_ <= 0.0) {
-    TOBAS_WARN_THROTTLE(kTypicalWarnPeriod, "Battery state is unavailable.");
-    return;
-  }
-
-  // Publish message.
-  auto msg = std::make_unique<tobas_msgs::msg::Battery>();
-  msg->header.stamp = now();
-  msg->voltage = static_cast<double>(voltage_);
-  msg->current = static_cast<double>(current_);
-  battery_pub_->publish(std::move(msg));
-}
 }  // namespace tobas::fc1xx
 
 RCLCPP_COMPONENTS_REGISTER_NODE(tobas::fc1xx::BatteryDriverNode)

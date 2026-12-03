@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_fc1xx_core/battery.hpp"
+#include "tobas_mcu_driver/tobas_t1/battery.hpp"
 
 #include <bit>
 #include <thread>
 
 using namespace std::chrono_literals;
 
-namespace tobas::fc1xx
+namespace tobas::t1
 {
 Battery::Battery()
 {
 }
 
-bool Battery::initialize()
+bool Battery::initialize(const char* _spi_device)
 {
-  if (!spi_.initialize("/dev/spidev0.1", tx_buf_, rx_buf_, 30'000'000)) {
+  if (!spi_.initialize(_spi_device, 30'000'000)) {
     return false;
   }
 
   // Discard the initial data.
   for (int _ = 0; _ < 10; ++_) {
     std::this_thread::sleep_for(1ms);
-    if (!spi_.transfer(sizeof(tx_buf_))) {
+    if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
       return false;
     }
   }
@@ -33,7 +33,7 @@ bool Battery::initialize()
 
 bool Battery::read(float& _voltage, float& _current)
 {
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return false;
   }
 
@@ -42,4 +42,4 @@ bool Battery::read(float& _voltage, float& _current)
 
   return true;
 }
-}  // namespace tobas::fc1xx
+}  // namespace tobas::t1

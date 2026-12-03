@@ -3,15 +3,16 @@
 
 #pragma once
 
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
-
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <expected>
+#include <functional>
+#include <stop_token>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "tobas_ntrip_client/rtcm_scanner.hpp"
@@ -21,6 +22,14 @@ namespace tobas::ntrip
 class NtripClient
 {
 public:
+  /** Connection lifecycle shared by the calling and initialization threads. */
+  enum class Status
+  {
+    kDisconnected,
+    kInitializing,
+    kConnected,
+  };
+
   explicit NtripClient() = default;
 
   NtripClient(NtripClient&& _other) = delete;
@@ -30,67 +39,61 @@ public:
 
   ~NtripClient();
 
-  /**
-   * Connect to the NTRIP caster and start receiving data from the mount point.
-   * This blocks the calling thread for a while because the communication is blocking.
-   */
-  bool initialize(
-    const char* _server_ip,
+  /** Initialize asynchronously within the timeout and report the result or error through the callback. */
+  void initialize(
+    const std::string& _server_ip,
     int _server_port,
-    const char* _mount_point,
-    const char* _user_name,
-    const char* _password,
+    const std::string& _mount_point,
+    const std::string& _user_name,
+    const std::string& _password,
     double _latitude,
-    double _longitude);
+    double _longitude,
+    std::chrono::milliseconds _timeout,
+    const std::function<void(const std::expected<void, std::string>&)>& _callback);
 
-  /** Receive RTCM 3.x frames from the mount point without blocking. */
-  std::vector<std::vector<uint8_t>> receiveRtcmData();
-
-  /** Send data to the caster. */
-  bool sendData(const std::string& _data);
+  /**
+   * Receive the oldest valid RTCM frame without blocking, retaining later bytes for subsequent calls.
+   * Return an empty vector if no complete frame is available, or an error if disconnected or reception fails.
+   */
+  std::expected<std::vector<uint8_t>, std::string> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
-  bool sendNmeaGga(const std::string& _gga);
+  std::expected<void, std::string> sendNmeaGga(const std::string& _gga);
 
-  bool isConnected() const;
-
-  void closeSocket();
+  /** Return the current connection status. */
+  inline Status status() const;
 
 private:
-  enum MountPointStatus : uint8_t
-  {
-    kSuccess,               ///< ICY 200 OK was received
-    kGetSourceTable,        ///< A source table was received, so the mount point is unavailable
-    kAuthorizationFailure,  ///< 401 was received
-    kOtherFailure,
-  };
-
-  static constexpr int kTimeout = 5;  ///< Connection timeout [s]
   static constexpr size_t kChunkSize = 1024;
-  static constexpr size_t kMountPointsToShow = 5;
 
   int socket_ = -1;
-  bool is_connected_ = false;
-  sockaddr_in server_address_ = {};
-
-  char receive_buffer_[kChunkSize] = {};  ///< Buffer for received data, parsed after moving to the deque
-  std::deque<uint8_t> receive_deque_;     ///< Received data, pushed at the back and popped from the front
-
+  std::atomic<Status> status_ = Status::kDisconnected;
+  char recv_buf_[kChunkSize] = {};  ///< Buffer for received data, parsed after moving to the deque
+  std::deque<uint8_t> recv_deque_;  ///< Received data, pushed at the back and popped from the front
   RtcmScanner scanner_;
+  std::jthread initialize_thread_;
 
-  /** Create the HTTP request for the caster. */
-  std::string
-  createHttpRequest(const std::string& _mount_point, const std::string& _user_name, const std::string& _password);
+  /** Perform initialization using a shared deadline, returning an error description on failure. */
+  std::expected<void, std::string> initializeImpl(
+    const std::string& _server_ip,
+    int _server_port,
+    const std::string& _mount_point,
+    const std::string& _user_name,
+    const std::string& _password,
+    double _latitude,
+    double _longitude,
+    std::chrono::steady_clock::time_point _deadline,
+    std::stop_token _stop);
 
-  MountPointStatus
-  checkMountPoint(const std::string& _mount_point, const std::string& _user_name, const std::string& _password);
+  /** Close the socket, discard buffered data, and reset the RTCM scanner. */
+  void closeSocket();
 
-  /** Connect over TCP with a timeout. */
-  static bool connectWithTimeout(int _fd, const sockaddr* _addr, socklen_t _len, timeval& _timeout);
-
-  /** Receive without blocking. Return the received size, or -1 on error or when no data was available. */
-  static ssize_t nonblockReceive(int _fd, void* _buf, size_t _n, int _flags);
-
-  static std::string base64Encode(const std::string& _src);
+  /** Send all data to the caster, closing the connection if sending cannot be completed. */
+  std::expected<void, std::string> sendData(const std::string& _data);
 };
+
+inline NtripClient::Status NtripClient::status() const
+{
+  return status_.load();
+}
 }  // namespace tobas::ntrip
