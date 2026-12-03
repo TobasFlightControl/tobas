@@ -12,7 +12,7 @@ Tobas のイメージが書き込まれたマイクロ SD カードを用意し�
 ターミナルで以下を実行し，Tobas Bootmedia Config を起動してください．
 ここでは外部ボリュームを扱うためにルート権限が必要です．
 
-```bash
+```console
 $ sudo bash -c 'source /opt/ros/lyrical/setup.bash && exec ros2 run tobas_bootmedia_config TobasBootmediaConfig'
 ```
 
@@ -67,7 +67,7 @@ Tobas では地上局からフライトコントローラ (FC) を操作する�
 まず SSH 鍵を作成します．
 ターミナルで以下を実行して，`Passwords and Keys`を起動します．
 
-```bash
+```console
 $ seahorse
 ```
 

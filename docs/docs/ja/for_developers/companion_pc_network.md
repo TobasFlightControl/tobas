@@ -166,7 +166,7 @@ enable-reflector=yes
 外部 PC が現在のデフォルトルートで使用している Wi-Fi またはイーサネットの NIC に FC 側サブネットへのルートを自動的に設定するため，
 `/etc/NetworkManager/dispatcher.d/90-tobas-route`を作成します．
 
-```sh
+```bash
 #!/bin/sh
 
 # インターフェースが有効化されたとき，またはDHCP情報が更新されたときだけ処理する．

@@ -22,8 +22,8 @@ The underlying model is documented on the
 Install `geographiclib-tools`, which provides `geographiclib-get-magnetic`,
 and run the following commands from this package directory:
 
-```sh
-geographiclib-get-magnetic -p data -f wmm2025
+```bash
+$ geographiclib-get-magnetic -p data -f wmm2025
 ```
 
 The `-p data` option makes the tool install the dataset in `data/magnetic`.

@@ -79,7 +79,7 @@ GPSw (General Purpose Switch) はユーザが自由に使えるスイッチで�
 
 ターミナルで以下を実行し，Cyclone DDS を指定して Tobas GCS を起動します．
 
-```bash
+```console
 $ source /opt/ros/lyrical/setup.bash
 $ ros2 launch tobas_gcs gcs.launch.py
 ```

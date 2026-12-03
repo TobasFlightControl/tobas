@@ -149,6 +149,8 @@ markdown_extensions:
       generic: true
   - toc: # Required for adding links for each heading
       permalink: true
+  - pymdownx.highlight:
+      pygments_lang_class: true # Add language classes so the copy script can identify console code blocks
   - pymdownx.superfences # Required for highlighting code blocks
 
 extra:
@@ -167,3 +169,4 @@ extra_css:
 # https://squidfunk.github.io/mkdocs-material/customization/?h=css#additional-javascript
 extra_javascript:
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+  - javascripts/copy-shell-commands.js

@@ -14,7 +14,7 @@
 
 ROS 2 の apt リポジトリから Tobas をインストールします．
 
-```bash
+```console
 $ sudo apt update
 $ sudo apt install -y ros-lyrical-tobas
 ```

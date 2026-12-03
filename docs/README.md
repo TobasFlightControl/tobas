@@ -10,12 +10,18 @@ If you want to install or use Tobas, start from the published guide:
 
 - `docs/ja`: Japanese source documentation.
 - `docs/en`: English documentation generated or maintained from the Japanese source.
+- `GUIDELINE.md`: Writing and formatting guidelines for documentation.
 - `mkdocs.yaml`: MkDocs Material, navigation, versioning, and i18n configuration.
 - `translate_docs.py`: Helper script for translating Japanese Markdown into English.
 - `requirements.txt`: Python dependencies for building and publishing the documentation.
 
 Use `docs/ja` as the source language when adding or restructuring user-guide content.
 Keep `README.md` files as local maintainer notes; they are not translation targets.
+
+## Writing Documentation
+
+Follow the [Documentation Guideline](./GUIDELINE.md) when writing or editing pages.
+It covers page structure, Japanese text, links and images, and code blocks.
 
 ## Setup
 
