@@ -67,7 +67,7 @@ bool GnssReceiver::initialize()
   return true;
 }
 
-bool GnssReceiver::update(bool _blocking)
+bool GnssReceiver::receiveMessage(bool _blocking)
 {
   scanner_.reset();
 
@@ -108,14 +108,9 @@ bool GnssReceiver::update(bool _blocking)
   return true;
 }
 
-GnssReceiver::Module GnssReceiver::getModule() const
+bool GnssReceiver::sendRtcmCorrectionData(const std::vector<uint8_t>& _data)
 {
-  return *module_;
-}
-
-bool GnssReceiver::registerRtcmCorrectionData(const std::vector<uint8_t>& _data)
-{
-  const auto observation = parseRtcmObservation(_data);
+  const auto observation = parseRtcmObservationInfo(_data);
   if (observation && observation->more_messages_follow) {
     if (!gnss_enabled_[static_cast<size_t>(observation->gnss)]) {
       return true;
@@ -727,7 +722,7 @@ bool GnssReceiver::waitForAcknowledge(UbxClass _cls, uint8_t _id)
   const auto deadline = ch::steady_clock::now() + kWaitForGnssAck;
 
   while (ch::steady_clock::now() < deadline) {
-    if (!update(true)) {
+    if (!receiveMessage(true)) {
       return false;
     }
 
@@ -809,7 +804,7 @@ std::expected<payload::MON_VER, std::string> GnssReceiver::pollVersion()
   }
 
   while (true) {
-    if (!update(true)) {
+    if (!receiveMessage(true)) {
       return std::unexpected("Failed to receive MON-VER response.");
     }
 
@@ -1054,7 +1049,8 @@ uint32_t GnssReceiver::configKeyID(CfgSize _size, CfgGroup _group, uint16_t _id)
   return (static_cast<uint32_t>(_size) << 28) | (static_cast<uint32_t>(_group) << 16) | (_id & 0x0FFF);
 }
 
-std::optional<GnssReceiver::RtcmObservation> GnssReceiver::parseRtcmObservation(const std::vector<uint8_t>& _frame)
+std::optional<GnssReceiver::RtcmObservationInfo>
+GnssReceiver::parseRtcmObservationInfo(const std::vector<uint8_t>& _frame)
 {
   constexpr uint8_t kRtcmPreamble = 0xD3;
   constexpr size_t kRtcmHeaderLength = 3;  // Preamble and message length
@@ -1080,16 +1076,16 @@ std::optional<GnssReceiver::RtcmObservation> GnssReceiver::parseRtcmObservation(
     constexpr GnssId kMsmGnss[] = {
       GnssId::GPS, GnssId::GLONASS, GnssId::GALILEO, GnssId::SBAS, GnssId::QZSS, GnssId::BEIDOU, GnssId::NAVIC,
     };
-    return RtcmObservation{ .gnss = kMsmGnss[(type - 1071) / 10], .more_messages_follow = bit(54) };
+    return RtcmObservationInfo{ .gnss = kMsmGnss[(type - 1071) / 10], .more_messages_follow = bit(54) };
   }
 
   // Legacy RTK observations. The synchronous GNSS flag follows the message type, the station ID and the epoch time
   // (30 bits for GPS, 27 bits for GLONASS).
   if (type >= 1001 && type <= 1004) {
-    return RtcmObservation{ .gnss = GnssId::GPS, .more_messages_follow = bit(54) };
+    return RtcmObservationInfo{ .gnss = GnssId::GPS, .more_messages_follow = bit(54) };
   }
   if (type >= 1009 && type <= 1012) {
-    return RtcmObservation{ .gnss = GnssId::GLONASS, .more_messages_follow = bit(51) };
+    return RtcmObservationInfo{ .gnss = GnssId::GLONASS, .more_messages_follow = bit(51) };
   }
 
   return std::nullopt;

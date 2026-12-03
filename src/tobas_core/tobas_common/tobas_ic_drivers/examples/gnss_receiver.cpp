@@ -116,7 +116,7 @@ int main(int _argc, char* _argv[])
   std::cout << "Initial configuration finished successfully.\n";
 
   while (true) {
-    if (!gnss.update(true)) {
+    if (!gnss.receiveMessage(true)) {
       std::cerr << "Failed to receive a GNSS message.\n";
       return EXIT_FAILURE;
     }

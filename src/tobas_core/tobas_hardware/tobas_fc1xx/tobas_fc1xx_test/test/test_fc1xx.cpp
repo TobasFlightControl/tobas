@@ -214,7 +214,7 @@ bool testGnssReceiver()
   // Wait for NAV-PVT.
   const auto deadtime = ch::steady_clock::now() + 3s;
   while (ch::steady_clock::now() < deadtime) {
-    if (!gnss.update(true)) {
+    if (!gnss.receiveMessage(true)) {
       std::cerr << "Failed to receive a GNSS message.\n";
       return false;
     }

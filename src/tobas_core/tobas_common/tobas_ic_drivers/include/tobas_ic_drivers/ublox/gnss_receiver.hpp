@@ -163,17 +163,29 @@ public:
   GnssReceiver& operator=(const GnssReceiver& _other) = delete;
 
   bool initialize();
-  bool update(bool _blocking = false);
-
-  Module getModule() const;
 
   /**
-   * Send RTCM correction data synchronously and queue any incoming data for `update()`.
+   * Receive and validate one UBX message, making its metadata and payload available through the getters on success.
+   * Unconsumed incoming bytes remain queued for subsequent calls.
+   *
+   * @param _blocking Wait for a message start if true. Otherwise, check queued bytes and poll once if the queue is empty.
+   * @return true if a complete message passes sync-byte and checksum validation; false if no message start is available
+   * in non-blocking mode, the initial transport poll fails, or message validation fails.
+   *
+   * @note After the first sync byte is found, both modes wait for message completion without a timeout.
+   * @see latestClass()
+   * @see latestId()
+   * @see payload()
+   */
+  bool receiveMessage(bool _blocking = false);
+
+  /**
+   * Send RTCM correction data synchronously and queue any incoming data for `receiveMessage()`.
    * Observations of a GNSS disabled in the receiver are discarded unless they end an epoch.
    *
    * @return false if the transport failed to send the data.
    */
-  bool registerRtcmCorrectionData(const std::vector<uint8_t>& _data);
+  bool sendRtcmCorrectionData(const std::vector<uint8_t>& _data);
 
   // ===== Configurations =====
 
@@ -220,6 +232,8 @@ public:
   inline uint8_t latestId() const;
 
   inline const uint8_t* payload() const;
+
+  inline Module getModule() const;
 
 private:
   // ===== UBX configuration key ID components begin here =====
@@ -300,8 +314,8 @@ private:
     NAVIC = 7,
   };
 
-  /** GNSS and position in the epoch of an RTCM 3 observation message */
-  struct RtcmObservation
+  /** GNSS identifier and continuation flag of an RTCM 3 observation message */
+  struct RtcmObservationInfo
   {
     GnssId gnss;
     bool more_messages_follow;  ///< Whether more observation messages of the same epoch follow
@@ -434,12 +448,12 @@ private:
   static uint32_t configKeyID(CfgSize _size, CfgGroup _group, uint16_t _id);
 
   /**
-   * Parse the GNSS and the position in the epoch of an RTCM 3 observation message.
+   * Parse the GNSS identifier and continuation flag of an RTCM 3 observation message.
    *
    * @param _frame RTCM 3 frame including the preamble, the length and the CRC.
    * @return std::nullopt if `_frame` is not a single RTCM 3 frame or is not an observation message (e.g. 1005).
    */
-  static std::optional<RtcmObservation> parseRtcmObservation(const std::vector<uint8_t>& _frame);
+  static std::optional<RtcmObservationInfo> parseRtcmObservationInfo(const std::vector<uint8_t>& _frame);
 };
 
 inline GnssReceiver::UbxClass GnssReceiver::latestClass() const
@@ -455,6 +469,11 @@ inline uint8_t GnssReceiver::latestId() const
 inline const uint8_t* GnssReceiver::payload() const
 {
   return scanner_.getPayload();
+}
+
+inline GnssReceiver::Module GnssReceiver::getModule() const
+{
+  return *module_;
 }
 }  // namespace tobas::ublox
 

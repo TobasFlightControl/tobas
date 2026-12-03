@@ -182,7 +182,7 @@ void UbloxDriverNode::warnUnnecessaryUbxMessage()
 
 void UbloxDriverNode::rtcmCorrectionCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _rtcm_correction)
 {
-  if (!gnss_.registerRtcmCorrectionData(_rtcm_correction->data)) {
+  if (!gnss_.sendRtcmCorrectionData(_rtcm_correction->data)) {
     TOBAS_WARN_THROTTLE(kTypicalWarnPeriod, "Failed to send RTCM correction data to the GNSS receiver.");
   }
 }
@@ -196,7 +196,7 @@ void UbloxDriverNode::initializeTimerCb()
 
 void UbloxDriverNode::mainTimerCb()
 {
-  if (!gnss_.update()) {
+  if (!gnss_.receiveMessage()) {
     return;
   }
 
