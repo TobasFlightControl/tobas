@@ -34,6 +34,7 @@ FlightLogViewerWidget::FlightLogViewerWidget()
 {
   const auto& odom = addData<tobas_msgs::msg::OdometryWithCovarianceStamped>(topic::kOdometry);
   const auto& setpoint = addData<tobas_msgs::msg::OdometryStamped>(topic::kTrajSetpoint);
+  const auto& fw_setpoint = addData<tobas_msgs::msg::FixedWingSetpoint>(topic::kFwTrajSetpoint);
   const auto& imu_raw = addData<tobas_msgs::msg::Imu>(topic::kImuRaw);
   const auto& imu_filt = addData<tobas_msgs::msg::Imu>(topic::kImuFilt);
   const auto& mag = addData<tobas_msgs::msg::MagneticField>(topic::kMagneticField);
@@ -57,6 +58,7 @@ FlightLogViewerWidget::FlightLogViewerWidget()
   const auto& dist_force = addData<tobas_kdl_msgs::msg::WrenchStamped>(topic::kDisturbanceForce);
   const auto& obsv_fb = addData<tobas_debug_msgs::msg::ObserverFeedback>(topic::kObsvFeedback);
   const auto& mr_ctrl_fb = addData<tobas_debug_msgs::msg::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
+  const auto& vtol_ctrl_fb = addData<tobas_debug_msgs::msg::VtolControllerFeedback>(topic::kVtolCtrlFeedback);
 
   const auto rows = new QVBoxLayout(this);
   rows->setContentsMargins(0, 0, 0, 0);
@@ -71,6 +73,7 @@ FlightLogViewerWidget::FlightLogViewerWidget()
     plot_panel = new PlotPanelWidget(
       odom,
       setpoint,
+      fw_setpoint,
       imu_raw,
       imu_filt,
       mag,
@@ -93,7 +96,8 @@ FlightLogViewerWidget::FlightLogViewerWidget()
       additional_accel,
       dist_force,
       obsv_fb,
-      mr_ctrl_fb);
+      mr_ctrl_fb,
+      vtol_ctrl_fb);
 
     plot_panel->setCurrentIndex(idx);
 

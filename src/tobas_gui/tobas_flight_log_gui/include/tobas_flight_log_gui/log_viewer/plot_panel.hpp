@@ -16,10 +16,12 @@
 
 #include <tobas_debug_msgs/msg/multicopter_controller_feedback.hpp>
 #include <tobas_debug_msgs/msg/observer_feedback.hpp>
+#include <tobas_debug_msgs/msg/vtol_controller_feedback.hpp>
 #include <tobas_kdl_msgs/msg/accel_stamped.hpp>
 #include <tobas_kdl_msgs/msg/wrench_stamped.hpp>
 #include <tobas_msgs/msg/battery.hpp>
 #include <tobas_msgs/msg/cpu.hpp>
+#include <tobas_msgs/msg/fixed_wing_setpoint.hpp>
 #include <tobas_msgs/msg/fluid_pressure.hpp>
 #include <tobas_msgs/msg/gnss.hpp>
 #include <tobas_msgs/msg/ice_propulsion_system_command.hpp>
@@ -71,6 +73,7 @@ public:
   explicit PlotPanelWidget(
     const QVector<tobas_msgs::msg::OdometryWithCovarianceStamped>& _odom_data,
     const QVector<tobas_msgs::msg::OdometryStamped>& _setpoint_data,
+    const QVector<tobas_msgs::msg::FixedWingSetpoint>& _fw_setpoint_data,
     const QVector<tobas_msgs::msg::Imu>& _imu_raw_data,
     const QVector<tobas_msgs::msg::Imu>& _imu_filt_data,
     const QVector<tobas_msgs::msg::MagneticField>& _mag_data,
@@ -93,7 +96,8 @@ public:
     const QVector<tobas_kdl_msgs::msg::AccelStamped>& _additional_accel_data,
     const QVector<tobas_kdl_msgs::msg::WrenchStamped>& _dist_force_data,
     const QVector<tobas_debug_msgs::msg::ObserverFeedback>& _obsv_fb_data,
-    const QVector<tobas_debug_msgs::msg::MulticopterControllerFeedback>& _mr_ctrl_fb_data);
+    const QVector<tobas_debug_msgs::msg::MulticopterControllerFeedback>& _mr_ctrl_fb_data,
+    const QVector<tobas_debug_msgs::msg::VtolControllerFeedback>& _vtol_ctrl_fb_data);
 
   /** Select a plot by registration index and create it on first use, warning on invalid indices. */
   void setCurrentIndex(int _index);
