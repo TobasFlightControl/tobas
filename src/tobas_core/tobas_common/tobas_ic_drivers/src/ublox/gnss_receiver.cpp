@@ -6,7 +6,6 @@
 #include <cassert>
 #include <cstring>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -110,13 +109,6 @@ bool GnssReceiver::receiveMessage(bool _blocking)
 
 bool GnssReceiver::sendRtcmCorrectionData(const std::vector<uint8_t>& _data)
 {
-  const auto observation = parseRtcmObservationInfo(_data);
-  if (observation && observation->more_messages_follow) {
-    if (!gnss_enabled_[static_cast<size_t>(observation->gnss)]) {
-      return true;
-    }
-  }
-
   return transfer(_data.data(), _data.size()) >= 0;
 }
 
@@ -458,6 +450,7 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
     uint16_t uart1;
   } msgout_ids;
 
+  // Look up the SPI and UART1 CFG-MSGOUT item IDs for the requested UBX class and message ID.
   switch (_cls) {
     case UbxClass::ACK: {
       std::cerr << kNotReceivable;
@@ -579,7 +572,6 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
           std::cerr << kNotImplemented;  // TODO
           return false;
       }
-
       break;
     }
     case UbxClass::NAV2: {
@@ -605,7 +597,6 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
           std::cerr << kNotImplemented;  // TODO
           return false;
       }
-
       break;
     }
     case UbxClass::SEC: {
@@ -626,8 +617,8 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
     }
   }
 
+  // Select the CFG-MSGOUT item ID for the active transport interface.
   uint16_t item_id;
-
   switch (transport_->interface()) {
     case UbxTransport::Interface::SPI:
       item_id = msgout_ids.spi;
@@ -636,13 +627,14 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
       item_id = msgout_ids.uart1;
       break;
     default:
+      std::cerr << "Unsupported transport interface for UBX message output configuration.\n";
       return false;
   }
 
+  // Set the selected port's message output rate using UBX-CFG-VALSET.
   CfgValSet<uint8_t, 1> cfg;
   cfg.data[0].key = configKeyID(CfgSize::ONE_BYTE, CfgGroup::MSGOUT, item_id);
   cfg.data[0].value = _enable ? 1 : 0;  // Maximum rate if enabled.
-
   return configure(UbxCfgId::VALSET, &cfg, sizeof(cfg));
 }
 
@@ -820,20 +812,10 @@ std::expected<payload::MON_VER, std::string> GnssReceiver::pollVersion()
   }
 }
 
-bool GnssReceiver::enableGnss(GnssId _gnss, uint16_t _key_id, bool _enable)
-{
-  if (!cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, _key_id, _enable)) {
-    return false;
-  }
-
-  gnss_enabled_[static_cast<size_t>(_gnss)] = _enable;
-  return true;
-}
-
 bool GnssReceiver::enableGps(bool _enable)
 {
   // CFG-SIGNAL-GPS_ENA
-  return enableGnss(GnssId::GPS, 0x1F, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x1F, _enable);
 }
 
 bool GnssReceiver::enableGpsL1()
@@ -857,7 +839,7 @@ bool GnssReceiver::enableGpsL5()
 bool GnssReceiver::enableSbas(bool _enable)
 {
   // CFG-SIGNAL-SBAS_ENA
-  return enableGnss(GnssId::SBAS, 0x20, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x20, _enable);
 }
 
 bool GnssReceiver::enableSbasL1()
@@ -869,7 +851,7 @@ bool GnssReceiver::enableSbasL1()
 bool GnssReceiver::enableGalileo(bool _enable)
 {
   // CFG-SIGNAL-GAL_ENA
-  return enableGnss(GnssId::GALILEO, 0x21, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x21, _enable);
 }
 
 bool GnssReceiver::enableGalileoE1()
@@ -899,7 +881,7 @@ bool GnssReceiver::enableGalileoE6()
 bool GnssReceiver::enableBeiDou(bool _enable)
 {
   // CFG-SIGNAL-BDS_ENA
-  return enableGnss(GnssId::BEIDOU, 0x22, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x22, _enable);
 }
 
 bool GnssReceiver::enableBeiDouB1I()
@@ -935,7 +917,7 @@ bool GnssReceiver::enableBeiDouB3I()
 bool GnssReceiver::enableQzss(bool _enable)
 {
   // CFG-SIGNAL-QZSS_ENA
-  return enableGnss(GnssId::QZSS, 0x24, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x24, _enable);
 }
 
 bool GnssReceiver::enableQzssL1()
@@ -968,7 +950,7 @@ bool GnssReceiver::enableQzssL5()
 bool GnssReceiver::enableGlonass(bool _enable)
 {
   // CFG-SIGNAL-GLO_ENA
-  return enableGnss(GnssId::GLONASS, 0x25, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x25, _enable);
 }
 
 bool GnssReceiver::enableGlonassL1()
@@ -986,7 +968,7 @@ bool GnssReceiver::enableGlonassL2()
 bool GnssReceiver::enableNavIc(bool _enable)
 {
   // CFG-SIGNAL-NAVIC_ENA
-  return enableGnss(GnssId::NAVIC, 0x26, _enable);
+  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x26, _enable);
 }
 
 bool GnssReceiver::enableNavIcL5()
@@ -1047,47 +1029,5 @@ GnssReceiver::CheckSum GnssReceiver::computeChecksum(const uint8_t* _message, si
 uint32_t GnssReceiver::configKeyID(CfgSize _size, CfgGroup _group, uint16_t _id)
 {
   return (static_cast<uint32_t>(_size) << 28) | (static_cast<uint32_t>(_group) << 16) | (_id & 0x0FFF);
-}
-
-std::optional<GnssReceiver::RtcmObservationInfo>
-GnssReceiver::parseRtcmObservationInfo(const std::vector<uint8_t>& _frame)
-{
-  constexpr uint8_t kRtcmPreamble = 0xD3;
-  constexpr size_t kRtcmHeaderLength = 3;  // Preamble and message length
-  constexpr size_t kRtcmCrcLength = 3;
-  constexpr size_t kMinPayloadLength = 7;  // The message type and the flags read below are in the first 7 bytes.
-
-  // Only a single complete frame can be parsed, so anything else is passed through as is.
-  if (_frame.size() < kRtcmHeaderLength + kMinPayloadLength + kRtcmCrcLength || _frame[0] != kRtcmPreamble) {
-    return std::nullopt;
-  }
-  const size_t payload_length = (static_cast<size_t>(_frame[1] & 0x03) << 8) | _frame[2];
-  if (_frame.size() != kRtcmHeaderLength + payload_length + kRtcmCrcLength) {
-    return std::nullopt;
-  }
-
-  const uint8_t* const body = &_frame[kRtcmHeaderLength];
-  const auto bit = [body](size_t _pos) { return static_cast<bool>((body[_pos / 8] >> (7 - _pos % 8)) & 1); };
-  const auto type = static_cast<uint16_t>((body[0] << 4) | (body[1] >> 4));
-
-  // MSM1-MSM7: 1071-1077 (GPS), 1081-1087 (GLONASS), ..., 1131-1137 (NavIC)
-  // The multiple message bit follows the message type (12 bits), the station ID (12 bits) and the epoch time (30 bits).
-  if (type >= 1071 && type <= 1137 && type % 10 >= 1 && type % 10 <= 7) {
-    constexpr GnssId kMsmGnss[] = {
-      GnssId::GPS, GnssId::GLONASS, GnssId::GALILEO, GnssId::SBAS, GnssId::QZSS, GnssId::BEIDOU, GnssId::NAVIC,
-    };
-    return RtcmObservationInfo{ .gnss = kMsmGnss[(type - 1071) / 10], .more_messages_follow = bit(54) };
-  }
-
-  // Legacy RTK observations. The synchronous GNSS flag follows the message type, the station ID and the epoch time
-  // (30 bits for GPS, 27 bits for GLONASS).
-  if (type >= 1001 && type <= 1004) {
-    return RtcmObservationInfo{ .gnss = GnssId::GPS, .more_messages_follow = bit(54) };
-  }
-  if (type >= 1009 && type <= 1012) {
-    return RtcmObservationInfo{ .gnss = GnssId::GLONASS, .more_messages_follow = bit(51) };
-  }
-
-  return std::nullopt;
 }
 }  // namespace tobas::ublox

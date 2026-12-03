@@ -5,16 +5,12 @@
 
 #include <sys/types.h>
 
-#include <array>
 #include <deque>
 #include <expected>
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
-
-#include <magic_enum/magic_enum.hpp>
 
 #include <tobas_time_tools/rate.hpp>
 
@@ -180,8 +176,8 @@ public:
   bool receiveMessage(bool _blocking = false);
 
   /**
-   * Send RTCM correction data synchronously and queue any incoming data for `receiveMessage()`.
-   * Observations of a GNSS disabled in the receiver are discarded unless they end an epoch.
+   * Send RTCM correction data synchronously and unchanged.
+   * Queue any data received during the transfer for `receiveMessage()`.
    *
    * @return false if the transport failed to send the data.
    */
@@ -302,25 +298,6 @@ private:
     SPARTN = 0x05,
   };
 
-  /** GNSS identifier (UBX gnssId) */
-  enum class GnssId : uint8_t
-  {
-    GPS = 0,
-    SBAS = 1,
-    GALILEO = 2,
-    BEIDOU = 3,
-    QZSS = 5,
-    GLONASS = 6,
-    NAVIC = 7,
-  };
-
-  /** GNSS identifier and continuation flag of an RTCM 3 observation message */
-  struct RtcmObservationInfo
-  {
-    GnssId gnss;
-    bool more_messages_follow;  ///< Whether more observation messages of the same epoch follow
-  };
-
   // ===== UBX packet components begin here =====
 
   struct PACKED UbxHeader
@@ -372,9 +349,6 @@ private:
   std::vector<uint8_t> rx_buf_;   ///< Reusable receive buffer for transfers
   std::deque<uint8_t> rx_queue_;  ///< Incoming data retained across transfers and messages
 
-  static constexpr auto kMaxGnssId = std::to_underlying(magic_enum::enum_values<GnssId>().back());
-  std::array<bool, kMaxGnssId + 1> gnss_enabled_ = {};  ///< Whether each GNSS is enabled in the receiver
-
   bool enableMessage(UbxClass _cls, uint8_t _id, bool _enable);
 
   template <typename T>
@@ -401,9 +375,6 @@ private:
 
   /** Polls the receiver for version information and waits for the response. */
   std::expected<payload::MON_VER, std::string> pollVersion();
-
-  /** Enable or disable a GNSS with the given CFG-SIGNAL-XXX_ENA key and record the state. */
-  bool enableGnss(GnssId _gnss, uint16_t _key_id, bool _enable);
 
   bool enableGps(bool _enable);
   bool enableGpsL1();
@@ -446,14 +417,6 @@ private:
 
   /** Configuration Key ID | 6.2 Configuration Items */
   static uint32_t configKeyID(CfgSize _size, CfgGroup _group, uint16_t _id);
-
-  /**
-   * Parse the GNSS identifier and continuation flag of an RTCM 3 observation message.
-   *
-   * @param _frame RTCM 3 frame including the preamble, the length and the CRC.
-   * @return std::nullopt if `_frame` is not a single RTCM 3 frame or is not an observation message (e.g. 1005).
-   */
-  static std::optional<RtcmObservationInfo> parseRtcmObservationInfo(const std::vector<uint8_t>& _frame);
 };
 
 inline GnssReceiver::UbxClass GnssReceiver::latestClass() const
