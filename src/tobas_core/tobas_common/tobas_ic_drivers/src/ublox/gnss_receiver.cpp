@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "tobas_ic_drivers/ublox/ubx_types.hpp"
+
 using namespace std::chrono_literals;
 namespace ch = std::chrono;
 
@@ -21,6 +23,26 @@ size_t spliceMemory(uint8_t* _dest, const void* _src, size_t _size, size_t _dest
 {
   std::memmove(_dest + _dest_offset, _src, _size);
   return _dest_offset + _size;
+}
+
+/** 5.4 UBX Checksum */
+packet::CheckSum computeChecksum(const uint8_t* _message, size_t _checksum_pos)
+{
+  packet::CheckSum ck;
+  ck.CK_A = ck.CK_B = 0;
+
+  for (size_t i = kUbxSyncLength; i < _checksum_pos; ++i) {
+    ck.CK_A += _message[i];
+    ck.CK_B += ck.CK_A;
+  }
+
+  return ck;
+}
+
+/** Configuration Key ID | 6.2 Configuration Items */
+uint32_t configKeyID(cfg_key::Size _size, cfg_key::Group _group, uint16_t _id)
+{
+  return (static_cast<uint32_t>(_size) << 28) | (static_cast<uint32_t>(_group) << 16) | (_id & 0x0FFF);
 }
 }  // namespace
 
@@ -125,13 +147,13 @@ bool GnssReceiver::enableMessage(UbxRxmId _id, bool _enable)
 bool GnssReceiver::configureDynamicsModel(DynamicsModel _model)
 {
   // CFG-NAVSPG-DYNMODEL
-  return cfgValSet<uint8_t>(CfgSize::ONE_BYTE, CfgGroup::NAVSPG, 0x21, static_cast<uint8_t>(_model));
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BYTE, cfg_key::Group::NAVSPG, 0x21, static_cast<uint8_t>(_model));
 }
 
 bool GnssReceiver::configureMeasurementRate(uint16_t _period_ms)
 {
   // CFG-RATE-MEAS
-  return cfgValSet<uint16_t>(CfgSize::TWO_BYTES, CfgGroup::RATE, 0x01, _period_ms);
+  return cfgValSet<uint16_t>(cfg_key::Size::TWO_BYTES, cfg_key::Group::RATE, 0x01, _period_ms);
 }
 
 bool GnssReceiver::enableGps()
@@ -430,13 +452,13 @@ bool GnssReceiver::setAntennaLength(uint8_t _length_m)
   constexpr uint8_t kRG174CableDelay = 5;  // [ns/m] Coaxial cable delay.
 
   // CFG-TP-ANT_CABLEDELAY
-  return cfgValSet<uint16_t>(CfgSize::TWO_BYTES, CfgGroup::TP, 0x01, _length_m * kRG174CableDelay);
+  return cfgValSet<uint16_t>(cfg_key::Size::TWO_BYTES, cfg_key::Group::TP, 0x01, _length_m * kRG174CableDelay);
 }
 
 bool GnssReceiver::enableUsb(bool _enable)
 {
   // CFG-USB-ENABLED
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::USB, 0x01, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::USB, 0x01, _enable);
 }
 
 bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
@@ -632,16 +654,16 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
   }
 
   // Set the selected port's message output rate using UBX-CFG-VALSET.
-  CfgValSet<uint8_t, 1> cfg;
-  cfg.data[0].key = configKeyID(CfgSize::ONE_BYTE, CfgGroup::MSGOUT, item_id);
+  packet::CfgValSet<uint8_t, 1> cfg;
+  cfg.data[0].key = configKeyID(cfg_key::Size::ONE_BYTE, cfg_key::Group::MSGOUT, item_id);
   cfg.data[0].value = _enable ? 1 : 0;  // Maximum rate if enabled.
   return configure(UbxCfgId::VALSET, &cfg, sizeof(cfg));
 }
 
 template <typename T>
-bool GnssReceiver::cfgValSet(CfgSize _size, CfgGroup _group, uint16_t _id, T _value)
+bool GnssReceiver::cfgValSet(cfg_key::Size _size, cfg_key::Group _group, uint16_t _id, T _value)
 {
-  CfgValSet<T, 1> cfg;
+  packet::CfgValSet<T, 1> cfg;
   cfg.data[0].key = configKeyID(_size, _group, _id);
   cfg.data[0].value = _value;
   return configure(UbxCfgId::VALSET, &cfg, sizeof(cfg));
@@ -684,20 +706,20 @@ std::optional<uint8_t> GnssReceiver::receiveByte()
 bool GnssReceiver::sendMessage(UbxClass _cls, uint8_t _id, const void* _msg, uint16_t _size)
 {
   // Allocate space for the header, payload, and checksum of this message.
-  std::vector<uint8_t> tx_buf(sizeof(UbxHeader) + _size + sizeof(CheckSum));
+  std::vector<uint8_t> tx_buf(sizeof(packet::Header) + _size + sizeof(packet::CheckSum));
 
-  UbxHeader header;
+  packet::Header header;
   header.sync1 = kUbxSync1;
   header.sync2 = kUbxSync2;
   header.cls = static_cast<uint8_t>(_cls);
   header.id = _id;
   header.length = _size;
 
-  const auto payload_pos = spliceMemory(tx_buf.data(), &header, sizeof(UbxHeader), 0);
+  const auto payload_pos = spliceMemory(tx_buf.data(), &header, sizeof(packet::Header), 0);
   const auto checksum_pos = spliceMemory(tx_buf.data(), _msg, _size, payload_pos);
 
   const auto ck = computeChecksum(tx_buf.data(), checksum_pos);
-  const auto message_length = spliceMemory(tx_buf.data(), &ck, sizeof(CheckSum), checksum_pos);
+  const auto message_length = spliceMemory(tx_buf.data(), &ck, sizeof(packet::CheckSum), checksum_pos);
 
   return transfer(tx_buf.data(), message_length) >= 0;
 }
@@ -815,120 +837,120 @@ std::expected<payload::MON_VER, std::string> GnssReceiver::pollVersion()
 bool GnssReceiver::enableGps(bool _enable)
 {
   // CFG-SIGNAL-GPS_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x1F, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x1F, _enable);
 }
 
 bool GnssReceiver::enableGpsL1()
 {
   // CFG-SIGNAL-GPS_L1CA_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x01, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x01, true);
 }
 
 bool GnssReceiver::enableGpsL2()
 {
   // CFG-SIGNAL-GPS_L2C_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x03, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x03, true);
 }
 
 bool GnssReceiver::enableGpsL5()
 {
   // CFG-SIGNAL-GPS_L5_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x04, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x04, true);
 }
 
 bool GnssReceiver::enableSbas(bool _enable)
 {
   // CFG-SIGNAL-SBAS_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x20, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x20, _enable);
 }
 
 bool GnssReceiver::enableSbasL1()
 {
   // CFG-SIGNAL-SBAS_L1CA_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x05, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x05, true);
 }
 
 bool GnssReceiver::enableGalileo(bool _enable)
 {
   // CFG-SIGNAL-GAL_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x21, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x21, _enable);
 }
 
 bool GnssReceiver::enableGalileoE1()
 {
   // CFG-SIGNAL-GAL_E1_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x07, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x07, true);
 }
 
 bool GnssReceiver::enableGalileoE5b()
 {
   // CFG-SIGNAL-GAL_E5B_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x0A, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x0A, true);
 }
 
 bool GnssReceiver::enableGalileoE5a()
 {
   // CFG-SIGNAL-GAL_E5A_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x09, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x09, true);
 }
 
 bool GnssReceiver::enableGalileoE6()
 {
   // CFG-SIGNAL-GAL_E6_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x0B, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x0B, true);
 }
 
 bool GnssReceiver::enableBeiDou(bool _enable)
 {
   // CFG-SIGNAL-BDS_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x22, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x22, _enable);
 }
 
 bool GnssReceiver::enableBeiDouB1I()
 {
   // CFG-SIGNAL-BDS_B1_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x0D, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x0D, true);
 }
 
 bool GnssReceiver::enableBeiDouB2I()
 {
   // CFG-SIGNAL-BDS_B2_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x0E, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x0E, true);
 }
 
 bool GnssReceiver::enableBeiDouB2a()
 {
   // CFG-SIGNAL-BDS_B2A_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x28, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x28, true);
 }
 
 bool GnssReceiver::enableBeiDouB1C()
 {
   // CFG-SIGNAL-BDS_B1C_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x0F, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x0F, true);
 }
 
 bool GnssReceiver::enableBeiDouB3I()
 {
   // CFG-SIGNAL-BDS_B3_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x10, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x10, true);
 }
 
 bool GnssReceiver::enableQzss(bool _enable)
 {
   // CFG-SIGNAL-QZSS_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x24, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x24, _enable);
 }
 
 bool GnssReceiver::enableQzssL1()
 {
   // CFG-SIGNAL-QZSS_L1CA_ENA
-  if (!cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x12, true)) {
+  if (!cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x12, true)) {
     return false;
   }
 
   // CFG-SIGNAL-QZSS_L1S_ENA
-  if (!cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x14, true)) {
+  if (!cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x14, true)) {
     return false;
   }
 
@@ -938,96 +960,78 @@ bool GnssReceiver::enableQzssL1()
 bool GnssReceiver::enableQzssL2()
 {
   // CFG-SIGNAL-QZSS_L2C_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x15, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x15, true);
 }
 
 bool GnssReceiver::enableQzssL5()
 {
   // CFG-SIGNAL-QZSS_L5_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x17, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x17, true);
 }
 
 bool GnssReceiver::enableGlonass(bool _enable)
 {
   // CFG-SIGNAL-GLO_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x25, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x25, _enable);
 }
 
 bool GnssReceiver::enableGlonassL1()
 {
   // CFG-SIGNAL-GLO_L1_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x18, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x18, true);
 }
 
 bool GnssReceiver::enableGlonassL2()
 {
   // CFG-SIGNAL-GLO_L2_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x1A, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x1A, true);
 }
 
 bool GnssReceiver::enableNavIc(bool _enable)
 {
   // CFG-SIGNAL-NAVIC_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x26, _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x26, _enable);
 }
 
 bool GnssReceiver::enableNavIcL5()
 {
   // CFG-SIGNAL-NAVIC_L5_ENA
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, CfgGroup::SIGNAL, 0x1D, true);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, cfg_key::Group::SIGNAL, 0x1D, true);
 }
 
 bool GnssReceiver::enableProtoIn(CfgProto _proto, bool _enable)
 {
-  CfgGroup group;
+  cfg_key::Group group;
 
   switch (transport_->interface()) {
     case UbxTransport::Interface::SPI:
-      group = CfgGroup::SPIINPROT;
+      group = cfg_key::Group::SPIINPROT;
       break;
     case UbxTransport::Interface::UART:
-      group = CfgGroup::UART1INPROT;
+      group = cfg_key::Group::UART1INPROT;
       break;
     default:
       return false;
   }
 
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, group, static_cast<uint16_t>(_proto), _enable);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, group, static_cast<uint16_t>(_proto), _enable);
 }
 
 bool GnssReceiver::enableProtoOut(CfgProto _proto, bool _enable)
 {
-  CfgGroup group;
+  cfg_key::Group group;
 
   switch (transport_->interface()) {
     case UbxTransport::Interface::SPI:
-      group = CfgGroup::SPIOUTPROT;
+      group = cfg_key::Group::SPIOUTPROT;
       break;
     case UbxTransport::Interface::UART:
-      group = CfgGroup::UART1OUTPROT;
+      group = cfg_key::Group::UART1OUTPROT;
       break;
     default:
       return false;
   }
 
-  return cfgValSet<uint8_t>(CfgSize::ONE_BIT, group, static_cast<uint16_t>(_proto), _enable);
-}
-
-GnssReceiver::CheckSum GnssReceiver::computeChecksum(const uint8_t* _message, size_t _checksum_pos)
-{
-  CheckSum ck;
-  ck.CK_A = ck.CK_B = 0;
-
-  for (size_t i = kUbxSyncLength; i < _checksum_pos; ++i) {
-    ck.CK_A += _message[i];
-    ck.CK_B += ck.CK_A;
-  }
-
-  return ck;
-}
-
-uint32_t GnssReceiver::configKeyID(CfgSize _size, CfgGroup _group, uint16_t _id)
-{
-  return (static_cast<uint32_t>(_size) << 28) | (static_cast<uint32_t>(_group) << 16) | (_id & 0x0FFF);
+  return cfgValSet<uint8_t>(cfg_key::Size::ONE_BIT, group, static_cast<uint16_t>(_proto), _enable);
 }
 }  // namespace tobas::ublox

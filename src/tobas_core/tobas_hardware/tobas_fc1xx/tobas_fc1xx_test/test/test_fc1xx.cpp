@@ -9,6 +9,7 @@
 #include <tobas_ic_drivers/stmicro/ism330dlc.hpp>
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
+#include <tobas_ic_drivers/ublox/ubx_types.hpp>
 #include <tobas_mcu_driver/tobas_t1/battery.hpp>
 #include <tobas_sbus_driver/sbus.hpp>
 #include <tobas_std_tools/ansi_text_styles.hpp>
@@ -206,7 +207,7 @@ bool testGnssReceiver()
   }
 
   // Enable NAV-PVT.
-  if (!gnss.enableMessage(ublox::GnssReceiver::UbxNavId::PVT, true)) {
+  if (!gnss.enableMessage(ublox::UbxNavId::PVT, true)) {
     std::cerr << "Failed to enable NAV_PVT message.\n";
     return false;
   }
@@ -218,8 +219,8 @@ bool testGnssReceiver()
       std::cerr << "Failed to receive a GNSS message.\n";
       return false;
     }
-    if (gnss.latestClass() == ublox::GnssReceiver::UbxClass::NAV) {
-      if (static_cast<ublox::GnssReceiver::UbxNavId>(gnss.latestId()) == ublox::GnssReceiver::UbxNavId::PVT) {
+    if (gnss.latestClass() == ublox::UbxClass::NAV) {
+      if (static_cast<ublox::UbxNavId>(gnss.latestId()) == ublox::UbxNavId::PVT) {
         return true;
       }
     }

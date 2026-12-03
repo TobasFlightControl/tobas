@@ -10,6 +10,7 @@
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport_uart.hpp>
+#include <tobas_ic_drivers/ublox/ubx_types.hpp>
 
 int main(int _argc, char* _argv[])
 {
@@ -80,35 +81,35 @@ int main(int _argc, char* _argv[])
 
   // Enable messages.
   std::cout << "Enabling messages.\n";
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::COV, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::COV, true)) {
     std::cerr << "Failed to enable NAV_COV message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::HPPOSLLH, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::HPPOSLLH, true)) {
     std::cerr << "Failed to enable NAV_HPPOSLLH message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::POSLLH, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::POSLLH, true)) {
     std::cerr << "Failed to enable NAV_POSLLH message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::PVT, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::PVT, true)) {
     std::cerr << "Failed to enable NAV_PVT message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::SAT, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::SAT, true)) {
     std::cerr << "Failed to enable NAV_SAT message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::STATUS, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::STATUS, true)) {
     std::cerr << "Failed to enable NAV_STATUS message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::TIMEGPS, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::TIMEGPS, true)) {
     std::cerr << "Failed to enable NAV_TIMEGPS message.\n";
     return EXIT_FAILURE;
   }
-  if (!gnss.enableMessage(tobas::ublox::GnssReceiver::UbxNavId::VELNED, true)) {
+  if (!gnss.enableMessage(tobas::ublox::UbxNavId::VELNED, true)) {
     std::cerr << "Failed to enable NAV_VELNED message.\n";
     return EXIT_FAILURE;
   }
@@ -121,47 +122,47 @@ int main(int _argc, char* _argv[])
       return EXIT_FAILURE;
     }
 
-    if (gnss.latestClass() != tobas::ublox::GnssReceiver::UbxClass::NAV) {
+    if (gnss.latestClass() != tobas::ublox::UbxClass::NAV) {
       continue;
     }
 
-    const auto id = static_cast<tobas::ublox::GnssReceiver::UbxNavId>(gnss.latestId());
-    if (id == tobas::ublox::GnssReceiver::UbxNavId::COV) {
+    const auto id = static_cast<tobas::ublox::UbxNavId>(gnss.latestId());
+    if (id == tobas::ublox::UbxNavId::COV) {
       cov.decode(gnss.payload());
       std::cout << "[NAV_COV]\n";
       std::cout << cov << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::HPPOSLLH) {
+    else if (id == tobas::ublox::UbxNavId::HPPOSLLH) {
       hpposllh.decode(gnss.payload());
       std::cout << "[NAV_HPPOSLLH]\n";
       std::cout << hpposllh << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::POSLLH) {
+    else if (id == tobas::ublox::UbxNavId::POSLLH) {
       posllh.decode(gnss.payload());
       std::cout << "[NAV_POSLLH]\n";
       std::cout << posllh << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::PVT) {
+    else if (id == tobas::ublox::UbxNavId::PVT) {
       pvt.decode(gnss.payload());
       std::cout << "[NAV_PVT]\n";
       std::cout << pvt << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::SAT) {
+    else if (id == tobas::ublox::UbxNavId::SAT) {
       sat.decode(gnss.payload());
       std::cout << "[NAV_SAT]\n";
       std::cout << sat << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::STATUS) {
+    else if (id == tobas::ublox::UbxNavId::STATUS) {
       status.decode(gnss.payload());
       std::cout << "[NAV_STATUS]\n";
       std::cout << status << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::TIMEGPS) {
+    else if (id == tobas::ublox::UbxNavId::TIMEGPS) {
       timegps.decode(gnss.payload());
       std::cout << "[NAV_TIMEGPS]\n";
       std::cout << timegps << '\n';
     }
-    else if (id == tobas::ublox::GnssReceiver::UbxNavId::VELNED) {
+    else if (id == tobas::ublox::UbxNavId::VELNED) {
       velned.decode(gnss.payload());
       std::cout << "[NAV_VELNED]\n";
       std::cout << velned << '\n';

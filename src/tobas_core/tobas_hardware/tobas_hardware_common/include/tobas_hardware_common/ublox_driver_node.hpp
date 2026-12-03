@@ -10,6 +10,7 @@
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
 #include <tobas_ic_drivers/ublox/ubx_payload.hpp>
 #include <tobas_ic_drivers/ublox/ubx_transport.hpp>
+#include <tobas_ic_drivers/ublox/ubx_types.hpp>
 #include <tobas_node/node.hpp>
 
 #include <tobas_msgs/msg/rtcm_packet.hpp>
@@ -44,7 +45,7 @@ private:
   ublox::payload::NAV_PVT pvt_;
   ublox::payload::NAV_COV cov_;
 
-  std::map<ublox::GnssReceiver::UbxNavId, bool> is_received_;
+  std::map<ublox::UbxNavId, bool> is_received_;
 
   ros2::PublisherPtr<tobas_msgs::Gnss> gnss_pub_;
   ros2::SubscriberPtr<tobas_msgs::msg::RtcmPacket> rtcm_correction_sub_;

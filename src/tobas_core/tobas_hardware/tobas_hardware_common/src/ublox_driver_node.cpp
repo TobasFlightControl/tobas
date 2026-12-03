@@ -10,6 +10,7 @@
 
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
+#include <tobas_ic_drivers/ublox/ubx_types.hpp>
 
 #include "tobas_hardware_common/constants.hpp"
 
@@ -72,8 +73,8 @@ bool UbloxDriverNode::initialize()
     return false;
   }
 
-  is_received_[ublox::GnssReceiver::UbxNavId::PVT] = false;
-  is_received_[ublox::GnssReceiver::UbxNavId::COV] = false;
+  is_received_[ublox::UbxNavId::PVT] = false;
+  is_received_[ublox::UbxNavId::COV] = false;
 
   gnss_pub_ = createPublisher<tobas_msgs::Gnss>(topic::kGnss);
 
@@ -94,7 +95,7 @@ bool UbloxDriverNode::initialize()
 
 bool UbloxDriverNode::configure()
 {
-  if (!gnss_.configureDynamicsModel(ublox::GnssReceiver::DynamicsModel::AIRBORNE_2G)) {
+  if (!gnss_.configureDynamicsModel(ublox::DynamicsModel::AIRBORNE_2G)) {
     TOBAS_ERROR("Failed to configure dynamics model.");
     return false;
   }
@@ -128,11 +129,11 @@ bool UbloxDriverNode::configure()
   }
 
   // Enable messages.
-  if (!gnss_.enableMessage(ublox::GnssReceiver::UbxNavId::PVT, true)) {
+  if (!gnss_.enableMessage(ublox::UbxNavId::PVT, true)) {
     TOBAS_ERROR("Failed to enable NAV_PVT message.");
     return false;
   }
-  if (!gnss_.enableMessage(ublox::GnssReceiver::UbxNavId::COV, true)) {
+  if (!gnss_.enableMessage(ublox::UbxNavId::COV, true)) {
     TOBAS_ERROR("Failed to enable NAV_COV message.");
     return false;
   }
@@ -200,17 +201,17 @@ void UbloxDriverNode::mainTimerCb()
     return;
   }
 
-  if (gnss_.latestClass() != ublox::GnssReceiver::UbxClass::NAV) {
+  if (gnss_.latestClass() != ublox::UbxClass::NAV) {
     warnUnnecessaryUbxMessage();
     return;
   }
 
-  const auto id = static_cast<ublox::GnssReceiver::UbxNavId>(gnss_.latestId());
-  if (id == ublox::GnssReceiver::UbxNavId::PVT) {
+  const auto id = static_cast<ublox::UbxNavId>(gnss_.latestId());
+  if (id == ublox::UbxNavId::PVT) {
     pvt_.decode(gnss_.payload());
     is_received_.at(id) = true;
   }
-  else if (id == ublox::GnssReceiver::UbxNavId::COV) {
+  else if (id == ublox::UbxNavId::COV) {
     cov_.decode(gnss_.payload());
     is_received_.at(id) = true;
   }
