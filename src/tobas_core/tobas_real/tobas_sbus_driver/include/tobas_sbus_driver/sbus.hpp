@@ -39,7 +39,7 @@ public:
 private:
   const std::function<void(const Packet&)> packet_cb_;
 
-  linux::UARTdev uart_;
+  linux::UartDev uart_;
   Packet packet_;
 
   std::jthread read_thread_;

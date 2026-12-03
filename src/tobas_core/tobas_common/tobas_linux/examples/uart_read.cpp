@@ -65,7 +65,7 @@ int main(int _argc, char* _argv[])
   std::cout << "\tHungup close: " << std::boolalpha << hungup << std::noboolalpha << '\n';
   std::cout << "----------------------------------------\n";
 
-  tobas::linux::UARTdev uart;
+  tobas::linux::UartDev uart;
 
   if (!uart.initialize(device.c_str(), true)) {
     return EXIT_FAILURE;
@@ -103,12 +103,12 @@ int main(int _argc, char* _argv[])
     }
   }
   else if (parity == "odd") {
-    if (!uart.enableParity(tobas::linux::UARTdev::ParityMode::kOdd)) {
+    if (!uart.enableParity(tobas::linux::UartDev::ParityMode::kOdd)) {
       return EXIT_FAILURE;
     }
   }
   else if (parity == "even") {
-    if (!uart.enableParity(tobas::linux::UARTdev::ParityMode::kEven)) {
+    if (!uart.enableParity(tobas::linux::UartDev::ParityMode::kEven)) {
       return EXIT_FAILURE;
     }
   }

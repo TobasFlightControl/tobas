@@ -28,7 +28,7 @@ public:
 private:
   const char* device_;
 
-  linux::SPIdev spi_;
+  linux::SpiDev spi_;
   std::vector<uint8_t> idle_data_;  ///< Reusable idle bytes, extended only when a larger transfer is requested.
 };
 }  // namespace tobas::ublox

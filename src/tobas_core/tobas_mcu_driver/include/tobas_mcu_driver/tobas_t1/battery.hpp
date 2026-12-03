@@ -20,7 +20,7 @@ public:
   bool read(float& _voltage, float& _current);
 
 private:
-  linux::SPIdev spi_;
+  linux::SpiDev spi_;
   uint32_t tx_buf_[kChannelSize];
   uint32_t rx_buf_[kChannelSize];
 };

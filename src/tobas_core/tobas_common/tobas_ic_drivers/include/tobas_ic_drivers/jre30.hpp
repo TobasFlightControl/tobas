@@ -69,7 +69,7 @@ public:
 private:
   const std::function<void(std::shared_ptr<const JRE30Packet>)> packet_cb_;
 
-  linux::UARTdev uart_;
+  linux::UartDev uart_;
   algo::CRC16Right crc_;
   uint8_t buf_[256];
 

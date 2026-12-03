@@ -61,7 +61,7 @@ bool SBUS::initialize(const char* _device)
     return false;
   }
 
-  if (!uart_.enableParity(linux::UARTdev::kEven)) {
+  if (!uart_.enableParity(linux::UartDev::kEven)) {
     return false;
   }
 

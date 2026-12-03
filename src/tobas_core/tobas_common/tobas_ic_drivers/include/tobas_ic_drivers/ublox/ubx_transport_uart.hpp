@@ -29,6 +29,6 @@ private:
 
   const char* device_;
 
-  linux::UARTdev uart_;
+  linux::UartDev uart_;
 };
 }  // namespace tobas::ublox

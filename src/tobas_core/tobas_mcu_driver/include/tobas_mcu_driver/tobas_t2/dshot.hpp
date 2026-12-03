@@ -60,7 +60,7 @@ public:
   void printCurrentStates() noexcept;
 
 private:
-  linux::SPIdev spi_;
+  linux::SpiDev spi_;
   uint32_t tx_buf_[kChannelSize + 1]{};
   uint32_t rx_buf_[kChannelSize + 1];
 

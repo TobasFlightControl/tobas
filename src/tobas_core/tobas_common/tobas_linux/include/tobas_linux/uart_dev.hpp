@@ -16,7 +16,7 @@ namespace tobas::linux
  *
  * @see [pySerial](https://github.com/pyserial/pyserial/tree/7aeea35429d15f3eefed10bbb659674638903e3a)
  */
-class UARTdev
+class UartDev
 {
 public:
   enum ParityMode : tcflag_t
@@ -25,8 +25,8 @@ public:
     kEven,
   };
 
-  explicit UARTdev();
-  ~UARTdev();
+  explicit UartDev();
+  ~UartDev();
 
   bool initialize(const char* _uart_dev, bool _block_mode = false);
 

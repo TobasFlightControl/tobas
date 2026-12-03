@@ -260,7 +260,7 @@ private:
    */
   float compensateZ(float _x, float _y, float _z, float _temperature) const;
 
-  linux::I2Cdev i2c_;
+  linux::I2cDev i2c_;
   uint16_t otp_data_[32];
   MagCompensation mag_comp_;
   uint8_t raw_data_[MAG_TEMP_DATA_LEN];

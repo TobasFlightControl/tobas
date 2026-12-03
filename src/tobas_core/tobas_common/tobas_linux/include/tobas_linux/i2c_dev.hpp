@@ -8,13 +8,13 @@
 
 namespace tobas::linux
 {
-class I2Cdev
+class I2cDev
 {
   static constexpr size_t kBufSize = 64;
 
 public:
-  explicit I2Cdev();
-  ~I2Cdev();
+  explicit I2cDev();
+  ~I2cDev();
 
   bool initialize(const char* _i2c_dev, uint8_t _dev_addr);
 

@@ -9,17 +9,17 @@
 
 namespace tobas::linux
 {
-class SPIdev
+class SpiDev
 {
 public:
-  explicit SPIdev() noexcept;
+  explicit SpiDev() noexcept;
 
-  SPIdev(SPIdev&& _other) = delete;
-  SPIdev& operator=(SPIdev&& _other) = delete;
-  SPIdev(const SPIdev& _other) = delete;
-  SPIdev& operator=(const SPIdev& _other) = delete;
+  SpiDev(SpiDev&& _other) = delete;
+  SpiDev& operator=(SpiDev&& _other) = delete;
+  SpiDev(const SpiDev& _other) = delete;
+  SpiDev& operator=(const SpiDev& _other) = delete;
 
-  ~SPIdev() noexcept;
+  ~SpiDev() noexcept;
 
   bool initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_per_word = 8) noexcept;
 

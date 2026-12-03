@@ -94,7 +94,7 @@ private:
     IF_ADD_INC = 1 << 0,
   };
 
-  linux::I2Cdev i2c_;
+  linux::I2cDev i2c_;
 
   uint32_t pres_lsb_ = 0;
   int16_t temp_lsb_ = 0;

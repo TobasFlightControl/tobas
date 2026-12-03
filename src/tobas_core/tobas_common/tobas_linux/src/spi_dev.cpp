@@ -12,18 +12,18 @@
 
 namespace tobas::linux
 {
-SPIdev::SPIdev() noexcept
+SpiDev::SpiDev() noexcept
 {
 }
 
-SPIdev::~SPIdev() noexcept
+SpiDev::~SpiDev() noexcept
 {
   if (spi_fd_ >= 0) {
     close(spi_fd_);
   }
 }
 
-bool SPIdev::initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_per_word) noexcept
+bool SpiDev::initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_per_word) noexcept
 {
   spi_fd_ = open(_spi_dev, O_RDWR);
   if (spi_fd_ < 0) {
@@ -38,7 +38,7 @@ bool SPIdev::initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_
   return true;
 }
 
-bool SPIdev::transfer(const void* _tx_buf, void* _rx_buf, uint32_t _length) noexcept
+bool SpiDev::transfer(const void* _tx_buf, void* _rx_buf, uint32_t _length) noexcept
 {
   // Treat an empty transfer as successful without calling `ioctl()`.
   if (_length == 0) {

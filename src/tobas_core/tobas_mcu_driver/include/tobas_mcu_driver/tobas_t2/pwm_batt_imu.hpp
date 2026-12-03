@@ -50,7 +50,7 @@ private:
   static constexpr double kGyroScale = 35.0 * 1e-3 * st::kDeg2Rad;
   static constexpr double kDGyroScale = st::kDeg2Rad / 3.2767;
 
-  linux::SPIdev spi_;
+  linux::SpiDev spi_;
 
   uint16_t tx_buf_[kPacketLength]{};
   uint16_t rx_buf_[kPacketLength];

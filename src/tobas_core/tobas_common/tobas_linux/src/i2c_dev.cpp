@@ -18,18 +18,18 @@ using namespace std::chrono_literals;
 
 namespace tobas::linux
 {
-I2Cdev::I2Cdev()
+I2cDev::I2cDev()
 {
 }
 
-I2Cdev::~I2Cdev()
+I2cDev::~I2cDev()
 {
   if (i2c_fd_ >= 0) {
     close(i2c_fd_);
   }
 }
 
-bool I2Cdev::initialize(const char* _i2c_dev, uint8_t _dev_addr)
+bool I2cDev::initialize(const char* _i2c_dev, uint8_t _dev_addr)
 {
   if (_dev_addr >= 0x80) {
     std::cerr << "Invalid slave address. It must be 7-bit.\n";
@@ -50,7 +50,7 @@ bool I2Cdev::initialize(const char* _i2c_dev, uint8_t _dev_addr)
   return true;
 }
 
-bool I2Cdev::readBit(uint8_t _reg_addr, uint8_t _bit_pos, bool& _value)
+bool I2cDev::readBit(uint8_t _reg_addr, uint8_t _bit_pos, bool& _value)
 {
   if (_bit_pos >= 8) {
     std::cerr << "Bit position must be 0-7.\n";
@@ -66,12 +66,12 @@ bool I2Cdev::readBit(uint8_t _reg_addr, uint8_t _bit_pos, bool& _value)
   return true;
 }
 
-bool I2Cdev::readByte(uint8_t _reg_addr, uint8_t& _value)
+bool I2cDev::readByte(uint8_t _reg_addr, uint8_t& _value)
 {
   return readBytes(_reg_addr, 1, &_value);
 }
 
-bool I2Cdev::readBytes(uint8_t _reg_addr, size_t _length, void* _rx)
+bool I2cDev::readBytes(uint8_t _reg_addr, size_t _length, void* _rx)
 {
   if (!checkDataLength(_length)) {
     return false;
@@ -92,7 +92,7 @@ bool I2Cdev::readBytes(uint8_t _reg_addr, size_t _length, void* _rx)
   return true;
 }
 
-bool I2Cdev::readBytesNoRegAddress(size_t _length, void* _rx)
+bool I2cDev::readBytesNoRegAddress(size_t _length, void* _rx)
 {
   if (!checkDataLength(_length)) {
     return false;
@@ -109,7 +109,7 @@ bool I2Cdev::readBytesNoRegAddress(size_t _length, void* _rx)
   return true;
 }
 
-bool I2Cdev::writeBit(uint8_t _reg_addr, uint8_t _bit_pos, bool _value, bool _verify)
+bool I2cDev::writeBit(uint8_t _reg_addr, uint8_t _bit_pos, bool _value, bool _verify)
 {
   if (_bit_pos >= 8) {
     std::cerr << "Bit position must be 0-7.\n";
@@ -131,12 +131,12 @@ bool I2Cdev::writeBit(uint8_t _reg_addr, uint8_t _bit_pos, bool _value, bool _ve
   return writeByte(_reg_addr, byte, _verify);
 }
 
-bool I2Cdev::writeByte(uint8_t _reg_addr, uint8_t _value, bool _verify)
+bool I2cDev::writeByte(uint8_t _reg_addr, uint8_t _value, bool _verify)
 {
   return writeBytes(_reg_addr, 1, &_value, _verify);
 }
 
-bool I2Cdev::writeBytes(uint8_t _reg_addr, size_t _length, const void* _tx, bool _verify)
+bool I2cDev::writeBytes(uint8_t _reg_addr, size_t _length, const void* _tx, bool _verify)
 {
   if (!checkDataLength(_length)) {
     return false;
@@ -164,7 +164,7 @@ bool I2Cdev::writeBytes(uint8_t _reg_addr, size_t _length, const void* _tx, bool
   return true;
 }
 
-bool I2Cdev::checkDataLength(size_t _length) const
+bool I2cDev::checkDataLength(size_t _length) const
 {
   if (_length > kBufSize) {
     std::cerr << "Data length cannot be greater than buffer size.\n";
@@ -174,7 +174,7 @@ bool I2Cdev::checkDataLength(size_t _length) const
   return true;
 }
 
-bool I2Cdev::selectDevice() const
+bool I2cDev::selectDevice() const
 {
   // Register the slave address.
   // The I2C standard allows sending a command after the slave address,
@@ -187,7 +187,7 @@ bool I2Cdev::selectDevice() const
   return true;
 }
 
-bool I2Cdev::write(uint8_t _reg_addr, size_t _length, const void* _tx)
+bool I2cDev::write(uint8_t _reg_addr, size_t _length, const void* _tx)
 {
   tx_[0] = _reg_addr;
   std::memcpy(tx_ + 1, _tx, _length);
@@ -219,7 +219,7 @@ bool I2Cdev::write(uint8_t _reg_addr, size_t _length, const void* _tx)
   return true;
 }
 
-bool I2Cdev::read(size_t _length, void* _rx)
+bool I2cDev::read(size_t _length, void* _rx)
 {
   // 1. Start Condition (Master -> Slave)
   // 2. Slave Address (Master -> Slave)
