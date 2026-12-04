@@ -20,7 +20,7 @@ TransitionHandler::TransitionHandler(TranslationalEoM& _trans_eom) : trans_eom_(
   forward_transition_traj_.setMaxPitchRate(kSafePitchRate);
 }
 
-void TransitionHandler::updateCommandType(const CommandType& _command_type)
+bool TransitionHandler::updateCommandType(const CommandType& _command_type)
 {
   if (_command_type != last_command_type_) {
     if (_command_type == CommandType::FORWARD_FLIGHT || _command_type == CommandType::BACKWARD_TRANSITION) {
@@ -28,6 +28,7 @@ void TransitionHandler::updateCommandType(const CommandType& _command_type)
     }
   }
   last_command_type_ = _command_type;
+  return require_initialization_;
 }
 
 void TransitionHandler::setCruiseVelocity(const double& _cruise_velocity)

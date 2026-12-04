@@ -14,6 +14,7 @@
   <depend>tobas_dsp</depend>
   <depend>tobas_node</depend>
   <depend>tobas_tools</depend>
+  <depend>tobas_trajectory_generation</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

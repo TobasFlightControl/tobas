@@ -30,7 +30,7 @@ public:
 
   explicit TransitionHandler(TranslationalEoM& _trans_eom);
 
-  void updateCommandType(const CommandType& _command_type);
+  bool updateCommandType(const CommandType& _command_type);
   void solve(
     const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& _cmd,
     const kdl::Vector& _cur_vel_G,

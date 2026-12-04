@@ -23,6 +23,7 @@
 #include <tobas_tools/coordinates.hpp>
 #include <tobas_tools/fixed_wing.hpp>
 #include <tobas_tools/tree_joint_state_converter.hpp>
+#include <tobas_trajectory_generation/online/velocity_limited.hpp>
 
 #include <tobas_command_msgs/msg/aile_elev_rud_throttle.hpp>
 #include <tobas_command_msgs/msg/roll_pitch_side_slip_throttle_vector.hpp>
@@ -103,6 +104,10 @@ private:
   double thrust_ = 0.0;        // Target thrust [N]
   double thrust_angle_ = 0.0;  // Target thrust angle [rad]
 
+  // Command smoothing
+  traj::VelocityLimitedOnlineTrajectoryGenerator roll_filt_, pitch_filt_;
+  bool smooth_tar_roll_ = false, smooth_tar_pitch_ = false;
+
   // Controller
   TranslationalEoM trans_eom_;
   TransitionHandler transition_handler_;
@@ -150,6 +155,7 @@ private:
 
   bool initialize();
   bool isCommandAccepted(const tobas_command_msgs::msg::Priority& _priority);
+  void startSmoothTargetAttitude();
   static kdl::Vector computeEulerError(const kdl::Euler& _cur_rpy, const kdl::Euler& _tar_rpy);
 
   // Parameter callbacks
@@ -200,6 +206,10 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   , transition_handler_(trans_eom_)
   , mixer_(drone_, tree_)
 {
+  constexpr double kModeTransitionMaxAttiRate = M_PI_2;
+  roll_filt_.setMaxVelocity(kModeTransitionMaxAttiRate);
+  pitch_filt_.setMaxVelocity(kModeTransitionMaxAttiRate);
+
   // setup beta_dot filter
   beta_dot_filter_.setCutoffFrequency(kBetaDotCutOffFreq);
 
@@ -279,6 +289,16 @@ bool ControllerNode::isCommandAccepted(const tobas_command_msgs::msg::Priority& 
   }
 
   return true;
+}
+
+void ControllerNode::startSmoothTargetAttitude()
+{
+  const auto [roll, pitch, _] = odom_flu_->odom.odom.frame.M.getRPY();
+  roll_filt_.resetCurrentTrajectoryPoint(roll);
+  pitch_filt_.resetCurrentTrajectoryPoint(pitch);
+
+  smooth_tar_roll_ = true;
+  smooth_tar_pitch_ = true;
 }
 
 kdl::Vector ControllerNode::computeEulerError(const kdl::Euler& _cur_rpy, const kdl::Euler& _tar_rpy)
@@ -603,9 +623,23 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const kdl::Vector angle_gain(atti_angle_gain, atti_angle_gain, head_angle_gain);
     const kdl::Vector ki(atti_ki, atti_ki, head_ki);
 
+    // Determine target attitude.
+    // Limit the target-attitude rate during transition to avoid discontinuous target-attitude changes
+    // when switching from attitude-control mode to position-control mode.
+    // Since it is generally desirable not to constrain system inputs, release this limit after the transition period ends.
+    auto tar_rpy = *tar_angle_;
+    if (smooth_tar_roll_) {
+      tar_rpy.roll = roll_filt_.setTargetPointAndUpdate(tar_angle_->roll, dt);
+      smooth_tar_roll_ = roll_filt_.isSaturated();
+    }
+    if (smooth_tar_pitch_) {
+      tar_rpy.pitch = pitch_filt_.setTargetPointAndUpdate(tar_angle_->pitch, dt);
+      smooth_tar_pitch_ = pitch_filt_.isSaturated();
+    }
+
     // Compute rotation error. yaw角の大きなズレを考慮外にするためEuler角による引き算を行う
     const kdl::Euler cur_rpy(cur_rot);
-    const auto ep = computeEulerError(cur_rpy, *tar_angle_);
+    const auto ep = computeEulerError(cur_rpy, tar_rpy);
 
     // Accumulate integral error while airborne.
     if (!land_suspect) {
@@ -663,9 +697,18 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const kdl::Vector ki(atti_ki, atti_ki, head_ki);
 
     // Determine target attitude.
-    // TODO: Limit the target-attitude rate during transition to avoid discontinuous target-attitude changes
+    // Limit the target-attitude rate during transition to avoid discontinuous target-attitude changes
     // when switching from attitude-control mode to position-control mode.
+    // Since it is generally desirable not to constrain system inputs, release this limit after the transition period ends.
     auto tar_rpb = *tar_roll_pitch_sideslip_;
+    if (smooth_tar_roll_) {
+      tar_rpb.roll = roll_filt_.setTargetPointAndUpdate(tar_roll_pitch_sideslip_->roll, dt);
+      smooth_tar_roll_ = roll_filt_.isSaturated();
+    }
+    if (smooth_tar_pitch_) {
+      tar_rpb.pitch = pitch_filt_.setTargetPointAndUpdate(tar_roll_pitch_sideslip_->pitch, dt);
+      smooth_tar_pitch_ = pitch_filt_.isSaturated();
+    }
 
     // yaw角の大きなズレの影響を考慮外にするためにEuler角による引き算を行う
     // TODO: betaに関して制御能力が足りず偏差が残りがち
@@ -822,6 +865,7 @@ void ControllerNode::multicopterPosCmdCb(const tobas_command_msgs::PosVelAccPitc
   // Create the command.
   if (!multicopter_pos_cmd_) {
     multicopter_pos_cmd_ = std::make_unique<tobas_command_msgs::PosVelAccPitchYaw>();
+    startSmoothTargetAttitude();
   }
 
   // Update transition handler
@@ -887,16 +931,21 @@ void ControllerNode::fixedWingVelCmdCb(const tobas_command_msgs::msg::VelRollSid
   }
 
   // Update transition handler
+  bool require_initialization = false;
   switch (fixed_wing_vel_cmd_->mode) {
     case tobas_command_msgs::msg::VelRollSideSlipMode::FORWARD_FLIGHT:
-      transition_handler_.updateCommandType(TransitionHandler::CommandType::FORWARD_FLIGHT);
+      require_initialization = transition_handler_.updateCommandType(TransitionHandler::CommandType::FORWARD_FLIGHT);
       break;
     case tobas_command_msgs::msg::VelRollSideSlipMode::BACKWARD_TRANSITION:
-      transition_handler_.updateCommandType(TransitionHandler::CommandType::BACKWARD_TRANSITION);
+      require_initialization =
+        transition_handler_.updateCommandType(TransitionHandler::CommandType::BACKWARD_TRANSITION);
       break;
     default:
       TOBAS_ERROR("Undefined mode is commanded.");
       break;
+  }
+  if (require_initialization) {
+    startSmoothTargetAttitude();
   }
 
   // Update the command.
