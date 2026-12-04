@@ -224,14 +224,14 @@ void VtolControllerFeedbackPlotWidget::plotBetaCurves(
 
   for (const auto& vtol_feedback : _vtol_feedback_msgs) {
     cur_beta_t_data.push_back(ros2::seconds(vtol_feedback.header.stamp));
-    cur_beta_data.push_back(vtol_feedback.beta);
+    cur_beta_data.push_back(vtol_feedback.beta * st::kRad2Deg);
     cur_beta_range.include(cur_beta_data.back());
   }
   cur_beta_curve_.setSamples(cur_beta_t_data, cur_beta_data);
 
   for (const auto& setpoint_msg : _setpoint_msgs) {
     tar_beta_t_data.push_back(ros2::seconds(setpoint_msg.header.stamp));
-    tar_beta_data.push_back(setpoint_msg.beta);
+    tar_beta_data.push_back(setpoint_msg.beta * st::kRad2Deg);
     tar_beta_range.include(tar_beta_data.back());
   }
   tar_beta_curve_.setSamples(tar_beta_t_data, tar_beta_data);
@@ -256,14 +256,14 @@ void VtolControllerFeedbackPlotWidget::plotBetaDotCurves(
 
   for (const auto& vtol_feedback : _vtol_feedback_msgs) {
     cur_beta_dot_t_data.push_back(ros2::seconds(vtol_feedback.header.stamp));
-    cur_beta_dot_data.push_back(vtol_feedback.beta_dot);
+    cur_beta_dot_data.push_back(vtol_feedback.beta_dot * st::kRad2Deg);
     cur_beta_dot_range.include(cur_beta_dot_data.back());
   }
   cur_beta_dot_curve_.setSamples(cur_beta_dot_t_data, cur_beta_dot_data);
 
   for (const auto& setpoint_msg : _setpoint_msgs) {
     tar_beta_dot_t_data.push_back(ros2::seconds(setpoint_msg.header.stamp));
-    tar_beta_dot_data.push_back(setpoint_msg.beta);
+    tar_beta_dot_data.push_back(setpoint_msg.beta_dot * st::kRad2Deg);
     tar_beta_dot_range.include(tar_beta_dot_data.back());
   }
   tar_beta_dot_curve_.setSamples(tar_beta_dot_t_data, tar_beta_dot_data);

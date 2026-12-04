@@ -28,27 +28,29 @@ public:
     BACKWARD_TRANSITION,
   };
 
-  explicit TransitionHandler(TranslationalEoM& trans_eom);
+  explicit TransitionHandler(TranslationalEoM& _trans_eom);
 
-  void updateCommandType(const CommandType& command_type);
+  void updateCommandType(const CommandType& _command_type);
   void solve(
-    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& cmd,
-    const kdl::Vector& cur_vel_G,
-    const kdl::Rotation& cur_rot,
-    double& roll,
-    double& pitch,
-    double& side_slip,
-    double& thrust,
-    double& thrust_angle);
+    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& _cmd,
+    const kdl::Vector& _cur_vel_G,
+    const kdl::Rotation& _cur_rot,
+    double& _roll,
+    double& _pitch,
+    double& _side_slip,
+    double& _thrust,
+    double& _thrust_angle);
   void fillFeedbackMsgs(
-    tobas_msgs::msg::FixedWingSetpoint::UniquePtr& fw_setpoint,
-    tobas_debug_msgs::msg::VtolControllerFeedback::UniquePtr& vtol_feedback);
+    tobas_msgs::msg::FixedWingSetpoint::UniquePtr& _fw_setpoint,
+    tobas_debug_msgs::msg::VtolControllerFeedback::UniquePtr& _vtol_feedback);
 
-  void setCruiseVelocity(const double& cruise_velocity);   // [m/s]
-  void setMinTransitionTime(const double& time);           // [s]
-  void setAoARange(const st::Range<double>& alpha_limit);  // [rad]
-  void setHorizontalNaturalFreq(const double& freq);       // [rad/s]
-  void setVerticalNatualFreq(const double& freq);          // [rad/s]
+  void setCruiseVelocity(const double& _cruise_velocity);   // [m/s]
+  void setMinTransitionTime(const double& _time);           // [s]
+  void setAoARange(const st::Range<double>& _alpha_limit);  // [rad]
+  void setHorizontalNaturalFreq(const double& _freq);       // [rad/s]
+  void setHorizontalDampingRatio(const double& _zeta);
+  void setVerticalNatualFreq(const double& _freq);  // [rad/s]
+  void setVerticalDampingRatio(const double& _zeta);
 
 private:
   // mutables
@@ -67,28 +69,30 @@ private:
   double cruise_velocity_;
   double max_tilt_velocity_;
   double hor_wn_;
+  double hor_zeta_;
   double ver_wn_;
+  double ver_zeta_;
 
   void solveForwardFlight(
-    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& cmd,
-    const kdl::Vector& cur_vel_G,
-    const kdl::Rotation& cur_rot,
-    const double& thrust_angle,
-    double& roll,
-    double& pitch,
-    double& side_slip,
-    double& thrust);
+    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& _cmd,
+    const kdl::Vector& _cur_vel_G,
+    const kdl::Rotation& _cur_rot,
+    const double& _thrust_angle,
+    double& _roll,
+    double& _pitch,
+    double& _side_slip,
+    double& _thrust);
   void solveBackwardTransition(
-    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& cmd,
-    const kdl::Vector& cur_vel_G,
-    const kdl::Rotation& cur_rot,
-    const double& thrust_angle,
-    double& roll,
-    double& pitch,
-    double& side_slip,
-    double& thrust);
+    const tobas_command_msgs::msg::VelRollSideSlipMode::UniquePtr& _cmd,
+    const kdl::Vector& _cur_vel_G,
+    const kdl::Rotation& _cur_rot,
+    const double& _thrust_angle,
+    double& _roll,
+    double& _pitch,
+    double& _side_slip,
+    double& _thrust);
   // calculate velocity viewed in yaw-rotated world frame
-  static kdl::Vector calcVelYW(const kdl::Vector& vel_G, const kdl::Rotation& rot);
+  static kdl::Vector calcVelYW(const kdl::Vector& _vel_G, const kdl::Rotation& _rot);
 };
 }  // namespace y_axis_tilt_vtol
 }  // namespace tobas

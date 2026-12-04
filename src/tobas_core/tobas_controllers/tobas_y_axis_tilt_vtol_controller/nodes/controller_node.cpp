@@ -187,7 +187,7 @@ private:
 
 namespace
 {
-constexpr double kBetaDotCutOffFreq = 30.0;  // beta dot filterのカットオフ周波数
+constexpr double kBetaDotCutOffFreq = 10.0;  // beta dot filterのカットオフ周波数
 constexpr double kThrustClipValue = 1.0e-1;  // これより下の値はmixerに入れない
 constexpr double kMinThrustAngle = 0.0;      // これより下の値はmixerに入れない
 }  // namespace
@@ -310,6 +310,7 @@ void ControllerNode::horizontalNaturalFreqCb(double _p)
 void ControllerNode::horizontalDampingRatioCb(double _p)
 {
   trans_ctrl_.hor_zeta = _p;
+  transition_handler_.setHorizontalDampingRatio(_p);  // TODO: 別の関数に分ける
 }
 
 void ControllerNode::verticalNaturalFreqCb(double _p)
@@ -321,6 +322,7 @@ void ControllerNode::verticalNaturalFreqCb(double _p)
 void ControllerNode::verticalDampingRatioCb(double _p)
 {
   trans_ctrl_.ver_zeta = _p;
+  transition_handler_.setVerticalDampingRatio(_p);  // TODO: 別の関数に分ける
 }
 
 void ControllerNode::multicopterAttitudeNaturalFreqCb(double _p)
