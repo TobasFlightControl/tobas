@@ -7,10 +7,8 @@ function(tobas_default_build_type)
   endif()
 endfunction()
 
-# Apply project requirements only to this compiled target, without exporting warnings to its consumers. NO_SWITCH_ENUM
-# retains the existing exception for component_manager in tobas_components_rt.
+# Apply project requirements only to this compiled target, without exporting warnings to its consumers.
 function(tobas_target_defaults target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "NO_SWITCH_ENUM" "" "")
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "Unknown tobas_target_defaults arguments: ${arg_UNPARSED_ARGUMENTS}")
   endif()
@@ -21,8 +19,7 @@ function(tobas_target_defaults target)
                CXX_EXTENSIONS OFF
                POSITION_INDEPENDENT_CODE ON
   )
-  target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wshadow;-Werror>")
-  if(NOT arg_NO_SWITCH_ENUM)
-    target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wswitch-enum>")
-  endif()
+  target_compile_options(
+    ${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wshadow;-Wswitch-enum;-Werror>"
+  )
 endfunction()

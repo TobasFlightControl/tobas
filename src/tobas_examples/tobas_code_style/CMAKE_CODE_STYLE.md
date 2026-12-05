@@ -23,6 +23,3 @@ Keep package-specific options alongside the target that needs them.
 
 `tobas_default_build_type()` selects Release only for single-configuration builds without an explicit build type.
 It preserves Debug and multi-configuration generators.
-
-The `NO_SWITCH_ENUM` option preserves the existing `tobas_components_rt` exception
-until that package can enable `-Wswitch-enum`.
