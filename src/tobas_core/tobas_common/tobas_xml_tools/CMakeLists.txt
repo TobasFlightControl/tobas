@@ -14,9 +14,7 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(${PROJECT_NAME} tinyxml2::tinyxml2)
+tobas_add_static_library(${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES tinyxml2::tinyxml2)
 
 install(
   TARGETS ${PROJECT_NAME}

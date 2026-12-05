@@ -27,27 +27,27 @@ include_directories(include)
 
 # Build common library.
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_include_directories(${PROJECT_NAME} PRIVATE ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  gz-sim::gz-sim
-  gz-plugin::register
-  sensor_msgs::sensor_msgs
-  std_srvs::std_srvs
-  tobas_dsp::tobas_dsp
-  tobas_geographic::tobas_geographic
-  tobas_nlp::tobas_nlp
-  tobas_node::tobas_node
-  tobas_tools::tobas_tools
-  tobas_wind_model::tobas_wind_model
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_gazebo_common::tobas_gazebo_common
-  tobas_gazebo_conversions::tobas_gazebo_conversions
-  tobas_gazebo_tools::tobas_gazebo_tools
-  tobas_gazebo_msgs::tobas_gazebo_msgs
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    gz-sim::gz-sim
+    gz-plugin::register
+    sensor_msgs::sensor_msgs
+    std_srvs::std_srvs
+    tobas_dsp::tobas_dsp
+    tobas_geographic::tobas_geographic
+    tobas_nlp::tobas_nlp
+    tobas_node::tobas_node
+    tobas_tools::tobas_tools
+    tobas_wind_model::tobas_wind_model
+    tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_gazebo_common::tobas_gazebo_common
+    tobas_gazebo_conversions::tobas_gazebo_conversions
+    tobas_gazebo_tools::tobas_gazebo_tools
+    tobas_gazebo_msgs::tobas_gazebo_msgs
 )
+target_include_directories(${PROJECT_NAME} PRIVATE ${OpenCV_INCLUDE_DIRS})
 
 # Build each plugin.
 file(GLOB_RECURSE PLUGIN_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} plugins/*.cpp)

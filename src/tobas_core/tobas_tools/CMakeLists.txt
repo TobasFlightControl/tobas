@@ -23,27 +23,25 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  tf2_ros::tf2_ros
-  tobas_kdl_conversions::tobas_kdl_conversions
-  tobas_path_tools::tobas_path_tools
-  tobas_ros2_tools::tobas_ros2_tools
-  tobas_drone_core::tobas_drone_core
-  tobas_constants::tobas_constants
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_command_msgs_adapter::tobas_command_msgs_adapter
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    tf2_ros::tf2_ros
+    tobas_kdl_conversions::tobas_kdl_conversions
+    tobas_path_tools::tobas_path_tools
+    tobas_ros2_tools::tobas_ros2_tools
+    tobas_drone_core::tobas_drone_core
+    tobas_constants::tobas_constants
+    tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_command_msgs_adapter::tobas_command_msgs_adapter
 )
 
 file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
 set(TARGETS_TO_INSTALL "")
 foreach(file_path IN LISTS EXEC_TARGETS)
   get_filename_component(NAME ${file_path} NAME_WE)
-  add_executable(${NAME} ${file_path})
-  tobas_target_defaults(${NAME})
-  target_link_libraries(${NAME} ${PROJECT_NAME})
+  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME})
   list(APPEND TARGETS_TO_INSTALL ${NAME})
 endforeach()
 

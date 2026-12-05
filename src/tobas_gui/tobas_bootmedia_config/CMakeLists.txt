@@ -34,29 +34,27 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include ${CRYPT_INCLUDE_DIRS})
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  PkgConfig::INJA
-  PkgConfig::SIMPLEINI
-  magic_enum::magic_enum
-  ament_index_cpp::ament_index_cpp
-  tobas_std_tools::tobas_std_tools
-  tobas_path_tools::tobas_path_tools
-  tobas_linux::tobas_linux
-  tobas_constants::tobas_constants
-  tobas_crypt::tobas_crypt
-  tobas_ssh_authkey::tobas_ssh_authkey
-  tobas_udev::tobas_udev
-  tobas_wpa_supplicant::tobas_wpa_supplicant
-  tobas_qt_tools::tobas_qt_tools
-  tobas_gui_common::tobas_gui_common
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    PkgConfig::INJA
+    PkgConfig::SIMPLEINI
+    magic_enum::magic_enum
+    ament_index_cpp::ament_index_cpp
+    tobas_std_tools::tobas_std_tools
+    tobas_path_tools::tobas_path_tools
+    tobas_linux::tobas_linux
+    tobas_constants::tobas_constants
+    tobas_crypt::tobas_crypt
+    tobas_ssh_authkey::tobas_ssh_authkey
+    tobas_udev::tobas_udev
+    tobas_wpa_supplicant::tobas_wpa_supplicant
+    tobas_qt_tools::tobas_qt_tools
+    tobas_gui_common::tobas_gui_common
 )
 
-add_executable(main nodes/main.cpp)
-tobas_target_defaults(main)
-target_link_libraries(main ${PROJECT_NAME})
+tobas_add_executable(main SOURCES nodes/main.cpp LINK_LIBRARIES ${PROJECT_NAME})
 set_target_properties(main PROPERTIES OUTPUT_NAME "TobasBootmediaConfig")
 
 install(TARGETS main DESTINATION lib/${PROJECT_NAME})

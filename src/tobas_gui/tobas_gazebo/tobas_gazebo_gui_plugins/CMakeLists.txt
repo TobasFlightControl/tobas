@@ -17,11 +17,10 @@ include_directories(include)
 
 # Build common library.
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
-  ${PROJECT_NAME} tobas_gazebo_common::tobas_gazebo_common tobas_gazebo_conversions::tobas_gazebo_conversions
-  tobas_gazebo_tools::tobas_gazebo_tools
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES tobas_gazebo_common::tobas_gazebo_common tobas_gazebo_conversions::tobas_gazebo_conversions
+                 tobas_gazebo_tools::tobas_gazebo_tools
 )
 
 # Build each plugin.

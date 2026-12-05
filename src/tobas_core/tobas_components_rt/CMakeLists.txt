@@ -14,17 +14,16 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(${PROJECT_NAME} rclcpp::rclcpp rclcpp_components::component_manager tobas_linux::tobas_linux)
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES rclcpp::rclcpp rclcpp_components::component_manager
+                                                        tobas_linux::tobas_linux
+)
 
 file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 set(TARGETS_TO_INSTALL "")
 foreach(file_path IN LISTS EXEC_TARGETS)
   get_filename_component(NAME ${file_path} NAME_WE)
-  add_executable(${NAME} ${file_path})
-  tobas_target_defaults(${NAME})
-  target_link_libraries(${NAME} ${PROJECT_NAME})
+  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME})
   list(APPEND TARGETS_TO_INSTALL ${NAME})
 endforeach()
 

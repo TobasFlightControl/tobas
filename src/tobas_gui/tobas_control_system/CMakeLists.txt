@@ -33,25 +33,25 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  magic_enum::magic_enum
-  Qt6::QuickWidgets
-  Qt6::Positioning
-  tobas_qwt_vendor::qwt
-  tobas_path_tools::tobas_path_tools
-  tobas_ros2_tools::tobas_ros2_tools
-  tobas_constants::tobas_constants
-  tobas_drone_core::tobas_drone_core
-  tobas_geographic::tobas_geographic
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_mission_msgs_adapter::tobas_mission_msgs_adapter
-  tobas_qt_tools::tobas_qt_tools
-  tobas_rqt_bridge::tobas_rqt_bridge
-  tobas_trajectory_generation::tobas_trajectory_generation
-  tobas_gui_common::tobas_gui_common
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    magic_enum::magic_enum
+    Qt6::QuickWidgets
+    Qt6::Positioning
+    tobas_qwt_vendor::qwt
+    tobas_path_tools::tobas_path_tools
+    tobas_ros2_tools::tobas_ros2_tools
+    tobas_constants::tobas_constants
+    tobas_drone_core::tobas_drone_core
+    tobas_geographic::tobas_geographic
+    tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_mission_msgs_adapter::tobas_mission_msgs_adapter
+    tobas_qt_tools::tobas_qt_tools
+    tobas_rqt_bridge::tobas_rqt_bridge
+    tobas_trajectory_generation::tobas_trajectory_generation
+    tobas_gui_common::tobas_gui_common
 )
 
 install(

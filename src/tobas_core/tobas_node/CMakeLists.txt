@@ -14,16 +14,10 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
-  ${PROJECT_NAME}
-  rclcpp_components::component
-  tobas_std_tools::tobas_std_tools
-  tobas_ros2_tools::tobas_ros2_tools
-  tobas_msgs::tobas_msgs
-  tobas_dparam_msgs::tobas_dparam_msgs
-  tobas_constants::tobas_constants
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES rclcpp_components::component tobas_std_tools::tobas_std_tools tobas_ros2_tools::tobas_ros2_tools
+                 tobas_msgs::tobas_msgs tobas_dparam_msgs::tobas_dparam_msgs tobas_constants::tobas_constants
 )
 
 install(

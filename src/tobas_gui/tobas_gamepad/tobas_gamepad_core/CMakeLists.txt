@@ -18,13 +18,12 @@ pkg_check_modules(LIBEVDEV REQUIRED libevdev)
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_include_directories(${PROJECT_NAME} PUBLIC ${LIBEVDEV_INCLUDE_DIRS})
-target_link_libraries(
-  ${PROJECT_NAME} magic_enum::magic_enum tobas_math::tobas_math tobas_std_tools::tobas_std_tools
-  tobas_constants::tobas_constants ${LIBEVDEV_LIBRARIES}
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES magic_enum::magic_enum tobas_math::tobas_math tobas_std_tools::tobas_std_tools
+                 tobas_constants::tobas_constants ${LIBEVDEV_LIBRARIES}
 )
+target_include_directories(${PROJECT_NAME} PUBLIC ${LIBEVDEV_INCLUDE_DIRS})
 
 install(
   TARGETS ${PROJECT_NAME}

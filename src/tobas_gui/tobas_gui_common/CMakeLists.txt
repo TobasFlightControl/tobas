@@ -28,29 +28,27 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  Qt6::Core
-  Qt6::Widgets
-  tobas_std_tools::tobas_std_tools
-  tobas_yaml_tools::tobas_yaml_tools
-  tobas_linux::tobas_linux
-  tobas_constants::tobas_constants
-  tobas_version::tobas_version
-  tobas_ssh_client::tobas_ssh_client
-  tobas_colcon_cpp::tobas_colcon_cpp
-  tobas_qt_tools::tobas_qt_tools
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    Qt6::Core
+    Qt6::Widgets
+    tobas_std_tools::tobas_std_tools
+    tobas_yaml_tools::tobas_yaml_tools
+    tobas_linux::tobas_linux
+    tobas_constants::tobas_constants
+    tobas_version::tobas_version
+    tobas_ssh_client::tobas_ssh_client
+    tobas_colcon_cpp::tobas_colcon_cpp
+    tobas_qt_tools::tobas_qt_tools
 )
 
 file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
 set(TARGETS_TO_INSTALL "")
 foreach(file_path IN LISTS EXEC_TARGETS)
   get_filename_component(NAME ${file_path} NAME_WE)
-  add_executable(${NAME} ${file_path})
-  tobas_target_defaults(${NAME})
-  target_link_libraries(${NAME} ${PROJECT_NAME})
+  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME})
   list(APPEND TARGETS_TO_INSTALL ${NAME})
 endforeach()
 

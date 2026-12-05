@@ -14,13 +14,11 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
-  ${PROJECT_NAME}_node tobas_dsp::tobas_dsp tobas_node::tobas_node tobas_tools::tobas_tools
-  tobas_msgs_adapter::tobas_msgs_adapter tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
+tobas_add_shared_library(
+  ${PROJECT_NAME}_node SOURCES ${NODE_TARGETS}
+  LINK_LIBRARIES tobas_dsp::tobas_dsp tobas_node::tobas_node tobas_tools::tobas_tools
+                 tobas_msgs_adapter::tobas_msgs_adapter tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::DisturbanceObserverNode=disturbance_observer")
 
 install(

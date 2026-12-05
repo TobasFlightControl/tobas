@@ -24,6 +24,40 @@ function(tobas_target_defaults target)
   )
 endfunction()
 
+# Read the calling wrapper's arguments so quoted lists reach CMake intact.
+macro(_tobas_add_target target target_type)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LINK_LIBRARIES")
+  if(NOT DEFINED arg_SOURCES OR arg_UNPARSED_ARGUMENTS OR arg_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "Expected SOURCES and optional LINK_LIBRARIES in ${CMAKE_CURRENT_FUNCTION}()")
+  endif()
+
+  if("${target_type}" STREQUAL "EXECUTABLE")
+    add_executable("${target}" ${arg_SOURCES})
+  else()
+    add_library("${target}" ${target_type} ${arg_SOURCES})
+  endif()
+  tobas_target_defaults("${target}")
+  if(DEFINED arg_LINK_LIBRARIES)
+    target_link_libraries("${target}" ${arg_LINK_LIBRARIES})
+  endif()
+endmacro()
+
+# Create a static library with Tobas defaults and optional link dependencies.
+function(tobas_add_static_library target)
+  _tobas_add_target("${target}" STATIC)
+endfunction()
+
+# Create a shared library that rejects undefined symbols at link time.
+function(tobas_add_shared_library target)
+  _tobas_add_target("${target}" SHARED)
+  target_link_options("${target}" PRIVATE "LINKER:--no-undefined")
+endfunction()
+
+# Create an executable with Tobas defaults and optional link dependencies.
+function(tobas_add_executable target)
+  _tobas_add_target("${target}" EXECUTABLE)
+endfunction()
+
 # Register plugin=executable pairs and apply Tobas defaults to the generated executables.
 function(tobas_register_nodes library)
   if(NOT COMMAND rclcpp_components_register_node)

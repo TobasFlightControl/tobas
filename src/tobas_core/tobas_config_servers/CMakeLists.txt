@@ -14,12 +14,10 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME} SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
-  ${PROJECT_NAME} tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs_adapter::tobas_msgs_adapter
+tobas_add_shared_library(
+  ${PROJECT_NAME} SOURCES ${NODE_TARGETS} LINK_LIBRARIES tobas_node::tobas_node tobas_constants::tobas_constants
+                                                         tobas_msgs_adapter::tobas_msgs_adapter
 )
-target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(
   ${PROJECT_NAME} "tobas::ImuFilterConfigServer=imu_filter_config_server"
   "tobas::RpmControlConfigServer=rpm_control_config_server"

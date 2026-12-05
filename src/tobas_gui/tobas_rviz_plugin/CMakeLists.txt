@@ -17,11 +17,10 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME}_lib STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_lib)
-target_link_libraries(
-  ${PROJECT_NAME}_lib tf2_eigen::tf2_eigen rviz_common::rviz_common rviz_default_plugins::rviz_default_plugins
-  tobas_visualization_msgs::tobas_visualization_msgs
+tobas_add_static_library(
+  ${PROJECT_NAME}_lib SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES tf2_eigen::tf2_eigen rviz_common::rviz_common rviz_default_plugins::rviz_default_plugins
+                 tobas_visualization_msgs::tobas_visualization_msgs
 )
 
 file(GLOB_RECURSE PLUGIN_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} plugins/*.cpp)

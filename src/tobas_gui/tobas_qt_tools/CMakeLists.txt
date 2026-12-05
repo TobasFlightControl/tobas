@@ -18,16 +18,10 @@ include_directories(include)
 
 # Headers must be added to the target for AUTOMOC.
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
-  ${PROJECT_NAME}
-  Eigen3::Eigen
-  Qt6::Core
-  Qt6::Widgets
-  ament_index_cpp::ament_index_cpp
-  tobas_math::tobas_math
-  tobas_std_tools::tobas_std_tools
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES Eigen3::Eigen Qt6::Core Qt6::Widgets ament_index_cpp::ament_index_cpp tobas_math::tobas_math
+                 tobas_std_tools::tobas_std_tools
 )
 
 install(

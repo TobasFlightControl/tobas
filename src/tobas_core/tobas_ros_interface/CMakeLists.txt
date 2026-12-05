@@ -23,19 +23,19 @@ endforeach()
 
 set(NODE_TARGETS action_interface service_interface topic_interface_logic_to_iface topic_interface_iface_to_logic)
 foreach(target IN ITEMS ${NODE_TARGETS})
-  add_executable(${target} nodes/${target}.cpp)
-  tobas_target_defaults(${target})
-  target_link_libraries(
+  tobas_add_executable(
     ${target}
-    std_srvs::std_srvs
-    tobas_node::tobas_node
-    tobas_tools::tobas_tools
-    tobas_kdl_msgs::tobas_kdl_msgs
-    tobas_msgs::tobas_msgs
-    tobas_drone_msgs::tobas_drone_msgs
-    tobas_real_common::tobas_real_common
-    tobas_real_msgs::tobas_real_msgs
-    tobas_mission_msgs::tobas_mission_msgs
+    SOURCES nodes/${target}.cpp
+    LINK_LIBRARIES
+      std_srvs::std_srvs
+      tobas_node::tobas_node
+      tobas_tools::tobas_tools
+      tobas_kdl_msgs::tobas_kdl_msgs
+      tobas_msgs::tobas_msgs
+      tobas_drone_msgs::tobas_drone_msgs
+      tobas_real_common::tobas_real_common
+      tobas_real_msgs::tobas_real_msgs
+      tobas_mission_msgs::tobas_mission_msgs
   )
 endforeach()
 

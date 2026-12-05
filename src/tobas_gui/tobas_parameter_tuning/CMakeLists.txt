@@ -26,18 +26,18 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  tobas_string_tools::tobas_string_tools
-  tobas_ros2_tools::tobas_ros2_tools
-  tobas_drone_core::tobas_drone_core
-  tobas_ssh_client::tobas_ssh_client
-  tobas_dparam_client::tobas_dparam_client
-  tobas_qt_tools::tobas_qt_tools
-  tobas_rqt_tools::tobas_rqt_tools
-  tobas_gui_common::tobas_gui_common
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    tobas_string_tools::tobas_string_tools
+    tobas_ros2_tools::tobas_ros2_tools
+    tobas_drone_core::tobas_drone_core
+    tobas_ssh_client::tobas_ssh_client
+    tobas_dparam_client::tobas_dparam_client
+    tobas_qt_tools::tobas_qt_tools
+    tobas_rqt_tools::tobas_rqt_tools
+    tobas_gui_common::tobas_gui_common
 )
 
 install(

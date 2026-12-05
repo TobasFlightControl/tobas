@@ -22,19 +22,18 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
+tobas_add_shared_library(
   ${PROJECT_NAME}_node
-  tobas_ic_drivers::tobas_ic_drivers
-  tobas_tools::tobas_tools
-  tobas_node::tobas_node
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
-  tobas_real_common::tobas_real_common
-  tobas_hal_common::tobas_hal_common
+  SOURCES ${NODE_TARGETS}
+  LINK_LIBRARIES
+    tobas_ic_drivers::tobas_ic_drivers
+    tobas_tools::tobas_tools
+    tobas_node::tobas_node
+    tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
+    tobas_real_common::tobas_real_common
+    tobas_hal_common::tobas_hal_common
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(
   ${PROJECT_NAME}_node "tobas::fc2xx::BaroDriverNode=baro_driver" "tobas::fc2xx::DShotDriverNode=dshot_driver"
   "tobas::fc2xx::GnssDriverNode=gnss_driver" "tobas::fc2xx::MagDriverNode=mag_driver"

@@ -16,34 +16,27 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE COMPONENT_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} components/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${COMPONENT_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
+tobas_add_shared_library(
   ${PROJECT_NAME}_node
-  tobas_node::tobas_node
-  tobas_constants::tobas_constants
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_command_msgs::tobas_command_msgs
-  tobas_mission_items::tobas_mission_items
-  tobas_mission_msgs::tobas_mission_msgs
+  SOURCES ${COMPONENT_TARGETS}
+  LINK_LIBRARIES
+    tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_command_msgs::tobas_command_msgs tobas_mission_items::tobas_mission_items
+    tobas_mission_msgs::tobas_mission_msgs
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(${PROJECT_NAME}_node "GnssStateCheckerNode=gnss_state_checker")
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 set(TARGETS_TO_INSTALL "")
 foreach(file_path IN LISTS NODE_TARGETS)
   get_filename_component(NAME ${file_path} NAME_WE)
-  add_executable(${NAME} ${file_path})
-  tobas_target_defaults(${NAME})
-  target_link_libraries(
+  tobas_add_executable(
     ${NAME}
-    tobas_node::tobas_node
-    tobas_constants::tobas_constants
-    tobas_msgs_adapter::tobas_msgs_adapter
-    tobas_command_msgs::tobas_command_msgs
-    tobas_mission_items::tobas_mission_items
-    tobas_mission_msgs::tobas_mission_msgs
+    SOURCES ${file_path}
+    LINK_LIBRARIES
+      tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs_adapter::tobas_msgs_adapter
+      tobas_command_msgs::tobas_command_msgs tobas_mission_items::tobas_mission_items
+      tobas_mission_msgs::tobas_mission_msgs
   )
   list(APPEND TARGETS_TO_INSTALL ${NAME})
 endforeach()

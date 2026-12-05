@@ -14,13 +14,11 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
-  ${PROJECT_NAME}_node rclcpp::rclcpp rclcpp_components::component geometry_msgs::geometry_msgs
-  tobas_ic_drivers::tobas_ic_drivers
+tobas_add_shared_library(
+  ${PROJECT_NAME}_node SOURCES ${NODE_TARGETS}
+  LINK_LIBRARIES rclcpp::rclcpp rclcpp_components::component geometry_msgs::geometry_msgs
+                 tobas_ic_drivers::tobas_ic_drivers
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(
   ${PROJECT_NAME}_node "tobas::Bmm150PublisherNode=bmm150_publisher" "tobas::Bmm350PublisherNode=bmm350_publisher"
 )

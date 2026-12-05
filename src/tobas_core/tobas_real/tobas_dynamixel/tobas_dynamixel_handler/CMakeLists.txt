@@ -14,18 +14,13 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
 endforeach()
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
+tobas_add_shared_library(
   ${PROJECT_NAME}_node
-  std_srvs::std_srvs
-  dynamixel_sdk::dynamixel_sdk
-  tobas_node::tobas_node
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_dynamixel_msgs::tobas_dynamixel_msgs
-  tobas_dynamixel_ros_interface::tobas_dynamixel_ros_interface
+  SOURCES ${NODE_TARGETS}
+  LINK_LIBRARIES
+    std_srvs::std_srvs dynamixel_sdk::dynamixel_sdk tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_dynamixel_msgs::tobas_dynamixel_msgs tobas_dynamixel_ros_interface::tobas_dynamixel_ros_interface
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
 tobas_register_nodes(
   ${PROJECT_NAME}_node "tobas::dxl::DynamixelHandlerNode=dynamixel_handler"
   "tobas::dxl::DynamixelBridgeNode=dynamixel_bridge"

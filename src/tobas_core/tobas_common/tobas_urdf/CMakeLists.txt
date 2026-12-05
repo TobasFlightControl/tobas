@@ -14,17 +14,17 @@ endforeach()
 include_directories(include)
 
 file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_static_library(
   ${PROJECT_NAME}
-  tinyxml2::tinyxml2
-  urdf::urdf
-  urdfdom::urdfdom_model
-  urdfdom::urdfdom_world
-  ament_index_cpp::ament_index_cpp
-  tobas_string_tools::tobas_string_tools
-  tobas_ros2_tools::tobas_ros2_tools
+  SOURCES ${LIB_TARGETS}
+  LINK_LIBRARIES
+    tinyxml2::tinyxml2
+    urdf::urdf
+    urdfdom::urdfdom_model
+    urdfdom::urdfdom_world
+    ament_index_cpp::ament_index_cpp
+    tobas_string_tools::tobas_string_tools
+    tobas_ros2_tools::tobas_ros2_tools
 )
 
 install(
