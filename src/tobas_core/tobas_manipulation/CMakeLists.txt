@@ -26,18 +26,11 @@ add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
 tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::manipulation::PositionControllerNode" EXECUTABLE position_controller
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::manipulation::PositionControllerNode=position_controller"
+  "tobas::manipulation::VelocityControllerNode=velocity_controller"
+  "tobas::manipulation::EffortControllerNode=effort_controller"
 )
-tobas_target_defaults(position_controller)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::manipulation::VelocityControllerNode" EXECUTABLE velocity_controller
-)
-tobas_target_defaults(velocity_controller)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::manipulation::EffortControllerNode" EXECUTABLE effort_controller
-)
-tobas_target_defaults(effort_controller)
 
 install(
   TARGETS ${PROJECT_NAME}_node

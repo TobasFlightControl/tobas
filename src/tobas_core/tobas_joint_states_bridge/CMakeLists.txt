@@ -21,10 +21,7 @@ target_link_libraries(
   tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::JointStatesBridgeNode" EXECUTABLE joint_states_bridge
-)
-tobas_target_defaults(joint_states_bridge)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::JointStatesBridgeNode=joint_states_bridge")
 
 install(
   TARGETS ${PROJECT_NAME}_node

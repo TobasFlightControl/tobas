@@ -19,8 +19,7 @@ target_link_libraries(
   tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME} PLUGIN "tobas::gamepad::RcInputPublisher" EXECUTABLE rc_input_publisher)
-tobas_target_defaults(rc_input_publisher)
+tobas_register_nodes(${PROJECT_NAME} "tobas::gamepad::RcInputPublisher=rc_input_publisher")
 
 install(
   TARGETS ${PROJECT_NAME}

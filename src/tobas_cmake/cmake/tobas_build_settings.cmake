@@ -23,3 +23,23 @@ function(tobas_target_defaults target)
     ${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wshadow;-Wswitch-enum;-Werror>"
   )
 endfunction()
+
+# Register plugin=executable pairs and apply Tobas defaults to the generated executables.
+function(tobas_register_nodes library)
+  if(NOT COMMAND rclcpp_components_register_node)
+    message(FATAL_ERROR "Call find_package(rclcpp_components REQUIRED) before tobas_register_nodes()")
+  endif()
+  if("${ARGN}" STREQUAL "")
+    message(FATAL_ERROR "tobas_register_nodes() requires at least one plugin=executable pair")
+  endif()
+
+  foreach(registration IN LISTS ARGN)
+    if(NOT registration MATCHES "^([^=]+)=([^=]+)$")
+      message(FATAL_ERROR "Expected plugin=executable in tobas_register_nodes(), got '${registration}'")
+    endif()
+    set(plugin_name "${CMAKE_MATCH_1}")
+    set(executable_name "${CMAKE_MATCH_2}")
+    rclcpp_components_register_node("${library}" PLUGIN "${plugin_name}" EXECUTABLE "${executable_name}")
+    tobas_target_defaults("${executable_name}")
+  endforeach()
+endfunction()

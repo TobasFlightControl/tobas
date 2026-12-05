@@ -26,14 +26,10 @@ target_link_libraries(
   tobas_dynamixel_ros_interface::tobas_dynamixel_ros_interface
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::dxl::DynamixelHandlerNode" EXECUTABLE dynamixel_handler
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::dxl::DynamixelHandlerNode=dynamixel_handler"
+  "tobas::dxl::DynamixelBridgeNode=dynamixel_bridge"
 )
-tobas_target_defaults(dynamixel_handler)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::dxl::DynamixelBridgeNode" EXECUTABLE dynamixel_bridge
-)
-tobas_target_defaults(dynamixel_bridge)
 
 install(
   TARGETS ${PROJECT_NAME}_node

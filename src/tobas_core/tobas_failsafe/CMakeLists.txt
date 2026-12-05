@@ -35,10 +35,9 @@ target_link_libraries(
   tobas_mission_msgs::tobas_mission_msgs
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::HealthMonitorNode" EXECUTABLE health_monitor)
-tobas_target_defaults(health_monitor)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::FailsafeExecutorNode" EXECUTABLE failsafe_executor)
-tobas_target_defaults(failsafe_executor)
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::HealthMonitorNode=health_monitor" "tobas::FailsafeExecutorNode=failsafe_executor"
+)
 
 install(
   TARGETS ${PROJECT_NAME}_node

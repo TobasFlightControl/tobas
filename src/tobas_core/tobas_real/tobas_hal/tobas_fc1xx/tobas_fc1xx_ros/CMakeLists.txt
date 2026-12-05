@@ -37,20 +37,16 @@ target_link_libraries(
   tobas_hal_common::tobas_hal_common
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::ImuDriverNode" EXECUTABLE imu_driver)
-tobas_target_defaults(imu_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::MagDriverNode" EXECUTABLE mag_driver)
-tobas_target_defaults(mag_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::BaroDriverNode" EXECUTABLE baro_driver)
-tobas_target_defaults(baro_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::GnssDriverNode" EXECUTABLE gnss_driver)
-tobas_target_defaults(gnss_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::BatteryDriverNode" EXECUTABLE battery_driver)
-tobas_target_defaults(battery_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::DShotDriverNode" EXECUTABLE dshot_driver)
-tobas_target_defaults(dshot_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc1xx::PwmDriverNode" EXECUTABLE pwm_driver)
-tobas_target_defaults(pwm_driver)
+tobas_register_nodes(
+  ${PROJECT_NAME}_node
+  "tobas::fc1xx::ImuDriverNode=imu_driver"
+  "tobas::fc1xx::MagDriverNode=mag_driver"
+  "tobas::fc1xx::BaroDriverNode=baro_driver"
+  "tobas::fc1xx::GnssDriverNode=gnss_driver"
+  "tobas::fc1xx::BatteryDriverNode=battery_driver"
+  "tobas::fc1xx::DShotDriverNode=dshot_driver"
+  "tobas::fc1xx::PwmDriverNode=pwm_driver"
+)
 
 install(
   TARGETS ${PROJECT_NAME}_node

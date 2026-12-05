@@ -40,8 +40,7 @@ add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
 tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::ErrorStateKalmanFilterNode" EXECUTABLE eskf_node)
-tobas_target_defaults(eskf_node)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::ErrorStateKalmanFilterNode=eskf_node")
 
 install(
   TARGETS ${PROJECT_NAME}_node

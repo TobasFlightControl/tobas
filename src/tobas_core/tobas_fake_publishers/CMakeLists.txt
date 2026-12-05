@@ -20,18 +20,10 @@ target_link_libraries(
   ${PROJECT_NAME}_node tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::FakeBattPublisherNode" EXECUTABLE fake_batt_publisher
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::FakeBattPublisherNode=fake_batt_publisher"
+  "tobas::FakeGnssPublisherNode=fake_gnss_publisher" "tobas::FakeRcInputPublisherNode=fake_rcin_publisher"
 )
-tobas_target_defaults(fake_batt_publisher)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::FakeGnssPublisherNode" EXECUTABLE fake_gnss_publisher
-)
-tobas_target_defaults(fake_gnss_publisher)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::FakeRcInputPublisherNode" EXECUTABLE fake_rcin_publisher
-)
-tobas_target_defaults(fake_rcin_publisher)
 
 install(
   TARGETS ${PROJECT_NAME}_node

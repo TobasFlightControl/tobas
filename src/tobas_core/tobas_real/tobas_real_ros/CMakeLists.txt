@@ -45,22 +45,15 @@ target_link_libraries(
   tobas_real_msgs::tobas_real_msgs
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::real::ImuHandlerNode" EXECUTABLE imu_handler)
-tobas_target_defaults(imu_handler)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::real::MagnetometerHandlerNode" EXECUTABLE magnetometer_handler
+tobas_register_nodes(
+  ${PROJECT_NAME}_node
+  "tobas::real::ImuHandlerNode=imu_handler"
+  "tobas::real::MagnetometerHandlerNode=magnetometer_handler"
+  "tobas::real::RCInputHandlerNode=rcin_handler"
+  "tobas::real::CpuHandlerNode=cpu_handler"
+  "tobas::real::JointsHandlerNode=joints_handler"
+  "tobas::real::IcePropulsionSystemHandlerNode=ice_propulsion_system_handler"
 )
-tobas_target_defaults(magnetometer_handler)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::real::RCInputHandlerNode" EXECUTABLE rcin_handler)
-tobas_target_defaults(rcin_handler)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::real::CpuHandlerNode" EXECUTABLE cpu_handler)
-tobas_target_defaults(cpu_handler)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::real::JointsHandlerNode" EXECUTABLE joints_handler)
-tobas_target_defaults(joints_handler)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::real::IcePropulsionSystemHandlerNode" EXECUTABLE ice_propulsion_system_handler
-)
-tobas_target_defaults(ice_propulsion_system_handler)
 
 install(
   TARGETS ${PROJECT_NAME}_node

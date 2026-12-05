@@ -40,8 +40,7 @@ add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
 tobas_target_defaults(${PROJECT_NAME}_node)
 target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME} magic_enum::magic_enum)
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::rc::RCTeleopNode" EXECUTABLE rc_teleop)
-tobas_target_defaults(rc_teleop)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::rc::RCTeleopNode=rc_teleop")
 
 install(
   TARGETS ${PROJECT_NAME}_node

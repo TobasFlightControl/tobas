@@ -28,8 +28,7 @@ target_link_libraries(
   tobas_mission_msgs::tobas_mission_msgs
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "GnssStateCheckerNode" EXECUTABLE gnss_state_checker)
-tobas_target_defaults(gnss_state_checker)
+tobas_register_nodes(${PROJECT_NAME}_node "GnssStateCheckerNode=gnss_state_checker")
 
 file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 set(TARGETS_TO_INSTALL "")

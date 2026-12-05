@@ -35,18 +35,11 @@ target_link_libraries(
   tobas_hal_common::tobas_hal_common
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc2xx::BaroDriverNode" EXECUTABLE baro_driver)
-tobas_target_defaults(baro_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc2xx::DShotDriverNode" EXECUTABLE dshot_driver)
-tobas_target_defaults(dshot_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc2xx::GnssDriverNode" EXECUTABLE gnss_driver)
-tobas_target_defaults(gnss_driver)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::fc2xx::MagDriverNode" EXECUTABLE mag_driver)
-tobas_target_defaults(mag_driver)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::fc2xx::PwmBattImuDriverNode" EXECUTABLE pwm_batt_imu_driver
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::fc2xx::BaroDriverNode=baro_driver" "tobas::fc2xx::DShotDriverNode=dshot_driver"
+  "tobas::fc2xx::GnssDriverNode=gnss_driver" "tobas::fc2xx::MagDriverNode=mag_driver"
+  "tobas::fc2xx::PwmBattImuDriverNode=pwm_batt_imu_driver"
 )
-tobas_target_defaults(pwm_batt_imu_driver)
 
 install(
   TARGETS ${PROJECT_NAME}_node

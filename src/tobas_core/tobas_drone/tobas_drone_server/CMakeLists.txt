@@ -20,8 +20,7 @@ target_link_libraries(
   ${PROJECT_NAME}_node tobas_node::tobas_node tobas_msgs::tobas_msgs tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::DroneServerNode" EXECUTABLE drone_server)
-tobas_target_defaults(drone_server)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::DroneServerNode=drone_server")
 
 install(
   TARGETS ${PROJECT_NAME}_node

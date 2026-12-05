@@ -21,10 +21,7 @@ target_link_libraries(
   tobas_msgs_adapter::tobas_msgs_adapter tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::DisturbanceObserverNode" EXECUTABLE disturbance_observer
-)
-tobas_target_defaults(disturbance_observer)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::DisturbanceObserverNode=disturbance_observer")
 
 install(
   TARGETS ${PROJECT_NAME}_node

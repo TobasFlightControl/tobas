@@ -37,8 +37,7 @@ target_link_libraries(
   tobas_debug_msgs_adapter::tobas_debug_msgs_adapter
 )
 target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME} PLUGIN "tobas::RosbagRecorderNode" EXECUTABLE rosbag_recorder)
-tobas_target_defaults(rosbag_recorder)
+tobas_register_nodes(${PROJECT_NAME} "tobas::RosbagRecorderNode=rosbag_recorder")
 
 install(
   TARGETS ${PROJECT_NAME}

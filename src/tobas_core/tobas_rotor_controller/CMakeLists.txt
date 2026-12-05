@@ -21,8 +21,7 @@ target_link_libraries(
   tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::RotorControllerNode" EXECUTABLE rotor_controller)
-tobas_target_defaults(rotor_controller)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::RotorControllerNode=rotor_controller")
 
 install(
   TARGETS ${PROJECT_NAME}_node

@@ -28,21 +28,13 @@ target_link_libraries(
   tobas_gazebo_msgs::tobas_gazebo_msgs
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::gazebo::CpuHandlerNode" EXECUTABLE cpu_handler)
-tobas_target_defaults(cpu_handler)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::gazebo::RotorStatesPublisherNode" EXECUTABLE rotor_states_publisher
+tobas_register_nodes(
+  ${PROJECT_NAME}_node
+  "tobas::gazebo::CpuHandlerNode=cpu_handler"
+  "tobas::gazebo::RotorStatesPublisherNode=rotor_states_publisher"
+  "tobas::gazebo::ElectricRotorCommandHandlerNode=electric_rotor_command_handler"
+  "tobas::gazebo::JointCommandHandlerNode=joint_command_handler"
 )
-tobas_target_defaults(rotor_states_publisher)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::gazebo::ElectricRotorCommandHandlerNode" EXECUTABLE
-  electric_rotor_command_handler
-)
-tobas_target_defaults(electric_rotor_command_handler)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::gazebo::JointCommandHandlerNode" EXECUTABLE joint_command_handler
-)
-tobas_target_defaults(joint_command_handler)
 
 install(
   TARGETS ${PROJECT_NAME}_node

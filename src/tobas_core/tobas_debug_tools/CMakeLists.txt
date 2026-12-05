@@ -20,12 +20,10 @@ target_link_libraries(
   ${PROJECT_NAME}_node tobas_dsp::tobas_dsp tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::ImuNoiseFilter" EXECUTABLE imu_noise_filter)
-tobas_target_defaults(imu_noise_filter)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::MatrixEulerConverterNode" EXECUTABLE matrix_euler_converter
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::ImuNoiseFilter=imu_noise_filter"
+  "tobas::MatrixEulerConverterNode=matrix_euler_converter"
 )
-tobas_target_defaults(matrix_euler_converter)
 
 install(
   TARGETS ${PROJECT_NAME}_node

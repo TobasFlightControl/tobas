@@ -21,8 +21,7 @@ target_link_libraries(
   tobas_real_common::tobas_real_common
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::TopicThrottleNode" EXECUTABLE topic_throttle)
-tobas_target_defaults(topic_throttle)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::TopicThrottleNode=topic_throttle")
 
 install(
   TARGETS ${PROJECT_NAME}_node

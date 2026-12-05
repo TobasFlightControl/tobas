@@ -20,8 +20,7 @@ target_link_libraries(
   ${PROJECT_NAME}_node tobas_dsp::tobas_dsp tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::VibrationFilterNode" EXECUTABLE vibration_filter)
-tobas_target_defaults(vibration_filter)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::VibrationFilterNode=vibration_filter")
 
 install(
   TARGETS ${PROJECT_NAME}_node

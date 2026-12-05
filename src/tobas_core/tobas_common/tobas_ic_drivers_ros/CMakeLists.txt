@@ -21,10 +21,9 @@ target_link_libraries(
   tobas_ic_drivers::tobas_ic_drivers
 )
 target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::Bmm150PublisherNode" EXECUTABLE bmm150_publisher)
-tobas_target_defaults(bmm150_publisher)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::Bmm350PublisherNode" EXECUTABLE bmm350_publisher)
-tobas_target_defaults(bmm350_publisher)
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::Bmm150PublisherNode=bmm150_publisher" "tobas::Bmm350PublisherNode=bmm350_publisher"
+)
 
 install(
   TARGETS ${PROJECT_NAME}_node

@@ -20,14 +20,10 @@ target_link_libraries(
   ${PROJECT_NAME} tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs_adapter::tobas_msgs_adapter
 )
 target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME} PLUGIN "tobas::ImuFilterConfigServer" EXECUTABLE imu_filter_config_server
+tobas_register_nodes(
+  ${PROJECT_NAME} "tobas::ImuFilterConfigServer=imu_filter_config_server"
+  "tobas::RpmControlConfigServer=rpm_control_config_server"
 )
-tobas_target_defaults(imu_filter_config_server)
-rclcpp_components_register_node(
-  ${PROJECT_NAME} PLUGIN "tobas::RpmControlConfigServer" EXECUTABLE rpm_control_config_server
-)
-tobas_target_defaults(rpm_control_config_server)
 
 install(
   TARGETS ${PROJECT_NAME}
