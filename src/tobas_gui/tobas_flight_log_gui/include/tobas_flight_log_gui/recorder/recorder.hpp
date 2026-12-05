@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QLCDNumber>
+#include <QString>
 
 #include <tobas_qt_tools/widgets/framed_label.hpp>
 #include <tobas_qt_tools/widgets/history_line_edit.hpp>
@@ -42,6 +43,7 @@ private:
   RecordStartThread start_thread_;
   RecordStopThread stop_thread_;
 
+  QString drone_name_;
   bool rosbag_state_received_ = false;
 
   void updateStartStopButtonAvailability();

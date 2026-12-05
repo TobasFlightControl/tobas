@@ -5,6 +5,7 @@
 
 #include <filesystem>
 
+#include <QDateTime>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -24,6 +25,7 @@ namespace tobas::gui::log
 FlightLogRecorderWidget::FlightLogRecorderWidget(const rqt::RosQtBridge& _bridge)
 {
   log_name_ = new qt::HistoryLineEdit();
+  log_name_->setPlaceholderText("Automatic if left blank");
   log_name_->setEnabled(false);
 
   start_stop_button_ = new qt::ToggleButton("▶ Start Recording", "■ Stop Recording");
@@ -79,20 +81,25 @@ void FlightLogRecorderWidget::reset()
 
 void FlightLogRecorderWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns)
 {
+  // The vehicle namespace is /<drone>/<id>.
+  drone_name_ = QString::fromStdString(_ns).section('/', 0, 0, QString::SectionSkipEmpty);
+
   start_thread_.initializeRosInterfaces(_node, _ns);
   stop_thread_.initializeRosInterfaces(_node, _ns);
 }
 
 void FlightLogRecorderWidget::clearRosInterfaces()
 {
+  drone_name_.clear();
+
   start_thread_.clearRosInterfaces();
   stop_thread_.clearRosInterfaces();
 }
 
 void FlightLogRecorderWidget::updateStartStopButtonAvailability()
 {
-  const auto log_name = log_name_->text().toStdString();
-  const auto log_name_valid = str::isValidFileName(log_name);
+  const auto log_name = log_name_->text();
+  const auto log_name_valid = log_name.isEmpty() || str::isValidFileName(log_name.toStdString());
   start_stop_button_->setEnabled(log_name_valid && rosbag_state_received_);
 }
 
@@ -113,7 +120,11 @@ void FlightLogRecorderWidget::onLogNameChanged()
 
 void FlightLogRecorderWidget::onStartRequested()
 {
-  start_thread_.setLogName(log_name_->text());
+  auto log_name = log_name_->text();
+  if (log_name.isEmpty()) {
+    log_name = QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss") + '_' + drone_name_;
+  }
+  start_thread_.setLogName(log_name);
 
   qt::WaitSpinnerWidget spinner(Qt::WindowModal, this);
   spinner.start();
