@@ -13,22 +13,14 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES Boost::headers tobas_linux::tobas_linux tobas_node::tobas_node
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp LINK_LIBRARIES Boost::headers tobas_linux::tobas_linux tobas_node::tobas_node
                                                         tobas_msgs::tobas_msgs
 )
 
-file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
-set(TARGETS_TO_INSTALL "")
-foreach(file_path IN LISTS EXEC_TARGETS)
-  get_filename_component(NAME ${file_path} NAME_WE)
-  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME})
-  list(APPEND TARGETS_TO_INSTALL ${NAME})
-endforeach()
+tobas_add_executables(TARGETS_TO_INSTALL SOURCE_GLOBS examples/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-tobas_add_shared_library(${PROJECT_NAME}_node SOURCES ${NODE_TARGETS} LINK_LIBRARIES ${PROJECT_NAME})
+tobas_add_shared_library(${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::SbusDriverNode=sbus_driver")
 
 install(

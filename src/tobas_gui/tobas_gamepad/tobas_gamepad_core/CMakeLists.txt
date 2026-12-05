@@ -17,9 +17,8 @@ pkg_check_modules(LIBEVDEV REQUIRED libevdev)
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp
   LINK_LIBRARIES magic_enum::magic_enum tobas_math::tobas_math tobas_std_tools::tobas_std_tools
                  tobas_constants::tobas_constants ${LIBEVDEV_LIBRARIES}
 )

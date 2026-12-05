@@ -13,9 +13,8 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 tobas_add_shared_library(
-  ${PROJECT_NAME}_node SOURCES ${NODE_TARGETS}
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
   LINK_LIBRARIES tobas_node::tobas_node tobas_tools::tobas_tools tobas_msgs_adapter::tobas_msgs_adapter
                  tobas_real_common::tobas_real_common
 )

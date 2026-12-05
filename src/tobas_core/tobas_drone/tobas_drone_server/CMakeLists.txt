@@ -13,10 +13,9 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 tobas_add_shared_library(
-  ${PROJECT_NAME}_node SOURCES ${NODE_TARGETS} LINK_LIBRARIES tobas_node::tobas_node tobas_msgs::tobas_msgs
-                                                              tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES tobas_node::tobas_node tobas_msgs::tobas_msgs
+                                                               tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::DroneServerNode=drone_server")
 

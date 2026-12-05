@@ -16,9 +16,8 @@ find_package(tobas_gazebo_tools REQUIRED)
 include_directories(include)
 
 # Build common library.
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp
   LINK_LIBRARIES tobas_gazebo_common::tobas_gazebo_common tobas_gazebo_conversions::tobas_gazebo_conversions
                  tobas_gazebo_tools::tobas_gazebo_tools
 )

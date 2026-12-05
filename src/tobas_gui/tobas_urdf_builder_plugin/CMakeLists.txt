@@ -31,20 +31,19 @@ qt6_wrap_ui(UIC_FILES ${UI_FILES})
 include_directories(include)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}) # colcon_ws/build/${PROJECT_NAME}/
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} SHARED ${MOC_SOURCES} ${UIC_FILES} ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
-target_link_libraries(
+tobas_add_shared_library(
   ${PROJECT_NAME}
-  Qt6::Core
-  Qt6::Widgets
-  rviz_common::rviz_common
-  rviz_default_plugins::rviz_default_plugins
-  rviz_rendering::rviz_rendering
-  tobas_std_tools::tobas_std_tools
-  tobas_urdf::tobas_urdf
-  tobas_qt_tools::tobas_qt_tools
+  SOURCES ${MOC_SOURCES} ${UIC_FILES}
+  SOURCE_GLOBS src/*.cpp
+  LINK_LIBRARIES
+    Qt6::Core
+    Qt6::Widgets
+    rviz_common::rviz_common
+    rviz_default_plugins::rviz_default_plugins
+    rviz_rendering::rviz_rendering
+    tobas_std_tools::tobas_std_tools
+    tobas_urdf::tobas_urdf
+    tobas_qt_tools::tobas_qt_tools
 )
 
 install(

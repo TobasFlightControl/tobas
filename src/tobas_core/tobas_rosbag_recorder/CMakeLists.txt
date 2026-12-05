@@ -21,10 +21,9 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_shared_library(
   ${PROJECT_NAME}
-  SOURCES ${LIB_TARGETS}
+  SOURCE_GLOBS src/*.cpp
   LINK_LIBRARIES
     rosbag2_cpp::rosbag2_cpp
     std_srvs::std_srvs

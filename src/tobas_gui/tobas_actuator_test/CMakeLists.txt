@@ -24,10 +24,9 @@ set(CMAKE_AUTOMOC ON)
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
 tobas_add_static_library(
   ${PROJECT_NAME}
-  SOURCES ${LIB_TARGETS}
+  SOURCE_GLOBS src/*.cpp include/*.hpp
   LINK_LIBRARIES
     tobas_qwt_vendor::qwt
     tobas_drone_core::tobas_drone_core

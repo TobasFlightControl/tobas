@@ -18,9 +18,8 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES ament_index_cpp::ament_index_cpp
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp LINK_LIBRARIES ament_index_cpp::ament_index_cpp
                                                         tobas_std_tools::tobas_std_tools ${GEOGRAPHICLIB_LIBRARIES}
 )
 

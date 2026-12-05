@@ -21,10 +21,9 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
   ${PROJECT_NAME}
-  SOURCES ${LIB_TARGETS}
+  SOURCE_GLOBS src/*.cpp
   LINK_LIBRARIES
     tf2_ros::tf2_ros
     tobas_eigen_tools::tobas_eigen_tools
@@ -35,8 +34,7 @@ tobas_add_static_library(
     tobas_debug_msgs_adapter::tobas_debug_msgs_adapter
 )
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-tobas_add_shared_library(${PROJECT_NAME}_node SOURCES ${NODE_TARGETS} LINK_LIBRARIES ${PROJECT_NAME})
+tobas_add_shared_library(${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::ErrorStateKalmanFilterNode=eskf_node")
 
 install(

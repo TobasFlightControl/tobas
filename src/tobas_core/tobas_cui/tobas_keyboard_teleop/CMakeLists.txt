@@ -15,20 +15,14 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-set(TARGETS_TO_INSTALL "")
-foreach(file_path IN LISTS NODE_TARGETS)
-  get_filename_component(NAME ${file_path} NAME_WE)
-  tobas_add_executable(
-    ${NAME}
-    SOURCES ${file_path}
-    LINK_LIBRARIES
-      tobas_keyboard::tobas_keyboard tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
-      tobas_command_msgs_adapter::tobas_command_msgs_adapter tobas_mission_items::tobas_mission_items
-      tobas_mission_msgs::tobas_mission_msgs
-  )
-  list(APPEND TARGETS_TO_INSTALL ${NAME})
-endforeach()
+tobas_add_executables(
+  TARGETS_TO_INSTALL
+  SOURCE_GLOBS nodes/*.cpp
+  LINK_LIBRARIES
+    tobas_keyboard::tobas_keyboard tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_command_msgs_adapter::tobas_command_msgs_adapter tobas_mission_items::tobas_mission_items
+    tobas_mission_msgs::tobas_mission_msgs
+)
 
 install(TARGETS ${TARGETS_TO_INSTALL} DESTINATION lib/${PROJECT_NAME})
 

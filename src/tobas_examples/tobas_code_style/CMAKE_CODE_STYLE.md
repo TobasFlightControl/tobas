@@ -25,11 +25,19 @@ shared libraries that must resolve all symbols at link time. Use `tobas_add_exec
 for executables built from source files.
 All three apply `tobas_target_defaults()` and accept dependencies through the optional `LINK_LIBRARIES` keyword.
 
+Use `SOURCES` for explicit paths and `SOURCE_GLOBS` for patterns relative to the current source directory.
+The helpers expand patterns recursively and reconfigure when the matching files change.
+Use `tobas_add_executables()` to build one executable per source file and collect the target names for installation.
+
 ```cmake
 tobas_add_shared_library(
-  ${PROJECT_NAME}_node SOURCES ${NODE_TARGETS} LINK_LIBRARIES tobas_node::tobas_node
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES tobas_node::tobas_node
 )
 tobas_add_executable(example SOURCES src/main.cpp LINK_LIBRARIES ${PROJECT_NAME})
+tobas_add_executables(
+  example_targets SOURCE_GLOBS examples/*.cpp LINK_LIBRARIES ${PROJECT_NAME}
+)
+install(TARGETS ${example_targets} DESTINATION lib/${PROJECT_NAME})
 ```
 
 After finding `rclcpp_components`, use `tobas_register_nodes()` to register one or more

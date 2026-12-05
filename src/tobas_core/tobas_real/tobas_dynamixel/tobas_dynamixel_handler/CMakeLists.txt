@@ -13,10 +13,9 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 tobas_add_shared_library(
   ${PROJECT_NAME}_node
-  SOURCES ${NODE_TARGETS}
+  SOURCE_GLOBS nodes/*.cpp
   LINK_LIBRARIES
     std_srvs::std_srvs dynamixel_sdk::dynamixel_sdk tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
     tobas_dynamixel_msgs::tobas_dynamixel_msgs tobas_dynamixel_ros_interface::tobas_dynamixel_ros_interface

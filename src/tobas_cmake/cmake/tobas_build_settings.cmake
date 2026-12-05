@@ -25,37 +25,62 @@ function(tobas_target_defaults target)
 endfunction()
 
 # Read the calling wrapper's arguments so quoted lists reach CMake intact.
-macro(_tobas_add_target target target_type)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LINK_LIBRARIES")
-  if(NOT DEFINED arg_SOURCES OR arg_UNPARSED_ARGUMENTS OR arg_KEYWORDS_MISSING_VALUES)
-    message(FATAL_ERROR "Expected SOURCES and optional LINK_LIBRARIES in ${CMAKE_CURRENT_FUNCTION}()")
+macro(_tobas_parse_target_arguments)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;SOURCE_GLOBS;LINK_LIBRARIES")
+  if((NOT DEFINED arg_SOURCES AND NOT DEFINED arg_SOURCE_GLOBS) OR arg_UNPARSED_ARGUMENTS
+     OR arg_KEYWORDS_MISSING_VALUES
+  )
+    message(FATAL_ERROR "Expected SOURCES or SOURCE_GLOBS and optional LINK_LIBRARIES in ${CMAKE_CURRENT_FUNCTION}()")
   endif()
 
-  if("${target_type}" STREQUAL "EXECUTABLE")
-    add_executable("${target}" ${arg_SOURCES})
-  else()
-    add_library("${target}" ${target_type} ${arg_SOURCES})
-  endif()
-  tobas_target_defaults("${target}")
-  if(DEFINED arg_LINK_LIBRARIES)
-    target_link_libraries("${target}" ${arg_LINK_LIBRARIES})
+  if(DEFINED arg_SOURCE_GLOBS)
+    file(GLOB_RECURSE globbed_sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ${arg_SOURCE_GLOBS})
+    list(APPEND arg_SOURCES ${globbed_sources})
   endif()
 endmacro()
 
+# Keep CMake's link-library argument order and scope.
+function(_tobas_add_target target target_type sources libraries)
+  if(target_type STREQUAL "EXECUTABLE")
+    add_executable("${target}" ${sources})
+  else()
+    add_library("${target}" ${target_type} ${sources})
+  endif()
+  tobas_target_defaults("${target}")
+  if(NOT "${libraries}" STREQUAL "")
+    target_link_libraries("${target}" ${libraries})
+  endif()
+endfunction()
+
 # Create a static library with Tobas defaults and optional link dependencies.
 function(tobas_add_static_library target)
-  _tobas_add_target("${target}" STATIC)
+  _tobas_parse_target_arguments()
+  _tobas_add_target("${target}" STATIC "${arg_SOURCES}" "${arg_LINK_LIBRARIES}")
 endfunction()
 
 # Create a shared library that rejects undefined symbols at link time.
 function(tobas_add_shared_library target)
-  _tobas_add_target("${target}" SHARED)
+  _tobas_parse_target_arguments()
+  _tobas_add_target("${target}" SHARED "${arg_SOURCES}" "${arg_LINK_LIBRARIES}")
   target_link_options("${target}" PRIVATE "LINKER:--no-undefined")
 endfunction()
 
 # Create an executable with Tobas defaults and optional link dependencies.
 function(tobas_add_executable target)
-  _tobas_add_target("${target}" EXECUTABLE)
+  _tobas_parse_target_arguments()
+  _tobas_add_target("${target}" EXECUTABLE "${arg_SOURCES}" "${arg_LINK_LIBRARIES}")
+endfunction()
+
+# Create one executable per source and return the target names to the caller.
+function(tobas_add_executables output)
+  _tobas_parse_target_arguments()
+  set(targets "")
+  foreach(source IN LISTS arg_SOURCES)
+    get_filename_component(target "${source}" NAME_WE)
+    _tobas_add_target("${target}" EXECUTABLE "${source}" "${arg_LINK_LIBRARIES}")
+    list(APPEND targets "${target}")
+  endforeach()
+  set(${output} "${targets}" PARENT_SCOPE)
 endfunction()
 
 # Register plugin=executable pairs and apply Tobas defaults to the generated executables.

@@ -6,15 +6,11 @@ command_case: lower
 keyword_case: upper
 
 additional_commands:
-  tobas_add_shared_library:
+  tobas_add_shared_library: &tobas_target
     kwargs:
       SOURCES: "+"
+      SOURCE_GLOBS: "+"
       LINK_LIBRARIES: "+"
-  tobas_add_static_library:
-    kwargs:
-      SOURCES: "+"
-      LINK_LIBRARIES: "+"
-  tobas_add_executable:
-    kwargs:
-      SOURCES: "+"
-      LINK_LIBRARIES: "+"
+  tobas_add_static_library: *tobas_target
+  tobas_add_executable: *tobas_target
+  tobas_add_executables: *tobas_target

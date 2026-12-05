@@ -14,17 +14,12 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
-tobas_add_static_library(${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES tobas_std_tools::tobas_std_tools)
+tobas_add_static_library(
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp include/*.hpp LINK_LIBRARIES tobas_std_tools::tobas_std_tools
+)
 target_include_directories(${PROJECT_NAME} PUBLIC ${CRYPT_INCLUDE_DIRS})
 
-file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
-set(TARGETS_TO_INSTALL "")
-foreach(file_path IN LISTS EXEC_TARGETS)
-  get_filename_component(NAME ${file_path} NAME_WE)
-  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME} cxxopts::cxxopts)
-  list(APPEND TARGETS_TO_INSTALL ${NAME})
-endforeach()
+tobas_add_executables(TARGETS_TO_INSTALL SOURCE_GLOBS examples/*.cpp LINK_LIBRARIES ${PROJECT_NAME} cxxopts::cxxopts)
 
 install(
   TARGETS ${PROJECT_NAME}

@@ -11,9 +11,8 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
 tobas_add_shared_library(
-  ${PROJECT_NAME} SOURCES ${NODE_TARGETS}
+  ${PROJECT_NAME} SOURCE_GLOBS nodes/*.cpp
   LINK_LIBRARIES tobas_node::tobas_node tobas_constants::tobas_constants tobas_gamepad_core::tobas_gamepad_core
                  tobas_msgs_adapter::tobas_msgs_adapter
 )

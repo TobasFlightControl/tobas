@@ -13,10 +13,9 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES tobas_linux::tobas_linux tobas_std_tools::tobas_std_tools
-                                                        tobas_ros2_tools::tobas_ros2_tools
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp include/*.hpp
+  LINK_LIBRARIES tobas_linux::tobas_linux tobas_std_tools::tobas_std_tools tobas_ros2_tools::tobas_ros2_tools
 )
 
 install(

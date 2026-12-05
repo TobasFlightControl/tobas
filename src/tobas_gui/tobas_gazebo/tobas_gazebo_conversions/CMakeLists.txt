@@ -13,9 +13,8 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES gz-math::gz-math gz-msgs::gz-msgs geometry_msgs::geometry_msgs
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp LINK_LIBRARIES gz-math::gz-math gz-msgs::gz-msgs geometry_msgs::geometry_msgs
                                                         tobas_kdl::tobas_kdl
 )
 

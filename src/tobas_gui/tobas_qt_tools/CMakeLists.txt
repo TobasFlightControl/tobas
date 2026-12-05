@@ -17,9 +17,8 @@ set(CMAKE_AUTOMOC ON)
 include_directories(include)
 
 # Headers must be added to the target for AUTOMOC.
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS}
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp include/*.hpp
   LINK_LIBRARIES Eigen3::Eigen Qt6::Core Qt6::Widgets ament_index_cpp::ament_index_cpp tobas_math::tobas_math
                  tobas_std_tools::tobas_std_tools
 )

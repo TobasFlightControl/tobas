@@ -16,10 +16,9 @@ set(CMAKE_AUTOMOC ON)
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp include/*.hpp)
 tobas_add_static_library(
   ${PROJECT_NAME}
-  SOURCES ${LIB_TARGETS}
+  SOURCE_GLOBS src/*.cpp include/*.hpp
   LINK_LIBRARIES
     Qt6::Core tobas_path_tools::tobas_path_tools tobas_ros2_tools::tobas_ros2_tools tobas_constants::tobas_constants
     tobas_real_common::tobas_real_common tobas_msgs_adapter::tobas_msgs_adapter

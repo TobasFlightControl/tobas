@@ -16,9 +16,8 @@ set(CMAKE_AUTOMOC ON)
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
 tobas_add_static_library(
-  ${PROJECT_NAME} SOURCES ${LIB_TARGETS} LINK_LIBRARIES Qt6::Core Qt6::Widgets Qt6::Gui tobas_qwt_vendor::qwt
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp LINK_LIBRARIES Qt6::Core Qt6::Widgets Qt6::Gui tobas_qwt_vendor::qwt
 )
 
 install(

@@ -13,22 +13,13 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} SHARED ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
-  ${PROJECT_NAME} tobas_math::tobas_math tobas_std_tools::tobas_std_tools tobas_eigen_tools::tobas_eigen_tools
-  tobas_quadprog::tobas_quadprog
+tobas_add_shared_library(
+  ${PROJECT_NAME} SOURCE_GLOBS src/*.cpp
+  LINK_LIBRARIES tobas_math::tobas_math tobas_std_tools::tobas_std_tools tobas_eigen_tools::tobas_eigen_tools
+                 tobas_quadprog::tobas_quadprog
 )
-target_link_options(${PROJECT_NAME} PRIVATE -Wl,--no-undefined)
 
-file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
-set(TARGETS_TO_INSTALL "")
-foreach(file_path IN LISTS EXEC_TARGETS)
-  get_filename_component(NAME ${file_path} NAME_WE)
-  tobas_add_executable(${NAME} SOURCES ${file_path} LINK_LIBRARIES ${PROJECT_NAME})
-  list(APPEND TARGETS_TO_INSTALL ${NAME})
-endforeach()
+tobas_add_executables(TARGETS_TO_INSTALL SOURCE_GLOBS examples/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
 
 install(
   TARGETS ${PROJECT_NAME}
