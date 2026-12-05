@@ -24,6 +24,14 @@ function(tobas_target_defaults target)
   )
 endfunction()
 
+# Add recursively discovered source files to the calling wrapper's source list.
+macro(_tobas_expand_source_globs)
+  if(DEFINED arg_SOURCE_GLOBS)
+    file(GLOB_RECURSE globbed_sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ${arg_SOURCE_GLOBS})
+    list(APPEND arg_SOURCES ${globbed_sources})
+  endif()
+endmacro()
+
 # Read the calling wrapper's arguments so quoted lists reach CMake intact.
 macro(_tobas_parse_target_arguments)
   cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;SOURCE_GLOBS;LINK_LIBRARIES")
@@ -33,10 +41,7 @@ macro(_tobas_parse_target_arguments)
     message(FATAL_ERROR "Expected SOURCES or SOURCE_GLOBS and optional LINK_LIBRARIES in ${CMAKE_CURRENT_FUNCTION}()")
   endif()
 
-  if(DEFINED arg_SOURCE_GLOBS)
-    file(GLOB_RECURSE globbed_sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ${arg_SOURCE_GLOBS})
-    list(APPEND arg_SOURCES ${globbed_sources})
-  endif()
+  _tobas_expand_source_globs()
 endmacro()
 
 # Keep CMake's link-library argument order and scope.
@@ -63,6 +68,23 @@ function(tobas_add_shared_library target)
   _tobas_parse_target_arguments()
   _tobas_add_target("${target}" SHARED "${arg_SOURCES}" "${arg_LINK_LIBRARIES}")
   target_link_options("${target}" PRIVATE "LINKER:--no-undefined")
+endfunction()
+
+# Create an interface library and publish its include directories and link dependencies.
+function(tobas_add_interface_library target)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;SOURCE_GLOBS;INCLUDE_DIRECTORIES;LINK_LIBRARIES")
+  if(arg_UNPARSED_ARGUMENTS OR arg_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "Invalid arguments in tobas_add_interface_library()")
+  endif()
+
+  _tobas_expand_source_globs()
+  add_library("${target}" INTERFACE ${arg_SOURCES})
+  if(DEFINED arg_INCLUDE_DIRECTORIES)
+    target_include_directories("${target}" INTERFACE ${arg_INCLUDE_DIRECTORIES})
+  endif()
+  if(DEFINED arg_LINK_LIBRARIES)
+    target_link_libraries("${target}" INTERFACE ${arg_LINK_LIBRARIES})
+  endif()
 endfunction()
 
 # Create an executable with Tobas defaults and optional link dependencies.

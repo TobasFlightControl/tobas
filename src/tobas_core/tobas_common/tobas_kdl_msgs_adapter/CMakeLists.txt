@@ -4,14 +4,15 @@ project(tobas_kdl_msgs_adapter)
 set(AMENT_DEPENDENCIES tobas_kdl tobas_kdl_msgs tobas_eigen_msgs_adapter tobas_eigen_tools)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(${PROJECT_NAME} INTERFACE)
-target_link_libraries(
-  ${PROJECT_NAME} INTERFACE tobas_kdl::tobas_kdl tobas_kdl_msgs::tobas_kdl_msgs
-                            tobas_eigen_msgs_adapter::tobas_eigen_msgs_adapter tobas_eigen_tools::tobas_eigen_tools
+tobas_add_interface_library(
+  ${PROJECT_NAME}
+  LINK_LIBRARIES tobas_kdl::tobas_kdl tobas_kdl_msgs::tobas_kdl_msgs tobas_eigen_msgs_adapter::tobas_eigen_msgs_adapter
+                 tobas_eigen_tools::tobas_eigen_tools
 )
 
 install(

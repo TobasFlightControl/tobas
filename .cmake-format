@@ -14,3 +14,9 @@ additional_commands:
   tobas_add_static_library: *tobas_target
   tobas_add_executable: *tobas_target
   tobas_add_executables: *tobas_target
+  tobas_add_interface_library:
+    kwargs:
+      SOURCES: "+"
+      SOURCE_GLOBS: "+"
+      INCLUDE_DIRECTORIES: "+"
+      LINK_LIBRARIES: "+"

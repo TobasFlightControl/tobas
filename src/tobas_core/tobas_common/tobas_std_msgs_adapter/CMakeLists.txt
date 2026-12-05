@@ -4,13 +4,13 @@ project(tobas_std_msgs_adapter)
 set(AMENT_DEPENDENCIES rclcpp tobas_std_tools tobas_std_msgs)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(${PROJECT_NAME} INTERFACE)
-target_link_libraries(
-  ${PROJECT_NAME} INTERFACE rclcpp::rclcpp tobas_std_tools::tobas_std_tools tobas_std_msgs::tobas_std_msgs
+tobas_add_interface_library(
+  ${PROJECT_NAME} LINK_LIBRARIES rclcpp::rclcpp tobas_std_tools::tobas_std_tools tobas_std_msgs::tobas_std_msgs
 )
 
 install(

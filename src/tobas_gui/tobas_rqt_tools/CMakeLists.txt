@@ -4,12 +4,14 @@ project(tobas_rqt_tools)
 set(AMENT_DEPENDENCIES tobas_ros2_tools tobas_qt_tools)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(${PROJECT_NAME} INTERFACE)
-target_link_libraries(${PROJECT_NAME} INTERFACE tobas_ros2_tools::tobas_ros2_tools tobas_qt_tools::tobas_qt_tools)
+tobas_add_interface_library(
+  ${PROJECT_NAME} LINK_LIBRARIES tobas_ros2_tools::tobas_ros2_tools tobas_qt_tools::tobas_qt_tools
+)
 
 install(
   TARGETS ${PROJECT_NAME}

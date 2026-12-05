@@ -40,6 +40,17 @@ tobas_add_executables(
 install(TARGETS ${example_targets} DESTINATION lib/${PROJECT_NAME})
 ```
 
+Use `tobas_add_interface_library()` for header-only targets. Its optional
+`INCLUDE_DIRECTORIES` and `LINK_LIBRARIES` arguments publish usage requirements to consumers.
+`SOURCES` and `SOURCE_GLOBS` are optional too.
+
+```cmake
+tobas_add_interface_library(
+  ${PROJECT_NAME}
+  INCLUDE_DIRECTORIES $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>
+)
+```
+
 After finding `rclcpp_components`, use `tobas_register_nodes()` to register one or more
 plugins from a shared library and generate their standalone executables.
 Pass one `plugin=executable` pair per node. The wrapper applies `tobas_target_defaults()`
