@@ -12,6 +12,7 @@ set(AMENT_DEPENDENCIES
     tobas_msgs_adapter
     tobas_node
     tobas_property_tree
+    tobas_real_common
     tobas_real_msgs
     tobas_std_tools
 )
@@ -32,7 +33,7 @@ tobas_add_static_library(
 tobas_add_shared_library(
   ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
   LINK_LIBRARIES ${PROJECT_NAME} tobas_linux::tobas_linux tobas_property_tree::tobas_property_tree
-                 tobas_real_msgs::tobas_real_msgs
+                 tobas_real_common::tobas_real_common tobas_real_msgs::tobas_real_msgs
 )
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::ntrip::NtripClientNode=ntrip_client")
 

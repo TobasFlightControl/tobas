@@ -12,6 +12,7 @@
 #include <tobas_linux/core.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_property_tree/property_tree.hpp>
+#include <tobas_real_common/ros_interface.hpp>
 #include <tobas_ros2_tools/util.hpp>
 
 #include <tobas_msgs/msg/rtcm_packet.hpp>
@@ -103,8 +104,8 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
 
   gnss_sub_ = createSubscriber<tobas_msgs::Gnss>(topic::kGnss, &self::gnssCb, this);
 
-  get_params_ss_ = createService<GetParams>(service::kGetNtripParams, &self::getParamsCb, this);
-  set_params_ss_ = createService<SetParams>(service::kSetNtripParams, &self::setParamsCb, this);
+  get_params_ss_ = createService<GetParams>(real::service::kGetNtripParams, &self::getParamsCb, this);
+  set_params_ss_ = createService<SetParams>(real::service::kSetNtripParams, &self::setParamsCb, this);
 
   poll_rtcm_packet_timer_ = createTimer(20ms, &self::pollRtcmPacket, this, false);
   send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);

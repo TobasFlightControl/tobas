@@ -99,8 +99,6 @@ static constexpr char kDetachLoad[] = "detach_load";
 static constexpr char kConfigureImuLowPassFilter[] = "configure_imu_lowpass_filter";
 static constexpr char kConfigureImuRpmFilter[] = "configure_imu_rpm_filter";
 static constexpr char kSetRpmControlGains[] = "set_rpm_control_gains";
-static constexpr char kGetNtripParams[] = "get_ntrip_parameters";
-static constexpr char kSetNtripParams[] = "set_ntrip_parameters";
 }  // namespace service
 
 namespace action
