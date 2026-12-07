@@ -168,21 +168,19 @@ void NtripClientNode::pollRtcmPacket()
     return;
   }
 
-  const auto packet = ntrip_client_.receiveRtcmData();
-  if (!packet) {
-    TOBAS_ERROR(packet.error());
+  const auto packets = ntrip_client_.receiveRtcmData();
+  if (!packets) {
+    TOBAS_ERROR(packets.error());
     stopCommunication();
     return;
   }
 
-  if (packet->empty()) {
-    return;
+  for (const auto& packet : *packets) {
+    auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
+    msg->header.stamp = now();
+    msg->data = std::move(packet);
+    rtcm_pub_->publish(std::move(msg));
   }
-
-  auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
-  msg->header.stamp = now();
-  msg->data = std::move(*packet);
-  rtcm_pub_->publish(std::move(msg));
 }
 
 void NtripClientNode::sendCurrentPosition()

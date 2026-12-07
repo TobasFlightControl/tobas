@@ -280,7 +280,7 @@ void NtripClient::initialize(
     });
 }
 
-std::expected<Packet, std::string> NtripClient::receiveRtcmData()
+std::expected<std::vector<Packet>, std::string> NtripClient::receiveRtcmData()
 {
   if (status() != Status::kConnected) {
     return std::unexpected("Cannot receive RTCM data: the NTRIP client is not connected.");
@@ -310,21 +310,20 @@ std::expected<Packet, std::string> NtripClient::receiveRtcmData()
     recv_deque_.insert(recv_deque_.end(), recv_buf_, recv_buf_ + recv_size);
   }
 
-  // Return only the oldest valid frame, leaving later bytes in the deque for subsequent calls.
+  // Decode all complete frames, including any received just before the connection closed.
+  std::vector<Packet> packets;
   while (!recv_deque_.empty()) {
     scanner_.update(recv_deque_.front());
     recv_deque_.pop_front();
     if (scanner_.state() == RtcmScanner::kDone) {
       if (scanner_.hasValidChecksum()) {
-        Packet packet(scanner_.getPreamble(), scanner_.getEnd());
-        scanner_.reset();
-        return packet;
+        packets.emplace_back(scanner_.getPreamble(), scanner_.getEnd());
       }
       scanner_.reset();
     }
   }
 
-  return Packet{};
+  return packets;
 }
 
 std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gga)

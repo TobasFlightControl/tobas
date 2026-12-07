@@ -56,10 +56,11 @@ public:
     const std::function<void(const std::expected<void, std::string>&)>& _callback);
 
   /**
-   * Receive the oldest valid RTCM frame without blocking, retaining later bytes for subsequent calls.
-   * Return an empty vector if no complete frame is available, or an error if disconnected or reception fails.
+   * Receive all available valid RTCM frames in stream order without waiting for data.
+   * Retain an incomplete frame while connected. If the socket closes, return any complete frames already received and
+   * set the status to disconnected. Return an error if the connection fails or closes before yielding a frame.
    */
-  std::expected<Packet, std::string> receiveRtcmData();
+  std::expected<std::vector<Packet>, std::string> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
   std::expected<void, std::string> sendNmeaGga(const std::string& _gga);
