@@ -145,42 +145,6 @@ std::expected<void, std::string> NtripClientNode::saveParams(const Params& _para
   return pt_.save();
 }
 
-void NtripClientNode::getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res)
-{
-  _res->success = params_.has_value();
-  if (_res->success) {
-    _res->params = *params_;
-  }
-}
-
-void NtripClientNode::setParamsCb(
-  const SetParams::Request::ConstSharedPtr& _req,
-  const SetParams::Response::SharedPtr& _res)
-{
-  // Keep the current connection when the requested parameters are already active.
-  if (params_ == _req->params) {
-    _res->success = true;
-    _res->message = "NTRIP parameters already match the requested values.";
-    return;
-  }
-
-  // Persist the requested parameters before using them for connections.
-  if (const auto result = saveParams(_req->params); !result) {
-    _res->success = false;
-    _res->message = "Failed to save NTRIP parameters: " + result.error();
-    return;
-  }
-  params_ = _req->params;
-
-  // Close the current connection and allow the next GNSS fix to trigger a new attempt.
-  ntrip_client_.disconnect();
-  stopCommunication();
-  last_initialize_time_.reset();
-
-  _res->success = true;
-  _res->message.clear();
-}
-
 bool NtripClientNode::positionAvailable() const
 {
   return gnss_ && gnss_->fix_type >= tobas_msgs::msg::Gnss::FIX_2D;
@@ -234,6 +198,17 @@ void NtripClientNode::sendCurrentPosition()
   }
 }
 
+void NtripClientNode::onNtripClientInitializationFinished(const std::expected<void, std::string>& _result)
+{
+  if (_result) {
+    TOBAS_INFO("Successfully connected to the NTRIP caster.");
+    startCommunication();
+  }
+  else {
+    TOBAS_ERROR(_result.error());
+  }
+}
+
 void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
 {
   gnss_ = _gnss;
@@ -263,15 +238,40 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
   }
 }
 
-void NtripClientNode::onNtripClientInitializationFinished(const std::expected<void, std::string>& _result)
+void NtripClientNode::getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res)
 {
-  if (_result) {
-    TOBAS_INFO("Successfully connected to the NTRIP caster.");
-    startCommunication();
+  _res->success = params_.has_value();
+  if (_res->success) {
+    _res->params = *params_;
   }
-  else {
-    TOBAS_ERROR(_result.error());
+}
+
+void NtripClientNode::setParamsCb(
+  const SetParams::Request::ConstSharedPtr& _req,
+  const SetParams::Response::SharedPtr& _res)
+{
+  // Keep the current connection when the requested parameters are already active.
+  if (params_ == _req->params) {
+    _res->success = true;
+    _res->message = "NTRIP parameters already match the requested values.";
+    return;
   }
+
+  // Persist the requested parameters before using them for connections.
+  if (const auto result = saveParams(_req->params); !result) {
+    _res->success = false;
+    _res->message = "Failed to save NTRIP parameters: " + result.error();
+    return;
+  }
+  params_ = _req->params;
+
+  // Close the current connection and allow the next GNSS fix to trigger a new attempt.
+  ntrip_client_.disconnect();
+  stopCommunication();
+  last_initialize_time_.reset();
+
+  _res->success = true;
+  _res->message.clear();
 }
 }  // namespace tobas::ntrip
 
