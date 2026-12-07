@@ -148,6 +148,12 @@ def generate_launch_description():
                     namespace=namespace,
                     extra_arguments=[{"use_intra_process_comms": True}],
                 ),
+                ComposableNode(
+                    package="tobas_ntrip_client",
+                    plugin="tobas::ntrip::NtripClientNode",
+                    namespace=namespace,
+                    extra_arguments=[{"use_intra_process_comms": True}],
+                ),
             ],
         )
     )
