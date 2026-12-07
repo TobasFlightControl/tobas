@@ -15,7 +15,8 @@
 #include <thread>
 #include <vector>
 
-#include "tobas_ntrip_client/rtcm_scanner.hpp"
+#include "./rtcm_scanner.hpp"
+#include "./typedef.hpp"
 
 namespace tobas::ntrip
 {
@@ -58,7 +59,7 @@ public:
    * Receive the oldest valid RTCM frame without blocking, retaining later bytes for subsequent calls.
    * Return an empty vector if no complete frame is available, or an error if disconnected or reception fails.
    */
-  std::expected<std::vector<uint8_t>, std::string> receiveRtcmData();
+  std::expected<Packet, std::string> receiveRtcmData();
 
   /** Send an NMEA GGA sentence to the caster. */
   std::expected<void, std::string> sendNmeaGga(const std::string& _gga);
