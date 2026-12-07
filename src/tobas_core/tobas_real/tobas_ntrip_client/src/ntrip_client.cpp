@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <condition_variable>
-#include <cstdio>
 #include <exception>
 #include <format>
 #include <memory>
@@ -219,6 +218,11 @@ createHttpRequest(const std::string& _mount_point, const std::string& _user_name
 
 NtripClient::~NtripClient()
 {
+  disconnect();
+}
+
+void NtripClient::disconnect()
+{
   initialize_thread_.request_stop();
   if (initialize_thread_.joinable()) {
     initialize_thread_.join();
@@ -229,7 +233,7 @@ NtripClient::~NtripClient()
 
 void NtripClient::initialize(
   const std::string& _server_ip,
-  int _server_port,
+  uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
   const std::string& _password,
@@ -264,8 +268,10 @@ void NtripClient::initialize(
         closeSocket();
       }
 
-      // Invoke the completion callback on this worker thread with the initialization result.
-      _callback(result);
+      // Invoke the completion callback on this worker thread unless the caller requested disconnection.
+      if (!_stop.stop_requested()) {
+        _callback(result);
+      }
 
       // Allow a failed attempt to be retried only after its completion callback has returned.
       if (!result) {
@@ -335,7 +341,7 @@ std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gg
 
 std::expected<void, std::string> NtripClient::initializeImpl(
   const std::string& _server_ip,
-  int _server_port,
+  uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
   const std::string& _password,
