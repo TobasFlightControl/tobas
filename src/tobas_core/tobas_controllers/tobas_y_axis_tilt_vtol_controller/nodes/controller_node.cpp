@@ -1053,16 +1053,17 @@ void ControllerNode::fixedWingManualCmdCb(const tobas_command_msgs::msg::AileEle
   for (const auto& [idx, cs_item] : std::views::enumerate(drone_.fixed_wing->control_surfaces)) {
     const auto& link_name = cs_item.first;
     const auto& joint = tree_.getSegment(link_name)->second.segment.joint();
-    const auto type = cs_item.second.type;
+    const auto cs = cs_item.second;
+    const auto type = cs.type;
     double command = 0.0;
     if (type == ControlSurfaceType::kAileron) {
-      command = _cmd->aileron;
+      command = math::sign(cs.c_roll_delta) * _cmd->aileron;  // スティック右でcmd = 1
     }
     else if (type == ControlSurfaceType::kElevator) {
-      command = _cmd->elevator;
+      command = -math::sign(cs.c_pitch_delta) * _cmd->elevator;  // スティック上でcmd = 1
     }
     else if (type == ControlSurfaceType::kRudder) {
-      command = _cmd->rudder;
+      command = -math::sign(cs.c_yaw_delta) * _cmd->rudder;  // スティック右でcmd = -1
     }
     tar_joint_angles_->commands.emplace_back();
     tar_joint_angles_->commands.back().name = joint.name;
