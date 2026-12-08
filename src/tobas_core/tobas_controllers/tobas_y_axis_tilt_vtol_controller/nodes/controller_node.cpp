@@ -7,8 +7,6 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/throttle.hpp>
 #include <tobas_constants/time.hpp>
-#include <tobas_dsp/incomplete_differentiation.hpp>
-#include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_eigen_tools/core.hpp>
 #include <tobas_eigen_tools/kinematics.hpp>
 #include <tobas_kdl/conversion/coordinates.hpp>
@@ -65,8 +63,6 @@ private:
 
   kdl::TreeMassHolder mass_holder_;
   TreeJointStateConverter js_converter_;
-
-  dsp::IncompleteDifferentiation<double> beta_dot_filter_;
 
   // State
   bool is_initialized_ = false;
@@ -193,7 +189,7 @@ private:
 
 namespace
 {
-constexpr double kBetaDotCutOffFreq = 10.0;  // beta dot filterのカットオフ周波数
+constexpr double kIgnoreSideForceEffectVelocity = 6.0;
 constexpr double kThrustClipValue = 1.0e-1;  // これより下の値はmixerに入れない
 constexpr double kMinThrustAngle = 0.0;      // これより下の値はmixerに入れない
 }  // namespace
@@ -209,9 +205,6 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   constexpr double kModeTransitionMaxAttiRate = M_PI_2;
   roll_filt_.setMaxVelocity(kModeTransitionMaxAttiRate);
   pitch_filt_.setMaxVelocity(kModeTransitionMaxAttiRate);
-
-  // setup beta_dot filter
-  beta_dot_filter_.setCutoffFrequency(kBetaDotCutOffFreq);
 
   // Register dynamics parameters
   addDynamicDoubleParam("cruise_velocity", &self::cruiseVelocityCb, this, 5, 3, 1, 9, " m/s");
@@ -515,10 +508,12 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   const auto beta = cur_vel_G_frd.x() > kAngleCalcThreshold ?
                       angleOfSideSlip(cur_vel_G_frd.x(), cur_vel_G_frd.y(), cur_vel_G_frd.z()) :
                       0.0;
-  beta_dot_filter_.update(beta, dt);
+  const auto beta_dot = _odom_flu->odom.odom.twist.rot.z() -
+                        std::clamp((airspeed - kAngleCalcThreshold) / kIgnoreSideForceEffectVelocity, 0.0, 1.0) *
+                          _odom_flu->odom.odom.accel.linear.y() / airspeed;
   vtol_feedback->alpha = angleOfAttack(cur_vel_G_frd.x(), cur_vel_G_frd.z());
   vtol_feedback->beta = beta;
-  vtol_feedback->beta_dot = beta_dot_filter_.getValue();
+  vtol_feedback->beta_dot = beta_dot;
 
   // multicopter like
   if (multicopter_pos_cmd_) {
@@ -729,7 +724,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     }
 
     // Compute target Euler angle rates.
-    const auto tar_drpy = angle_gain.hadamard(ep) + ki.hadamard(rot_ctrl_.ei);
+    const auto tar_drpb = angle_gain.hadamard(ep) + ki.hadamard(rot_ctrl_.ei);
 
     // Convert Euler angle rates to gyro values.
     // マルチコプタの際とは違いRが無制御なので計算方法が異なる
@@ -740,11 +735,11 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     C << 1, -std::tan(cur_rpy.roll) * std::tan(cur_rpy.pitch), 0, 1.0 / std::cos(cur_rpy.roll);
     const Eigen::Vector2d tar_gyro_xy =
       C * Eigen::Vector2d(
-            tar_drpy.x() - cur_gyro_G.z() * std::cos(cur_rpy.roll) * std::tan(cur_rpy.pitch),
-            tar_drpy.y() + cur_gyro_G.z() * std::sin(cur_rpy.roll));
+            tar_drpb.x() - cur_gyro_G.z() * std::cos(cur_rpy.roll) * std::tan(cur_rpy.pitch),
+            tar_drpb.y() + cur_gyro_G.z() * std::sin(cur_rpy.roll));
     tar_gyro_->x() = tar_gyro_xy.x();
     tar_gyro_->y() = tar_gyro_xy.y();
-    tar_gyro_->z() = tar_drpy.z();
+    tar_gyro_->z() = tar_drpb.z();
 
     // Fill the feedback message.
     setpoint->odom.frame.M =
@@ -765,11 +760,11 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     *tar_dgyro_ = kdl::Vector(
       atti_rate_gain * (tar_gyro_->x() - cur_gyro_G.x()),
       atti_rate_gain * (tar_gyro_->y() - cur_gyro_G.y()),
-      head_rate_gain * (tar_gyro_->z() - beta_dot_filter_.getValue()));
+      head_rate_gain * (tar_gyro_->z() - beta_dot));
 
     // Fill the feedback message.
     setpoint->odom.twist.rot = *tar_gyro_;
-    fw_setpoint->beta_dot = tar_dgyro_->z();
+    fw_setpoint->beta_dot = tar_gyro_->z();
   }
 
   if (tar_dgyro_) {

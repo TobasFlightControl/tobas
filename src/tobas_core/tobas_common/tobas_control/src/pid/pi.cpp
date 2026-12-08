@@ -31,9 +31,9 @@ void PIController::reset()
 
 void PIController::update(double _u, double _dt)
 {
-  integral_ += (_u - saturation_) * _dt;
+  integral_ += i_ * (_u - saturation_) * _dt;
   // 出力計算
-  const auto input_candidate = p_ * _u + i_ * integral_;
+  const auto input_candidate = p_ * _u + integral_;
   input_ = std::clamp(input_candidate, min_, max_);
 
   saturation_ = input_candidate - input_;
