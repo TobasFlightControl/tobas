@@ -234,10 +234,10 @@ void ErrorStateKalmanFilterNode::setupTransformMessage()
 void ErrorStateKalmanFilterNode::registerDynamicRosParams()
 {
   // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_ACC_NOISE
-  addDynamicDoubleParam("acc_meas_noise_stddev", &self::fixedAccMeasNoiseStddevCb, this, 0.05, 20, 1, 20, " m/s^2");
+  addDynamicDoubleParam("acc_meas_noise_stddev", &self::fixedAccMeasNoiseStddevCb, this, 0.05, 7, 1, 20, " m/s^2");
 
   // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GYR_NOISE
-  addDynamicDoubleParam("gyro_meas_noise_stddev", &self::fixedGyroMeasNoiseStddevCb, this, 0.005, 20, 1, 20, " rad/s");
+  addDynamicDoubleParam("gyro_meas_noise_stddev", &self::fixedGyroMeasNoiseStddevCb, this, 0.005, 3, 1, 20, " rad/s");
 
   // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_MAG_NOISE
   addDynamicDoubleParam("mag_meas_noise_stddev", &self::fixedMagMeasNoiseStddevCb, this, 5.0, 1, 1, 20, " uT");
@@ -270,7 +270,7 @@ void ErrorStateKalmanFilterNode::registerDynamicRosParams()
   }
   else {
     // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
-    addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 3, 1, 20, " g");
+    addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 10, 1, 100, " g");
   }
   if (do_acc_bias_estimation_) {
     // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_ACC_B_NOISE
