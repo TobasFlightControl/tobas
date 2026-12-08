@@ -5,4 +5,3 @@ string server_ip
 uint16 server_port
 string mount_point
 string user_name
-string password

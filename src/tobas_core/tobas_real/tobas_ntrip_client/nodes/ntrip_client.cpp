@@ -51,7 +51,12 @@ public:
   explicit NtripClientNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
 
 private:
-  std::optional<Params> params_;
+  struct Config
+  {
+    Params params;
+    std::string password;
+  };
+  std::optional<Config> config_;
 
   tobas_msgs::Gnss::ConstSharedPtr gnss_;
   std::optional<rclcpp::Time> last_initialize_time_;
@@ -67,8 +72,8 @@ private:
   // Join the initialization worker before destroying the timers referenced by its callback.
   NtripClient ntrip_client_;
 
-  bool loadParams();
-  std::expected<void, std::string> saveParams(const Params& _params);
+  bool loadConfig();
+  std::expected<void, std::string> saveConfig(const Config& _config);
 
   bool positionAvailable() const;
   void startCommunication();
@@ -91,7 +96,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
     return;
   }
 
-  if (!loadParams()) {
+  if (!loadConfig()) {
     TOBAS_WARN("NTRIP parameters are not set.");
   }
 
@@ -111,36 +116,36 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
   send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);
 }
 
-bool NtripClientNode::loadParams()
+bool NtripClientNode::loadConfig()
 {
-  Params tmp;
-  if (!pt_.get(kServerIpKey, tmp.server_ip)) {
+  Config config;
+  if (!pt_.get(kServerIpKey, config.params.server_ip)) {
     return false;
   }
-  if (!pt_.get(kServerPortKey, tmp.server_port)) {
+  if (!pt_.get(kServerPortKey, config.params.server_port)) {
     return false;
   }
-  if (!pt_.get(kMountPointKey, tmp.mount_point)) {
+  if (!pt_.get(kMountPointKey, config.params.mount_point)) {
     return false;
   }
-  if (!pt_.get(kUserNameKey, tmp.user_name)) {
+  if (!pt_.get(kUserNameKey, config.params.user_name)) {
     return false;
   }
-  if (!pt_.get(kPasswordKey, tmp.password)) {
+  if (!pt_.get(kPasswordKey, config.password)) {
     return false;
   }
 
-  params_ = std::move(tmp);
+  config_ = std::move(config);
   return true;
 }
 
-std::expected<void, std::string> NtripClientNode::saveParams(const Params& _params)
+std::expected<void, std::string> NtripClientNode::saveConfig(const Config& _config)
 {
-  pt_.set(kServerIpKey, _params.server_ip);
-  pt_.set(kServerPortKey, _params.server_port);
-  pt_.set(kMountPointKey, _params.mount_point);
-  pt_.set(kUserNameKey, _params.user_name);
-  pt_.set(kPasswordKey, _params.password);
+  pt_.set(kServerIpKey, _config.params.server_ip);
+  pt_.set(kServerPortKey, _config.params.server_port);
+  pt_.set(kMountPointKey, _config.params.mount_point);
+  pt_.set(kUserNameKey, _config.params.user_name);
+  pt_.set(kPasswordKey, _config.password);
 
   return pt_.save();
 }
@@ -212,7 +217,7 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
   gnss_ = _gnss;
 
   // Attempt NTRIP initialization when a GNSS position is available and the client is disconnected and idle.
-  if (params_ && ntrip_client_.status() == NtripClient::Status::kDisconnected && positionAvailable()) {
+  if (config_ && ntrip_client_.status() == NtripClient::Status::kDisconnected && positionAvailable()) {
     const auto cur_time = now();
     constexpr auto kInitializationInterval = 5s;
     if (last_initialize_time_ && cur_time - *last_initialize_time_ < kInitializationInterval) {
@@ -222,11 +227,11 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
     TOBAS_INFO("Connecting to the NTRIP caster...");
     constexpr auto kInitializationTimeout = 5s;
     ntrip_client_.initialize(
-      params_->server_ip,
-      params_->server_port,
-      params_->mount_point,
-      params_->user_name,
-      params_->password,
+      config_->params.server_ip,
+      config_->params.server_port,
+      config_->params.mount_point,
+      config_->params.user_name,
+      config_->password,
       gnss_->latitude,
       gnss_->longitude,
       kInitializationTimeout,
@@ -238,9 +243,9 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
 
 void NtripClientNode::getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res)
 {
-  _res->success = params_.has_value();
+  _res->success = config_.has_value();
   if (_res->success) {
-    _res->params = *params_;
+    _res->params = config_->params;
   }
 }
 
@@ -249,19 +254,20 @@ void NtripClientNode::setParamsCb(
   const SetParams::Response::SharedPtr& _res)
 {
   // Keep the current connection when the requested parameters are already active.
-  if (params_ == _req->params) {
+  if (config_ && config_->params == _req->params && config_->password == _req->password) {
     _res->success = true;
     _res->message = "NTRIP parameters already match the requested values.";
     return;
   }
 
   // Persist the requested parameters before using them for connections.
-  if (const auto result = saveParams(_req->params); !result) {
+  Config config{ _req->params, _req->password };
+  if (const auto result = saveConfig(config); !result) {
     _res->success = false;
     _res->message = "Failed to save NTRIP parameters: " + result.error();
     return;
   }
-  params_ = _req->params;
+  config_ = std::move(config);
 
   // Close the current connection and allow the next GNSS fix to trigger a new attempt.
   ntrip_client_.disconnect();
