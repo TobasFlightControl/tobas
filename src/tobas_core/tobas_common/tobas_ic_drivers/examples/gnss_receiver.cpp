@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -186,26 +185,13 @@ int main(int _argc, char* _argv[])
     }
     else if (gnss.latestClass() == tobas::ublox::UbxClass::RXM) {
       const auto id = static_cast<tobas::ublox::UbxRxmId>(gnss.latestId());
-      const auto* payload = gnss.payload();
       if (id == tobas::ublox::UbxRxmId::COR) {
-        constexpr size_t kPayloadSize = 12;
-        constexpr int kPayloadVersion = 1;
-        if (gnss.payloadSize() != kPayloadSize || payload[0] != kPayloadVersion) {
-          std::cerr << "Unexpected UBX-RXM-COR payload size or version.\n";
-          continue;
-        }
-        rxm_cor.decode(payload);
+        rxm_cor.decode(gnss.payload());
         std::cout << "[UBX-RXM-COR]\n";
         std::cout << rxm_cor << '\n';
       }
       else if (id == tobas::ublox::UbxRxmId::RTCM) {
-        constexpr size_t kPayloadSize = 8;
-        constexpr int kPayloadVersion = 2;
-        if (gnss.payloadSize() != kPayloadSize || payload[0] != kPayloadVersion) {
-          std::cerr << "Unexpected UBX-RXM-RTCM payload size or version.\n";
-          continue;
-        }
-        rxm_rtcm.decode(payload);
+        rxm_rtcm.decode(gnss.payload());
         std::cout << "[UBX-RXM-RTCM]\n";
         std::cout << rxm_rtcm << '\n';
       }
