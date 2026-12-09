@@ -27,17 +27,16 @@ namespace
 uint8_t toGnssFixType(ublox::payload::FixType _fix_type, ublox::payload::NAV_PVT::CarrierPhaseRangeSolution _carr_soln)
 {
   switch (_fix_type) {
-    case ublox::payload::FIX_3D: {
+    case ublox::payload::FIX_3D:
       switch (_carr_soln) {
         case ublox::payload::NAV_PVT::FIXED:
           return tobas_msgs::msg::Gnss::RTK_FIX;
         case ublox::payload::NAV_PVT::FLOATING:
           return tobas_msgs::msg::Gnss::RTK_FLOAT;
         case ublox::payload::NAV_PVT::NONE:
+        default:
           return tobas_msgs::msg::Gnss::FIX_3D;
       }
-      return tobas_msgs::msg::Gnss::FIX_3D;
-    }
     case ublox::payload::FIX_2D:
       return tobas_msgs::msg::Gnss::FIX_2D;
     case ublox::payload::NO_FIX:
