@@ -9,14 +9,15 @@ so unconventional aircraft can be simulated, configured, and flown through the s
 
 ## Quick Links
 
-| Purpose                  | Document                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Use Tobas                | [Tobas User Guide](https://tobasflightcontrol.github.io/tobas/latest/)                                |
-| Install Tobas            | [Installation Guide](https://tobasflightcontrol.github.io/tobas/latest/getting_started/installation/) |
-| Build from source        | [Setup](./SETUP.md)                                                                                   |
-| Contribute changes       | [Contributing to Tobas](./CONTRIBUTING.md)                                                            |
-| Edit the documentation   | [Documentation README](./docs/README.md)                                                              |
-| Review licensing options | [Commercial License](./COMMERCIAL-LICENSE.md)                                                         |
+| Purpose                | Document                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| Visit the website      | [Tobas Homepage](https://tobas.jp/)                                           |
+| Use Tobas              | [Tobas User Guide](https://tobasflightcontrol.github.io/tobas/latest/)        |
+| Build from source      | [Setup](./SETUP.md)                                                           |
+| Ask a question         | [GitHub Discussions](https://github.com/TobasFlightControl/tobas/discussions) |
+| Report a bug           | [GitHub Issues](https://github.com/TobasFlightControl/tobas/issues)           |
+| Contribute changes     | [Contributing to Tobas](./CONTRIBUTING.md)                                    |
+| Edit the documentation | [Documentation README](./docs/README.md)                                      |
 
 ## Supported Platform
 
