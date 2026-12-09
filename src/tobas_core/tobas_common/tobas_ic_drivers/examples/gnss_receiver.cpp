@@ -195,7 +195,6 @@ int main(int _argc, char* _argv[])
         std::cout << "[UBX-RXM-RTCM]\n";
         std::cout << rxm_rtcm << '\n';
       }
-      continue;
     }
   }
 }
