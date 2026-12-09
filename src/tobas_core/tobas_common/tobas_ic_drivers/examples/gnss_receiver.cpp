@@ -140,58 +140,61 @@ int main(int _argc, char* _argv[])
       return EXIT_FAILURE;
     }
 
-    if (gnss.latestClass() == tobas::ublox::UbxClass::NAV) {
+    const auto cls = gnss.latestClass();
+    const auto payload = gnss.payload();
+
+    if (cls == tobas::ublox::UbxClass::NAV) {
       const auto id = static_cast<tobas::ublox::UbxNavId>(gnss.latestId());
       if (id == tobas::ublox::UbxNavId::COV) {
-        nav_cov.decode(gnss.payload());
+        nav_cov.decode(payload);
         std::cout << "[UBX-NAV-COV]\n";
         std::cout << nav_cov << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::HPPOSLLH) {
-        nav_hpposllh.decode(gnss.payload());
+        nav_hpposllh.decode(payload);
         std::cout << "[UBX-NAV-HPPOSLLH]\n";
         std::cout << nav_hpposllh << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::POSLLH) {
-        nav_posllh.decode(gnss.payload());
+        nav_posllh.decode(payload);
         std::cout << "[UBX-NAV-POSLLH]\n";
         std::cout << nav_posllh << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::PVT) {
-        nav_pvt.decode(gnss.payload());
+        nav_pvt.decode(payload);
         std::cout << "[UBX-NAV-PVT]\n";
         std::cout << nav_pvt << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::SAT) {
-        nav_sat.decode(gnss.payload());
+        nav_sat.decode(payload);
         std::cout << "[UBX-NAV-SAT]\n";
         std::cout << nav_sat << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::STATUS) {
-        nav_status.decode(gnss.payload());
+        nav_status.decode(payload);
         std::cout << "[UBX-NAV-STATUS]\n";
         std::cout << nav_status << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::TIMEGPS) {
-        nav_timegps.decode(gnss.payload());
+        nav_timegps.decode(payload);
         std::cout << "[UBX-NAV-TIMEGPS]\n";
         std::cout << nav_timegps << '\n';
       }
       else if (id == tobas::ublox::UbxNavId::VELNED) {
-        nav_velned.decode(gnss.payload());
+        nav_velned.decode(payload);
         std::cout << "[UBX-NAV-VELNED]\n";
         std::cout << nav_velned << '\n';
       }
     }
-    else if (gnss.latestClass() == tobas::ublox::UbxClass::RXM) {
+    else if (cls == tobas::ublox::UbxClass::RXM) {
       const auto id = static_cast<tobas::ublox::UbxRxmId>(gnss.latestId());
       if (id == tobas::ublox::UbxRxmId::COR) {
-        rxm_cor.decode(gnss.payload());
+        rxm_cor.decode(payload);
         std::cout << "[UBX-RXM-COR]\n";
         std::cout << rxm_cor << '\n';
       }
       else if (id == tobas::ublox::UbxRxmId::RTCM) {
-        rxm_rtcm.decode(gnss.payload());
+        rxm_rtcm.decode(payload);
         std::cout << "[UBX-RXM-RTCM]\n";
         std::cout << rxm_rtcm << '\n';
       }
