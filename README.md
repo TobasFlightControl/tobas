@@ -11,7 +11,7 @@ so unconventional aircraft can be simulated, configured, and flown through the s
 
 | Purpose                | Document                                                                      |
 | ---------------------- | ----------------------------------------------------------------------------- |
-| Visit the website      | [Tobas Homepage](https://tobas.jp/)                                           |
+| Visit the website      | [Tobas Homepage](https://tobas.jp/en)                                         |
 | Use Tobas              | [Tobas User Guide](https://tobasflightcontrol.github.io/tobas/latest/)        |
 | Build from source      | [Setup](./SETUP.md)                                                           |
 | Ask a question         | [GitHub Discussions](https://github.com/TobasFlightControl/tobas/discussions) |
