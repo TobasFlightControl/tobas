@@ -68,6 +68,7 @@ public:
   // ===== Configurations =====
 
   bool enableMessage(UbxNavId _id, bool _enable);
+  bool enableMessage(UbxRxmId _id, bool _enable);
 
   bool configureDynamicsModel(DynamicsModel _model);
   bool configureMeasurementRate(uint16_t _period_ms);

@@ -139,6 +139,11 @@ bool GnssReceiver::enableMessage(UbxNavId _id, bool _enable)
   return enableMessage(UbxClass::NAV, static_cast<uint8_t>(_id), _enable);
 }
 
+bool GnssReceiver::enableMessage(UbxRxmId _id, bool _enable)
+{
+  return enableMessage(UbxClass::RXM, static_cast<uint8_t>(_id), _enable);
+}
+
 bool GnssReceiver::configureDynamicsModel(DynamicsModel _model)
 {
   // CFG-NAVSPG-DYNMODEL
@@ -580,7 +585,7 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
           msgout_ids = { 0x046, 0x043 };  // CFG-MSGOUT-UBX_NAV_VELNED: SPI, UART1
           break;
         default:
-          std::cerr << kNotImplemented;  // TODO
+          std::cerr << kNotImplemented;
           return false;
       }
       break;
@@ -588,8 +593,39 @@ bool GnssReceiver::enableMessage(UbxClass _cls, uint8_t _id, bool _enable)
       std::cerr << kNotImplemented;  // TODO
       return false;
     case UbxClass::RXM:
-      std::cerr << kNotImplemented;  // TODO
-      return false;
+      switch (static_cast<UbxRxmId>(_id)) {
+        case UbxRxmId::COR:
+          msgout_ids = { 0x6BA, 0x6B7 };  // CFG-MSGOUT-UBX_RXM_COR: SPI, UART1
+          break;
+        case UbxRxmId::MEASX:
+          msgout_ids = { 0x208, 0x205 };  // CFG-MSGOUT-UBX_RXM_MEASX: SPI, UART1
+          break;
+        case UbxRxmId::RAWX:
+          msgout_ids = { 0x2A8, 0x2A5 };  // CFG-MSGOUT-UBX_RXM_RAWX: SPI, UART1
+          break;
+        case UbxRxmId::RLM:
+          msgout_ids = { 0x262, 0x25F };  // CFG-MSGOUT-UBX_RXM_RLM: SPI, UART1
+          break;
+        case UbxRxmId::RTCM:
+          msgout_ids = { 0x26C, 0x269 };  // CFG-MSGOUT-UBX_RXM_RTCM: SPI, UART1
+          break;
+        case UbxRxmId::SFRBX:
+          msgout_ids = { 0x235, 0x232 };  // CFG-MSGOUT-UBX_RXM_SFRBX: SPI, UART1
+          break;
+        case UbxRxmId::SPARTN:
+          msgout_ids = { 0x609, 0x606 };  // CFG-MSGOUT-UBX_RXM_SPARTN: SPI, UART1
+          break;
+        case UbxRxmId::PMP:
+        case UbxRxmId::PMREQ:
+        case UbxRxmId::QZSSL6:
+        case UbxRxmId::SPARTNKEY:
+          std::cerr << kNotReceivable;
+          return false;
+        default:
+          std::cerr << kNotImplemented;
+          return false;
+      }
+      break;
     case UbxClass::SEC:
       std::cerr << kNotImplemented;  // TODO
       return false;
