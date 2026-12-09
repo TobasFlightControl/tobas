@@ -36,6 +36,7 @@
 #include "tobas_flight_log_gui/log_viewer/plots/utilities/base_plot.hpp"
 #include "tobas_flight_log_gui/log_viewer/plots/vibration_level_plot.hpp"
 #include "tobas_flight_log_gui/log_viewer/plots/vtol_controller_feedback_plot.hpp"
+#include "tobas_flight_log_gui/log_viewer/plots/y_axis_tilt_vtol_controller_feedback_plot.hpp"
 
 namespace tobas::gui::log
 {
@@ -66,7 +67,8 @@ PlotPanelWidget::PlotPanelWidget(
   const QVector<tobas_kdl_msgs::msg::WrenchStamped>& _dist_force_data,
   const QVector<tobas_debug_msgs::msg::ObserverFeedback>& _obsv_fb_data,
   const QVector<tobas_debug_msgs::msg::MulticopterControllerFeedback>& _mr_ctrl_fb_data,
-  const QVector<tobas_debug_msgs::msg::VtolControllerFeedback>& _vtol_ctrl_fb_data)
+  const QVector<tobas_debug_msgs::msg::VtolControllerFeedback>& _vtol_ctrl_fb_data,
+  const QVector<tobas_debug_msgs::msg::YAxisTiltVtolControllerFeedback>& _yatv_ctrl_fb_data)
 {
   plot_selector_ = new qt::ComboBox();
   plot_stack_ = new QStackedWidget();
@@ -102,6 +104,7 @@ PlotPanelWidget::PlotPanelWidget(
   addPlot<ObserverFeedbackPlotWidget>("Observer", _obsv_fb_data);
   addPlot<MRControllerFeedbackPlotWidget>("Multirotor Controller", _mr_ctrl_fb_data);
   addPlot<VtolControllerFeedbackPlotWidget>("Vtol Controller", _vtol_ctrl_fb_data, _fw_setpoint_data);
+  addPlot<YAxisTiltVtolControllerFeedbackPlotWidget>("Y Axis Tilt Vtol Controller", _yatv_ctrl_fb_data);
 
   const auto header = new QHBoxLayout();
   header->addWidget(plot_selector_, 0);

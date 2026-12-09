@@ -59,6 +59,8 @@ FlightLogViewerWidget::FlightLogViewerWidget()
   const auto& obsv_fb = addData<tobas_debug_msgs::msg::ObserverFeedback>(topic::kObsvFeedback);
   const auto& mr_ctrl_fb = addData<tobas_debug_msgs::msg::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
   const auto& vtol_ctrl_fb = addData<tobas_debug_msgs::msg::VtolControllerFeedback>(topic::kVtolCtrlFeedback);
+  const auto& yatv_ctrl_fb =
+    addData<tobas_debug_msgs::msg::YAxisTiltVtolControllerFeedback>(topic::kYAxisTiltVtolCtrlFeedback);
 
   const auto rows = new QVBoxLayout(this);
   rows->setContentsMargins(0, 0, 0, 0);
@@ -97,7 +99,8 @@ FlightLogViewerWidget::FlightLogViewerWidget()
       dist_force,
       obsv_fb,
       mr_ctrl_fb,
-      vtol_ctrl_fb);
+      vtol_ctrl_fb,
+      yatv_ctrl_fb);
 
     plot_panel->setCurrentIndex(idx);
 

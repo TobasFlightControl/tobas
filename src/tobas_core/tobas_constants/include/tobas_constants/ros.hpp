@@ -87,6 +87,7 @@ static constexpr char kObsvFeedback[] = "feedback/observer";
 static constexpr char kMRCtrlFeedback[] = "feedback/multirotor_controller";
 static constexpr char kFWCtrlFeedback[] = "feedback/fixed_wing_controller";
 static constexpr char kVtolCtrlFeedback[] = "feedback/vtol_controller";
+static constexpr char kYAxisTiltVtolCtrlFeedback[] = "feedback/y_axis_tilt_vtol_controller";
 }  // namespace topic
 
 namespace service

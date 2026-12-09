@@ -439,7 +439,7 @@ std::expected<MixerSolution, std::string> QpMixer::solve(
     cs_state.last_angle = deflection;
   }
 
-  return MixerSolution{ std::move(thrusts), std::move(tilt_angles), std::move(cs_deflections) };
+  return MixerSolution{ std::move(thrusts), std::move(tilt_angles), std::move(cs_deflections), f_, E_ * x };
 }
 
 std::expected<double, std::string> QpMixer::getForwardTiltAngle(size_t idx) const

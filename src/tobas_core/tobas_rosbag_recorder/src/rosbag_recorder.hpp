@@ -13,6 +13,7 @@
 
 #include <tobas_debug_msgs/msg/multicopter_controller_feedback.hpp>
 #include <tobas_debug_msgs/msg/observer_feedback.hpp>
+#include <tobas_debug_msgs/msg/y_axis_tilt_vtol_controller_feedback.hpp>
 #include <tobas_drone_msgs/msg/drone.hpp>
 #include <tobas_kdl_msgs/msg/accel_stamped.hpp>
 #include <tobas_kdl_msgs/msg/tree.hpp>
@@ -68,6 +69,7 @@ private:
   tobas_kdl_msgs::msg::WrenchStamped dist_force_;
   tobas_debug_msgs::msg::ObserverFeedback obsv_fb_;
   tobas_debug_msgs::msg::MulticopterControllerFeedback mr_ctrl_fb_;
+  tobas_debug_msgs::msg::YAxisTiltVtolControllerFeedback yatv_ctrl_fb_;
 
   // Publishers
   ros2::PublisherPtr<tobas_msgs::msg::RosbagState> rosbag_state_pub_;

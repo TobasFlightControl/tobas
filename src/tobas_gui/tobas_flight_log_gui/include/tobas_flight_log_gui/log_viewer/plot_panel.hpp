@@ -17,6 +17,7 @@
 #include <tobas_debug_msgs/msg/multicopter_controller_feedback.hpp>
 #include <tobas_debug_msgs/msg/observer_feedback.hpp>
 #include <tobas_debug_msgs/msg/vtol_controller_feedback.hpp>
+#include <tobas_debug_msgs/msg/y_axis_tilt_vtol_controller_feedback.hpp>
 #include <tobas_kdl_msgs/msg/accel_stamped.hpp>
 #include <tobas_kdl_msgs/msg/wrench_stamped.hpp>
 #include <tobas_msgs/msg/battery.hpp>
@@ -97,7 +98,8 @@ public:
     const QVector<tobas_kdl_msgs::msg::WrenchStamped>& _dist_force_data,
     const QVector<tobas_debug_msgs::msg::ObserverFeedback>& _obsv_fb_data,
     const QVector<tobas_debug_msgs::msg::MulticopterControllerFeedback>& _mr_ctrl_fb_data,
-    const QVector<tobas_debug_msgs::msg::VtolControllerFeedback>& _vtol_ctrl_fb_data);
+    const QVector<tobas_debug_msgs::msg::VtolControllerFeedback>& _vtol_ctrl_fb_data,
+    const QVector<tobas_debug_msgs::msg::YAxisTiltVtolControllerFeedback>& _yatv_ctrl_fb_data);
 
   /** Select a plot by registration index and create it on first use, warning on invalid indices. */
   void setCurrentIndex(int _index);

@@ -6,11 +6,14 @@
 #include <eigen3/Eigen/Core>
 #include <rclcpp/type_adapter.hpp>
 
+#include <tobas_eigen_tools/typedef.hpp>
+
 #include <tobas_eigen_msgs/msg/matrix3d.hpp>
 #include <tobas_eigen_msgs/msg/matrix4d.hpp>
 #include <tobas_eigen_msgs/msg/matrix6d.hpp>
 #include <tobas_eigen_msgs/msg/vector3d.hpp>
 #include <tobas_eigen_msgs/msg/vector4d.hpp>
+#include <tobas_eigen_msgs/msg/vector5d.hpp>
 #include <tobas_eigen_msgs/msg/vector6d.hpp>
 
 #define DEFINE_EIGEN_MATRIX_ADAPTER(MsgType, AdapterType, Scalar, Rows, Cols)                                          \
@@ -50,6 +53,7 @@ DEFINE_EIGEN_MATRIX_ADAPTER(tobas_eigen_msgs::msg::Matrix4d, Matrix4dAdapter, do
 DEFINE_EIGEN_MATRIX_ADAPTER(tobas_eigen_msgs::msg::Matrix6d, Matrix6dAdapter, double, 6, 6);
 DEFINE_EIGEN_VECTOR_ADAPTER(tobas_eigen_msgs::msg::Vector3d, Vector3dAdapter, double, 3);
 DEFINE_EIGEN_VECTOR_ADAPTER(tobas_eigen_msgs::msg::Vector4d, Vector4dAdapter, double, 4);
+DEFINE_EIGEN_VECTOR_ADAPTER(tobas_eigen_msgs::msg::Vector5d, Vector5dAdapter, double, 5);
 DEFINE_EIGEN_VECTOR_ADAPTER(tobas_eigen_msgs::msg::Vector6d, Vector6dAdapter, double, 6);
 
 #undef DEFINE_EIGEN_MATRIX_ADAPTER
