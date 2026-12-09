@@ -198,9 +198,9 @@ void NAV_PVT::decode(const uint8_t* _p)
   const auto flags = algo::decodeU8(_p + 21);
   gnssFixOk = (flags >> 0) & 1;
   diffSoln = (flags >> 1) & 1;
-  psmState = static_cast<payload::NAV_PVT::PowerSaveModeState>((flags >> 2) & 0b111);
+  psmState = static_cast<payload::NAV_PVT::PowerSaveModeState>((flags >> 2) & 0x07);
   headVehValid = (flags >> 5) & 1;
-  carrSoln = static_cast<payload::NAV_PVT::CarrierPhaseRangeSolution>((flags >> 6) & 0b11);
+  carrSoln = static_cast<payload::NAV_PVT::CarrierPhaseRangeSolution>((flags >> 6) & 0x03);
 
   const auto flags2 = algo::decodeU8(_p + 22);
   confirmedAvai = (flags2 >> 5) & 1;
@@ -262,12 +262,12 @@ void NAV_SAT::decode(const uint8_t* _p)
     sat.prRes = algo::decodeI16(sv + 6) * 0.1;
 
     const auto flags = algo::decodeU32(sv + 8);
-    sat.qualityInd = static_cast<NAV_SAT::Satellite::QualityIndicator>(flags & 0b111);
+    sat.qualityInd = static_cast<NAV_SAT::Satellite::QualityIndicator>(flags & 0x07);
     sat.svUsed = (flags >> 3) & 1;
-    sat.health = static_cast<NAV_SAT::Satellite::Health>((flags >> 4) & 0b11);
+    sat.health = static_cast<NAV_SAT::Satellite::Health>((flags >> 4) & 0x03);
     sat.diffCorr = (flags >> 6) & 1;
     sat.smoothed = (flags >> 7) & 1;
-    sat.orbitSource = static_cast<NAV_SAT::Satellite::OrbitSource>((flags >> 8) & 0b111);
+    sat.orbitSource = static_cast<NAV_SAT::Satellite::OrbitSource>((flags >> 8) & 0x07);
     sat.ephAvail = (flags >> 11) & 1;
     sat.almAvail = (flags >> 12) & 1;
     sat.anoAvail = (flags >> 13) & 1;
@@ -311,11 +311,11 @@ void NAV_STATUS::decode(const uint8_t* _p)
 
   const auto fixStat = algo::decodeU8(_p + 6);
   diffCorr = (fixStat >> 0) & 1;
-  mapMatching = static_cast<payload::NAV_STATUS::MapMatchingStatus>((fixStat >> 6) & 0b11);
+  mapMatching = static_cast<payload::NAV_STATUS::MapMatchingStatus>((fixStat >> 6) & 0x03);
 
   const auto flags2 = algo::decodeU8(_p + 7);
-  psmState = static_cast<payload::NAV_STATUS::PowerSaveModeState>((flags2 >> 0) & 0b11);
-  spoofDetState = static_cast<payload::NAV_STATUS::SpoofDetectionState>((flags2 >> 3) & 0b11);
+  psmState = static_cast<payload::NAV_STATUS::PowerSaveModeState>((flags2 >> 0) & 0x03);
+  spoofDetState = static_cast<payload::NAV_STATUS::SpoofDetectionState>((flags2 >> 3) & 0x03);
 
   ttff = algo::decodeU32(_p + 8);
   msss = algo::decodeU32(_p + 12);
@@ -390,6 +390,84 @@ void NAV_VELNED::decode(const uint8_t* _p)
 
   sAcc = algo::decodeU32(_p + 28);
   cAcc = algo::decodeU32(_p + 32) * 1e-5;
+}
+
+void RXM_COR::decode(const uint8_t* _p)
+{
+  version = algo::decodeU8(_p + 0);
+  ebno = algo::decodeU8(_p + 1) * 0.125;
+
+  const auto status_info = algo::decodeU32(_p + 4);
+  protocol = static_cast<Protocol>((status_info >> 0) & 0x1F);
+  errStatus = static_cast<ErrorStatus>((status_info >> 5) & 0x03);
+  msgUsed = static_cast<MessageUsed>((status_info >> 7) & 0x03);
+  correctionId = (status_info >> 9) & 0xFFFF;
+  msgTypeValid = (status_info >> 25) & 1;
+  msgSubTypeValid = (status_info >> 26) & 1;
+  msgInputHandle = (status_info >> 27) & 1;
+  msgEncrypted = static_cast<MessageEncrypted>((status_info >> 28) & 0x03);
+  msgDecrypted = static_cast<MessageDecrypted>((status_info >> 30) & 0x03);
+
+  msgType = algo::decodeU16(_p + 8);
+  msgSubType = algo::decodeU16(_p + 10);
+}
+
+void RXM_MEASX::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_PMP::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_PMREQ::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_QZSSL6::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_RAWX::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_RLM::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_RTCM::decode(const uint8_t* _p)
+{
+  version = algo::decodeU8(_p + 0);
+
+  const auto flags = algo::decodeU8(_p + 1);
+  crcFailed = (flags >> 0) & 1;
+  msgUsed = static_cast<MessageUsed>((flags >> 1) & 0x03);
+
+  subType = algo::decodeU16(_p + 2);
+  refStation = algo::decodeU16(_p + 4);
+  msgType = algo::decodeU16(_p + 6);
+}
+
+void RXM_SFRBX::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_SPARTN::decode(const uint8_t*)
+{
+  // TODO
+}
+
+void RXM_SPARTNKEY::decode(const uint8_t*)
+{
+  // TODO
 }
 
 /* ===== Print Methods ===== */
@@ -736,5 +814,95 @@ void NAV_VELNED::print(std::ostream& _os) const
 
   _os << "Speed accuracy estimate: " << sAcc << "[mm/s]\n";
   _os << "Course / Heading accuracy estimate: " << cAcc << "[deg]\n";
+}
+
+void RXM_COR::print(std::ostream& _os) const
+{
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
+  _os << "Message version: " << static_cast<int>(version) << '\n';
+  _os << "Energy per bit to noise power spectral density ratio (Eb/N0): " << ebno << "[dB]";
+  if (ebno == 0.0) {
+    _os << " (unknown)";
+  }
+  _os << '\n';
+
+  _os << "Correction protocol: " << toString(protocol) << '\n';
+  _os << "Correction error status: " << toString(errStatus) << '\n';
+  _os << "Message usage: " << toString(msgUsed) << '\n';
+  _os << "Correction stream identifier: " << correctionId << '\n';
+  _os << "Message type valid: " << msgTypeValid << '\n';
+  _os << "Message subtype valid: " << msgSubTypeValid << '\n';
+  _os << "Input handling supported: " << msgInputHandle << '\n';
+  _os << "Encryption status: " << toString(msgEncrypted) << '\n';
+  _os << "Decryption status: " << toString(msgDecrypted) << '\n';
+
+  _os << "Message type: " << msgType << '\n';
+  _os << "Message subtype: " << msgSubType << '\n';
+
+  _os.flags(original_flags);
+}
+
+void RXM_MEASX::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_PMP::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_PMREQ::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_QZSSL6::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_RAWX::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_RLM::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_RTCM::print(std::ostream& _os) const
+{
+  const auto original_flags = _os.flags();
+  _os << std::boolalpha;
+
+  _os << "Message version: " << static_cast<int>(version) << '\n';
+
+  _os << "RTCM CRC failed: " << crcFailed << '\n';
+  _os << "Message usage: " << toString(msgUsed) << '\n';
+
+  _os << "RTCM message subtype: " << subType << '\n';
+  _os << "Reference station ID: " << refStation << '\n';
+  _os << "RTCM message type: " << msgType << '\n';
+
+  _os.flags(original_flags);
+}
+
+void RXM_SFRBX::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_SPARTN::print(std::ostream&) const
+{
+  // TODO
+}
+
+void RXM_SPARTNKEY::print(std::ostream&) const
+{
+  // TODO
 }
 }  // namespace tobas::ublox::payload

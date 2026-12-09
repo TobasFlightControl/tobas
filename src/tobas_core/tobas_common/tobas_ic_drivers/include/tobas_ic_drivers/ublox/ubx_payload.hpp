@@ -12,7 +12,7 @@
 namespace tobas::ublox::payload
 {
 /** GNSSfix Type */
-enum FixType : uint8_t
+enum class FixType : uint8_t
 {
   NO_FIX = 0,
   DEAD_RECKONING_ONLY = 1,
@@ -229,7 +229,7 @@ struct NAV_PVT : public Payload
   bool gnssFixOk;  ///< Valid fix (i.e within DOP & accuracy masks)
   bool diffSoln;   ///< Differential corrections were applied
   /** Power Save Mode state */
-  enum PowerSaveModeState : uint8_t
+  enum class PowerSaveModeState : uint8_t
   {
     NOT_ACTIVE = 0,
     ENABLED = 1,
@@ -240,7 +240,7 @@ struct NAV_PVT : public Payload
   } psmState;
   bool headVehValid;  ///< Heading of vehicle is valid
   /** Carrier phase range solution status */
-  enum CarrierPhaseRangeSolution : uint8_t
+  enum class CarrierPhaseRangeSolution : uint8_t
   {
     NONE = 0,      ///< No carrier phase range solution
     FLOATING = 1,  ///< Carrier phase range solution with floating ambiguities
@@ -306,7 +306,7 @@ struct NAV_SAT : public Payload
     int8_t elev;     ///< Elevation [deg]
     int16_t azim;    ///< Azimuth [deg]
     double prRes;    ///< Pseudorange residual [m]
-    enum QualityIndicator : uint8_t
+    enum class QualityIndicator : uint8_t
     {
       NO_SIGNAL = 0,
       SEARCHING_SIGNAL = 1,
@@ -316,7 +316,7 @@ struct NAV_SAT : public Payload
       CODE_AND_CARRIER_LOCKED_AND_TIME_SYNCHRONIZED = 5,
     } qualityInd;  ///< Signal quality indicator
     bool svUsed;   ///< Signal in the subset specified in Signal Identifiers is currently being used for navigation
-    enum Health : uint8_t
+    enum class Health : uint8_t
     {
       UNKNOWN = 0,
       HEALTHY = 1,
@@ -324,7 +324,7 @@ struct NAV_SAT : public Payload
     } health;       ///< Signal health flag
     bool diffCorr;  ///< Differential correction data is available for this SV
     bool smoothed;  ///< Carrier smoothed pseudorange used
-    enum OrbitSource : uint8_t
+    enum class OrbitSource : uint8_t
     {
       NO_ORBIT_INFORMATION_AVAILABLE = 0,
       EPHEMERIS_USED = 1,
@@ -395,7 +395,7 @@ struct NAV_STATUS : public Payload
   // fixStat: Fix Status Information
   bool diffCorr;  ///< Differential corrections available
   /** Map matching status */
-  enum MapMatchingStatus : uint8_t
+  enum class MapMatchingStatus : uint8_t
   {
     NONE = 0b00,
     VALID_BUT_NOT_USED = 0b01,  ///< Valid but not used, i.e. map matching data was received, but was too old
@@ -410,7 +410,7 @@ struct NAV_STATUS : public Payload
 
   // flags2: Further information about navigation output
   /** Power save mode state */
-  enum PowerSaveModeState : uint8_t
+  enum class PowerSaveModeState : uint8_t
   {
     ACQUISITION = 0,
     TRACKING = 1,
@@ -418,7 +418,7 @@ struct NAV_STATUS : public Payload
     INACTIVE = 3,
   } psmState;
   /** Spoofing detection state */
-  enum SpoofDetectionState : uint8_t
+  enum class SpoofDetectionState : uint8_t
   {
     UNKNOWN_OR_DEACTIVATED = 0,
     NO_SPOOFING_INDICATED = 1,
@@ -529,6 +529,156 @@ struct NAV_VELNED : public Payload
 
   uint32_t sAcc;  ///< Speed accuracy estimate [cm/s]
   double cAcc;    ///< Course / Heading accuracy estimate [deg]
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+/** Differential correction input status. */
+struct RXM_COR : public Payload
+{
+  uint8_t version;  ///< Message version (0x01 for this version)
+  double ebno;      ///< Energy per bit to noise power spectral density ratio (Eb/N0), 0: unknown
+
+  // statusInfo: Message input status information
+  /** Input correction data protocol */
+  enum class Protocol : uint8_t
+  {
+    UNKNOWN = 0,
+    RTCM3 = 1,
+    SPARTN = 2,
+    UBX_RXM_PMP = 29,
+    UBX_RXM_QZSSL6 = 30,
+  } protocol;
+  /** Error status of the received correction message content based on possibly available error codes or checksums */
+  enum class ErrorStatus : uint8_t
+  {
+    UNKNOWN = 0,
+    ERROR_FREE = 1,
+    ERRONEOUS = 2,
+  } errStatus;
+  /** Status of receiver using the input message */
+  enum class MessageUsed : uint8_t
+  {
+    UNKNOWN = 0,
+    NOT_USED = 1,
+    USED = 2,
+  } msgUsed;
+  uint16_t correctionId;  ///< Identifier for the correction stream
+  bool msgTypeValid;      ///< Validity of the msgType field
+  bool msgSubTypeValid;   ///< Validity of the msgSubType field
+  bool msgInputHandle;    ///< Input handling support of the input message
+  /** Encryption status of the input message */
+  enum class MessageEncrypted : uint8_t
+  {
+    UNKNOWN = 0,
+    NOT_ENCRYPTED = 1,
+    ENCRYPTED = 2,
+  } msgEncrypted;
+  /** Decryption status of the input message */
+  enum class MessageDecrypted : uint8_t
+  {
+    UNKNOWN = 0,
+    NOT_DECRYPTED = 1,
+    DECRYPTED = 2,
+  } msgDecrypted;
+
+  uint16_t msgType;     ///< Message type
+  uint16_t msgSubType;  ///< Message subtype
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_MEASX : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_PMP : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_PMREQ : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_QZSSL6 : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_RAWX : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_RLM : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+/** RTCM input status. */
+struct RXM_RTCM : public Payload
+{
+  uint8_t version;  ///< Message version (0x02 for this version)
+
+  // flags: RTCM input status flags
+  bool crcFailed;  ///< 0 when RTCM message received and passed CRC check, 1 when failed
+  enum class MessageUsed : uint8_t
+  {
+    DO_NOT_KNOW = 0,
+    NOT_USED = 1,
+    USED = 2,
+  } msgUsed;
+
+  uint16_t subType;     ///< Message subtype, only applicable to u-blox proprietary RTCM message 4072
+  uint16_t refStation;  ///< Reference station ID, or 0xFFFF when unavailable
+  uint16_t msgType;     ///< Message type
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_SFRBX : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_SPARTN : public Payload
+{
+  // TODO
+
+  void decode(const uint8_t* _p) override;
+  void print(std::ostream& _os) const override;
+};
+
+struct RXM_SPARTNKEY : public Payload
+{
+  // TODO
 
   void decode(const uint8_t* _p) override;
   void print(std::ostream& _os) const override;

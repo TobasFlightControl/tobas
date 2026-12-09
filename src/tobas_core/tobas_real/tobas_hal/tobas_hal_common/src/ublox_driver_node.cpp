@@ -26,23 +26,26 @@ namespace
  */
 uint8_t toGnssFixType(ublox::payload::FixType _fix_type, ublox::payload::NAV_PVT::CarrierPhaseRangeSolution _carr_soln)
 {
+  using ublox::payload::FixType;
+  using CarrierPhaseRangeSolution = ublox::payload::NAV_PVT::CarrierPhaseRangeSolution;
+
   switch (_fix_type) {
-    case ublox::payload::FIX_3D:
+    case FixType::FIX_3D:
       switch (_carr_soln) {
-        case ublox::payload::NAV_PVT::FIXED:
+        case CarrierPhaseRangeSolution::FIXED:
           return tobas_msgs::msg::Gnss::RTK_FIX;
-        case ublox::payload::NAV_PVT::FLOATING:
+        case CarrierPhaseRangeSolution::FLOATING:
           return tobas_msgs::msg::Gnss::RTK_FLOAT;
-        case ublox::payload::NAV_PVT::NONE:
+        case CarrierPhaseRangeSolution::NONE:
         default:
           return tobas_msgs::msg::Gnss::FIX_3D;
       }
-    case ublox::payload::FIX_2D:
+    case FixType::FIX_2D:
       return tobas_msgs::msg::Gnss::FIX_2D;
-    case ublox::payload::NO_FIX:
-    case ublox::payload::DEAD_RECKONING_ONLY:
-    case ublox::payload::GPS_DEAD_RECKONING_COMBINED:
-    case ublox::payload::TIME_ONLY_FIX:
+    case FixType::NO_FIX:
+    case FixType::DEAD_RECKONING_ONLY:
+    case FixType::GPS_DEAD_RECKONING_COMBINED:
+    case FixType::TIME_ONLY_FIX:
     default:
       return tobas_msgs::msg::Gnss::NO_FIX;
   }
