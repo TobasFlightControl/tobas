@@ -15,9 +15,9 @@
 #include <tobas_real_common/ros_interface.hpp>
 #include <tobas_ros2_tools/util.hpp>
 
-#include <tobas_msgs/msg/rtcm_packet.hpp>
 #include <tobas_msgs_adapter/gnss.hpp>
 #include <tobas_real_msgs/msg/ntrip_client_params.hpp>
+#include <tobas_real_msgs/msg/rtcm_packet.hpp>
 #include <tobas_real_msgs/srv/get_ntrip_client_params.hpp>
 #include <tobas_real_msgs/srv/set_ntrip_client_params.hpp>
 
@@ -63,7 +63,7 @@ private:
 
   ptree::PropertyTree pt_;
 
-  ros2::PublisherPtr<tobas_msgs::msg::RtcmPacket> rtcm_pub_;
+  ros2::PublisherPtr<tobas_real_msgs::msg::RtcmPacket> rtcm_pub_;
   ros2::SubscriberPtr<tobas_msgs::Gnss> gnss_sub_;
   ros2::ServiceServerPtr<GetParams> get_params_ss_;
   ros2::ServiceServerPtr<SetParams> set_params_ss_;
@@ -100,8 +100,8 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
     TOBAS_WARN("NTRIP parameters are not set.");
   }
 
-  rtcm_pub_ = createPublisher<tobas_msgs::msg::RtcmPacket>(
-    topic::kRtcmCorrection,
+  rtcm_pub_ = createPublisher<tobas_real_msgs::msg::RtcmPacket>(
+    real::topic::kRtcmCorrection,
     false,  // Latch
     true,   // Reliable
     100     // Deep enough not to drop the burst of RTCM messages in one epoch
@@ -181,7 +181,7 @@ void NtripClientNode::pollRtcmPacket()
   }
 
   for (const auto& packet : *packets) {
-    auto msg = std::make_unique<tobas_msgs::msg::RtcmPacket>();
+    auto msg = std::make_unique<tobas_real_msgs::msg::RtcmPacket>();
     msg->header.stamp = now();
     msg->data = std::move(packet);
     rtcm_pub_->publish(std::move(msg));

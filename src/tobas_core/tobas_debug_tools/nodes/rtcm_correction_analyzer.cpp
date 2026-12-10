@@ -9,11 +9,11 @@
 #include <span>
 #include <sstream>
 
-#include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_ntrip_client/rtcm_scanner.hpp>
+#include <tobas_real_common/ros_interface.hpp>
 
-#include <tobas_msgs/msg/rtcm_packet.hpp>
+#include <tobas_real_msgs/msg/rtcm_packet.hpp>
 
 using namespace std::chrono_literals;
 
@@ -85,20 +85,20 @@ private:
   static constexpr auto kReportPeriod = 5s;
 
   void report();
-  void rtcmCorrectionCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _packet);
+  void rtcmCorrectionCb(const tobas_real_msgs::msg::RtcmPacket::ConstSharedPtr& _packet);
 
   std::map<RtcmMessageKey, size_t> counts_;
   size_t received_count_ = 0;
   size_t invalid_count_ = 0;
 
-  ros2::SubscriberPtr<tobas_msgs::msg::RtcmPacket> rtcm_sub_;
+  ros2::SubscriberPtr<tobas_real_msgs::msg::RtcmPacket> rtcm_sub_;
   ros2::TimerPtr report_timer_;
 };
 
 RtcmCorrectionAnalyzerNode::RtcmCorrectionAnalyzerNode(const rclcpp::NodeOptions& _options)
   : super("rtcm_correction_analyzer", nodeOptions_Default(_options))
 {
-  rtcm_sub_ = createSubscriber(topic::kRtcmCorrection, &self::rtcmCorrectionCb, this, false, true, 100);
+  rtcm_sub_ = createSubscriber(real::topic::kRtcmCorrection, &self::rtcmCorrectionCb, this, false, true, 100);
   report_timer_ = createWallTimer(kReportPeriod, &self::report, this);
 }
 
@@ -121,7 +121,7 @@ void RtcmCorrectionAnalyzerNode::report()
   invalid_count_ = 0;
 }
 
-void RtcmCorrectionAnalyzerNode::rtcmCorrectionCb(const tobas_msgs::msg::RtcmPacket::ConstSharedPtr& _packet)
+void RtcmCorrectionAnalyzerNode::rtcmCorrectionCb(const tobas_real_msgs::msg::RtcmPacket::ConstSharedPtr& _packet)
 {
   ++received_count_;
   if (const auto key = readMessageKey(_packet->data)) {

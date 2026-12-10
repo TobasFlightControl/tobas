@@ -55,6 +55,12 @@ int main(int _argc, char* _argv[])
     return EXIT_FAILURE;
   }
 
+  constexpr uint16_t kMeasurementPeriodMs = 1000;
+  if (!gnss.configureMeasurementRate(kMeasurementPeriodMs)) {
+    std::cerr << "Failed to configure the measurement rate.\n";
+    return EXIT_FAILURE;
+  }
+
   // Enable GNSS.
   std::cout << "Enabling GNSS.\n";
   if (!gnss.enableGps()) {

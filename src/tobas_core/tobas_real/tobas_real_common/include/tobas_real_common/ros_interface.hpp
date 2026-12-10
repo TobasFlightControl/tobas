@@ -10,6 +10,8 @@ namespace topic
 static constexpr char kImuRaw[] = "real/imu_raw";
 static constexpr char kImuFilt[] = "real/imu_filtered";
 static constexpr char kMagneticField[] = "real/magnetic_field";
+static constexpr char kRtcmCorrection[] = "rtcm_correction";
+static constexpr char kRtcmStatus[] = "rtcm_status";
 }  // namespace topic
 
 namespace service
