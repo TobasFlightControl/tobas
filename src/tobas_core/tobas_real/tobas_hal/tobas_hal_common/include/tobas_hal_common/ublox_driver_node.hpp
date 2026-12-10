@@ -42,7 +42,6 @@ private:
   void mainTimerCb();
 
   ublox::GnssReceiver gnss_;
-  const bool publish_rtcm_status_;
 
   ublox::payload::NAV_PVT nav_pvt_;
   ublox::payload::NAV_COV nav_cov_;

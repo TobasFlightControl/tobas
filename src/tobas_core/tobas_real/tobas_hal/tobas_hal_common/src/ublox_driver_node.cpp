@@ -57,9 +57,7 @@ UbloxDriverNode::UbloxDriverNode(
   const std::string& _name,
   std::unique_ptr<ublox::UbxTransport> _transport,
   const rclcpp::NodeOptions& _options)
-  : super(_name, nodeOptions_Default(_options))
-  , gnss_(std::move(_transport))
-  , publish_rtcm_status_(getBoolParam("publish_rtcm_status", false))
+  : super(_name, nodeOptions_Default(_options)), gnss_(std::move(_transport))
 {
   if (!initialize()) {
     initialize_timer_ = createWallTimer(kRetryInitializationInterval, &self::initializeTimerCb, this);
@@ -82,10 +80,7 @@ bool UbloxDriverNode::initialize()
   is_received_[ublox::UbxNavId::COV] = false;
 
   gnss_pub_ = createPublisher<tobas_msgs::Gnss>(topic::kGnss);
-
-  if (publish_rtcm_status_) {
-    rtcm_status_pub_ = createPublisher<tobas_real_msgs::msg::RtcmStatus>(real::topic::kRtcmStatus);
-  }
+  rtcm_status_pub_ = createPublisher<tobas_real_msgs::msg::RtcmStatus>(real::topic::kRtcmStatus);
 
   rtcm_correction_sub_ = createSubscriber(
     real::topic::kRtcmCorrection,
@@ -180,24 +175,22 @@ bool UbloxDriverNode::configure()
   }
 
   // Enable the RTCM input status report for the detected receiver model.
-  if (publish_rtcm_status_) {
-    switch (gnss_.getModule()) {
-      case tobas::ublox::GnssReceiver::Module::ZED_F9P:
-        if (!gnss_.enableMessage(tobas::ublox::UbxRxmId::RTCM, true)) {
-          TOBAS_ERROR("Failed to enable UBX-RXM-RTCM message.");
-          return false;
-        }
-        break;
-      case tobas::ublox::GnssReceiver::Module::ZED_X20P:
-        if (!gnss_.enableMessage(tobas::ublox::UbxRxmId::COR, true)) {
-          TOBAS_ERROR("Failed to enable UBX-RXM-COR message.");
-          return false;
-        }
-        break;
-      default:
-        TOBAS_WARN("RTCM message is unavailable.");
-        break;
-    }
+  switch (gnss_.getModule()) {
+    case tobas::ublox::GnssReceiver::Module::ZED_F9P:
+      if (!gnss_.enableMessage(tobas::ublox::UbxRxmId::RTCM, true)) {
+        TOBAS_ERROR("Failed to enable UBX-RXM-RTCM message.");
+        return false;
+      }
+      break;
+    case tobas::ublox::GnssReceiver::Module::ZED_X20P:
+      if (!gnss_.enableMessage(tobas::ublox::UbxRxmId::COR, true)) {
+        TOBAS_ERROR("Failed to enable UBX-RXM-COR message.");
+        return false;
+      }
+      break;
+    default:
+      TOBAS_INFO("RTCM message is unavailable.");
+      break;
   }
 
   return true;
@@ -231,6 +224,7 @@ void UbloxDriverNode::mainTimerCb()
     return;
   }
 
+  const auto cur_time = now();
   const auto cls = gnss_.latestClass();
   const auto payload = gnss_.payload();
 
@@ -267,7 +261,7 @@ void UbloxDriverNode::mainTimerCb()
 
     // Fill time stamp.
     constexpr auto kGnssDelay = 80ms;
-    gnss_msg->header.stamp = now() - kGnssDelay;
+    gnss_msg->header.stamp = cur_time - kGnssDelay;
 
     // Fill position.
     gnss_msg->latitude = nav_pvt_.lat;
@@ -306,14 +300,9 @@ void UbloxDriverNode::mainTimerCb()
     gnss_pub_->publish(std::move(gnss_msg));
   }
   else if (cls == ublox::UbxClass::RXM) {
-    if (!publish_rtcm_status_) {
-      warnUnnecessaryUbxMessage();
-      return;
-    }
-
     using Status = tobas_real_msgs::msg::RtcmStatus;
     auto status_msg = std::make_unique<Status>();
-    status_msg->header.stamp = now();
+    status_msg->header.stamp = cur_time;
 
     const auto id = static_cast<ublox::UbxRxmId>(gnss_.latestId());
     if (id == ublox::UbxRxmId::RTCM) {
