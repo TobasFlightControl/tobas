@@ -260,7 +260,7 @@ void UbloxDriverNode::mainTimerCb()
     auto gnss_msg = std::make_unique<tobas_msgs::Gnss>();
 
     // Fill time stamp.
-    constexpr auto kGnssDelay = 80ms;
+    constexpr auto kGnssDelay = 80ms;  // TODO: Measure latency from GNSS epoch to receipt.
     gnss_msg->header.stamp = cur_time - kGnssDelay;
 
     // Fill position.
