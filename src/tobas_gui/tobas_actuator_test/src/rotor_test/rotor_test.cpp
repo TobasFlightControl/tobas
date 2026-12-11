@@ -34,8 +34,6 @@ RotorTestWidget::RotorTestWidget(const rqt::RosQtBridge& _bridge, const Drone& _
 {
   const auto rows = new QVBoxLayout(this);
 
-  registered_.fill(false);
-
   const auto warning = new qt::DescriptionWidget("Warning: Ensure that propellers are removed from motors.\n");
   warning->setStyleSheet("color: red; font-weight: bold;");
   rows->addWidget(warning);

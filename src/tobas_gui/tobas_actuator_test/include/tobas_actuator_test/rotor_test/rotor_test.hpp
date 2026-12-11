@@ -61,7 +61,7 @@ private:
   qt::ToggleButton* start_stop_button_;
   QPushButton* save_button_;
 
-  std::array<bool, kMaxDshotChannels> registered_;
+  std::array<bool, kMaxDshotChannels> registered_{};
   std::array<RotorWidget*, kMaxDshotChannels> rotor_widgets_;
 
   bool running_ = false;
