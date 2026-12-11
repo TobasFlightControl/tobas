@@ -96,6 +96,22 @@ enum class UbxNavId : uint8_t
   VELNED = 0x12,     ///< Velocity solution in NED frame
 };
 
+/** UBX-RXM */
+enum class UbxRxmId : uint8_t
+{
+  COR = 0x34,        ///< Differential correction input status
+  MEASX = 0x14,      ///< Satellite measurements for RRLP
+  PMP = 0x72,        ///< PMP (LBAND) message
+  PMREQ = 0x41,      ///< Power management request
+  QZSSL6 = 0x73,     ///< QZSS L6 message
+  RAWX = 0x15,       ///< Multi-GNSS raw measurements
+  RLM = 0x59,        ///< Galileo SAR return link message report
+  RTCM = 0x32,       ///< RTCM input status
+  SFRBX = 0x13,      ///< Broadcast navigation data subframe
+  SPARTN = 0x33,     ///< SPARTN input status
+  SPARTNKEY = 0x36,  ///< Poll or transfer dynamic SPARTN keys
+};
+
 /** Constants for CFG-NAVSPG-DYNMODEL */
 enum class DynamicsModel : uint8_t
 {

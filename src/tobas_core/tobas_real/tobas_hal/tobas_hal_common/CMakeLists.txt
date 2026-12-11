@@ -17,6 +17,7 @@ set(AMENT_DEPENDENCIES
     tobas_msgs_adapter
     tobas_node
     tobas_real_common
+    tobas_real_msgs
     tobas_time_tools
     tobas_tools
 )
@@ -44,6 +45,7 @@ tobas_add_static_library(
     tobas_msgs_adapter::tobas_msgs_adapter
     tobas_node::tobas_node
     tobas_real_common::tobas_real_common
+    tobas_real_msgs::tobas_real_msgs
     tobas_time_tools::tobas_time_tools
     tobas_tools::tobas_tools
 )

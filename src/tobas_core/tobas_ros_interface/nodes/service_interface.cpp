@@ -27,8 +27,11 @@
 #include <tobas_msgs/srv/set_gnss_origin.hpp>
 #include <tobas_path_tools/join.hpp>
 #include <tobas_real_common/handler.hpp>
+#include <tobas_real_common/ros_interface.hpp>
+#include <tobas_real_msgs/srv/get_ntrip_client_params.hpp>
 #include <tobas_real_msgs/srv/set_imu_params.hpp>
 #include <tobas_real_msgs/srv/set_magnetometer_params.hpp>
+#include <tobas_real_msgs/srv/set_ntrip_client_params.hpp>
 #include <tobas_real_msgs/srv/set_rc_input_params.hpp>
 
 namespace tobas
@@ -62,6 +65,8 @@ ServiceInterfaceNode::ServiceInterfaceNode(const rclcpp::NodeOptions& _options)
   addService<tobas_real_msgs::srv::SetImuParams>(real::handler::imu::kSetParamSrv);
   addService<tobas_real_msgs::srv::SetMagnetometerParams>(real::handler::mag::kSetParamSrv);
   addService<tobas_real_msgs::srv::SetRcInputParams>(real::handler::rcin::kSetParamSrv);
+  addService<tobas_real_msgs::srv::GetNtripClientParams>(real::service::kGetNtripParams);
+  addService<tobas_real_msgs::srv::SetNtripClientParams>(real::service::kSetNtripParams);
 
   addService<tobas_dparam_msgs::srv::GetParams>(path::join(node::kImuFilterConfigServer, service::kGetDynamicParams));
   addService<tobas_dparam_msgs::srv::GetParams>(path::join(node::kRpmControlConfigServer, service::kGetDynamicParams));

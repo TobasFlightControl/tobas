@@ -16,7 +16,7 @@ GnssViewerWidget::GnssViewerWidget(const rqt::RosQtBridge& _bridge)
   status_ = new qt::FramedLabel();
   nsats_ = new qt::FramedLabel();
 
-  constexpr int kLabelMinWidth = 48;
+  constexpr int kLabelMinWidth = 80;
   const auto row_height = qt::ProgressBar().sizeHint().height();
   status_->setMinimumSize(kLabelMinWidth, row_height);
   nsats_->setMinimumSize(kLabelMinWidth, row_height);
@@ -26,8 +26,8 @@ GnssViewerWidget::GnssViewerWidget(const rqt::RosQtBridge& _bridge)
   form->setContentsMargins(2, 0, 2, 0);
   form->setSpacing(2);
   form->setLabelAlignment(Qt::AlignLeft);
-  form->addRow("GNSS Status", status_);
-  form->addRow("GNSS NSats", nsats_);
+  form->addRow("GNSS", status_);
+  form->addRow("NSats", nsats_);
 
   // Connection
   connect(&_bridge, &rqt::RosQtBridge::gnssReceived, this, &self::gnssCb, Qt::QueuedConnection);

@@ -12,8 +12,12 @@
 
   <depend>tobas_constants</depend>
   <depend>tobas_kdl</depend>
+  <depend>tobas_linux</depend>
   <depend>tobas_msgs_adapter</depend>
   <depend>tobas_node</depend>
+  <depend>tobas_property_tree</depend>
+  <depend>tobas_real_common</depend>
+  <depend>tobas_real_msgs</depend>
   <depend>tobas_std_tools</depend>
 
   <export>

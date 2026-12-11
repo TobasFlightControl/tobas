@@ -4,7 +4,18 @@ project(tobas_ntrip_client)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES Boost tobas_constants tobas_kdl tobas_msgs_adapter tobas_node tobas_std_tools)
+set(AMENT_DEPENDENCIES
+    Boost
+    tobas_constants
+    tobas_kdl
+    tobas_linux
+    tobas_msgs_adapter
+    tobas_node
+    tobas_property_tree
+    tobas_real_common
+    tobas_real_msgs
+    tobas_std_tools
+)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -19,7 +30,11 @@ tobas_add_static_library(
                  tobas_msgs_adapter::tobas_msgs_adapter tobas_node::tobas_node tobas_std_tools::tobas_std_tools
 )
 
-tobas_add_shared_library(${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
+tobas_add_shared_library(
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
+  LINK_LIBRARIES ${PROJECT_NAME} tobas_linux::tobas_linux tobas_property_tree::tobas_property_tree
+                 tobas_real_common::tobas_real_common tobas_real_msgs::tobas_real_msgs
+)
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::ntrip::NtripClientNode=ntrip_client")
 
 install(
@@ -32,7 +47,6 @@ install(
   DESTINATION include
 )
 install(DIRECTORY include/${PROJECT_NAME} DESTINATION include)
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 ament_export_targets(${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(${AMENT_DEPENDENCIES})

@@ -68,6 +68,7 @@ public:
   // ===== Configurations =====
 
   bool enableMessage(UbxNavId _id, bool _enable);
+  bool enableMessage(UbxRxmId _id, bool _enable);
 
   bool configureDynamicsModel(DynamicsModel _model);
   bool configureMeasurementRate(uint16_t _period_ms);
@@ -109,6 +110,7 @@ public:
   inline uint8_t latestId() const;
 
   inline const uint8_t* payload() const;
+  inline size_t payloadSize() const;
 
   inline Module getModule() const;
 
@@ -197,6 +199,11 @@ inline uint8_t GnssReceiver::latestId() const
 inline const uint8_t* GnssReceiver::payload() const
 {
   return scanner_.getPayload();
+}
+
+inline size_t GnssReceiver::payloadSize() const
+{
+  return scanner_.messageLength() - (kUbxHeaderLength + kUbxChecksumLength);
 }
 
 inline GnssReceiver::Module GnssReceiver::getModule() const
