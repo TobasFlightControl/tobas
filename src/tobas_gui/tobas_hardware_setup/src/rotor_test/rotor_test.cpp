@@ -3,12 +3,12 @@
 
 #include "tobas_hardware_setup/rotor_test/rotor_test.hpp"
 
-#include <memory>
 #include <ranges>
 
 #include <QVBoxLayout>
 
 #include <tobas_constants/ros.hpp>
+#include <tobas_path_tools/join.hpp>
 #include <tobas_qt_tools/message.hpp>
 #include <tobas_qt_tools/widgets/description_widget.hpp>
 #include <tobas_qt_tools/widgets/wait_spinner.hpp>
@@ -139,8 +139,6 @@ void RotorTestWidget::updateInternalDataStructures()
   else {
     eprop_.reset();
   }
-
-  updateActionAvailability();
 }
 
 void RotorTestWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool)
@@ -154,8 +152,6 @@ void RotorTestWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, con
   }
 
   node_ = std::move(_node);
-
-  updateActionAvailability();
 }
 
 void RotorTestWidget::clearRosInterfaces()
@@ -164,14 +160,11 @@ void RotorTestWidget::clearRosInterfaces()
   dparam_cli_.reset();
   tar_speeds_pub_.reset();
   node_.reset();
-
-  updateActionAvailability();
 }
 
 void RotorTestWidget::setProjectPath(const QString& _proj_path)
 {
   proj_paths_.setProjPath(_proj_path);
-
   updateActionAvailability();
 }
 

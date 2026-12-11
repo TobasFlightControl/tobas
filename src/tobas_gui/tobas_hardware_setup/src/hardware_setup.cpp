@@ -15,6 +15,7 @@
 #include "tobas_hardware_setup/mag_calibration/mag_calibration.hpp"
 #include "tobas_hardware_setup/rcin_calibration/rcin_calibration.hpp"
 #include "tobas_hardware_setup/rotor_test/rotor_test.hpp"
+#include "tobas_hardware_setup/rtk_settings/rtk_settings.hpp"
 
 namespace tobas::gui::hws
 {
@@ -26,6 +27,7 @@ HardwareSetupWidget::HardwareSetupWidget(const rqt::RosQtBridge& _bridge, const 
   addSetupTab(new AccelCalibrationWidget(_bridge), "Accel Calib");
   addSetupTab(new MagCalibrationWidget(_bridge), "Compass Calib");
   addSetupTab(new RCInputCalibrationWidget(_bridge, _drone), "Radio Calib");
+  addSetupTab(new RtkSettingsWidget(_bridge), "GNSS / RTK");
   addSetupTab(new RotorTestWidget(_bridge, _drone), "Rotor Test");
   addSetupTab(new JointTestWidget(_bridge, _tree, _drone), "Joint Test");
 }
@@ -88,11 +90,11 @@ void HardwareSetupWidget::addSetupTab(BaseWidget* _content, const QString& _tab_
 
 BaseWidget* HardwareSetupWidget::getWidget(int _index)
 {
-  return widget(_index)->findChild<BaseWidget*>(QString(), Qt::FindDirectChildrenOnly);
+  return widget(_index)->findChild<BaseWidget*>("", Qt::FindDirectChildrenOnly);
 }
 
 const BaseWidget* HardwareSetupWidget::getWidget(int _index) const
 {
-  return widget(_index)->findChild<BaseWidget*>(QString(), Qt::FindDirectChildrenOnly);
+  return widget(_index)->findChild<BaseWidget*>("", Qt::FindDirectChildrenOnly);
 }
 }  // namespace tobas::gui::hws
