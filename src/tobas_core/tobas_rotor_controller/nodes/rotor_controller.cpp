@@ -76,7 +76,7 @@ RotorControllerNode::RotorControllerNode(const rclcpp::NodeOptions& _options)
   ice_cmd_pub_ = createPublisher<tobas_msgs::msg::IcePropulsionSystemCommand>(topic::kIcePropulsionSystemCmd);
   arming_pub_ = createPublisher<tobas_msgs::msg::Arming>(topic::kArming);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   tar_thrusts_sub_ = createSubscriber(topic::kRotorThrustsCmd, &self::thrustsCmdCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
 

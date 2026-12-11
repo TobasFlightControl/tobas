@@ -113,7 +113,8 @@ void GazeboBatteryPlugin::Configure(
       }
       rotor_currents_[link_name] = _msg->current;
     };
-    const auto sub = node_->create_subscription<tobas_gazebo_msgs::msg::RotorState>(topic, ros2::qos::DefaultQoS(), cb);
+    const auto sub =
+      node_->create_subscription<tobas_gazebo_msgs::msg::RotorState>(topic, ros2::qos::BestEffortLatestQoS(), cb);
     rotor_state_subs_.push_back(sub);
   }
 

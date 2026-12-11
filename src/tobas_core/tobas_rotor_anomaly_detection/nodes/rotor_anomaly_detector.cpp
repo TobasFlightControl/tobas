@@ -57,7 +57,7 @@ RotorAnomalyDetectorNode::RotorAnomalyDetectorNode(const rclcpp::NodeOptions& _o
 {
   no_comm_timeout_ = getDoubleParam("no_communication_timeout");
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void RotorAnomalyDetectorNode::publishRotorLiveliness()

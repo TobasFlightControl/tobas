@@ -25,7 +25,7 @@ T2DShotDriverNode::T2DShotDriverNode(
   const rclcpp::NodeOptions& _options)
   : super(_name, nodeOptions_Default(_options)), spi_device_(_spi_device), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   set_gains_ss_ = createService<SetGains>(service::kSetRpmControlGains, &self::setGainsCb, this);
 }
 

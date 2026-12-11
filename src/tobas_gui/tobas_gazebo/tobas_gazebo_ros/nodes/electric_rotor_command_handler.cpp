@@ -44,7 +44,7 @@ private:
 ElectricRotorCommandHandlerNode::ElectricRotorCommandHandlerNode(const rclcpp::NodeOptions& _options)
   : super("gazebo_electric_rotor_command_handler", nodeOptions_Default(_options)), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void ElectricRotorCommandHandlerNode::droneCb(const Drone::ConstSharedPtr& _drone)

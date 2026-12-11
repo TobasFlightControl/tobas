@@ -36,7 +36,7 @@ RotorStatesPublisherNode::RotorStatesPublisherNode(const rclcpp::NodeOptions& _o
   : super("gazebo_rotor_states_publisher", nodeOptions_Default(_options))
 {
   rotor_states_pub_ = createPublisher<tobas_msgs::msg::RotorStateArray>(topic::kRotorStates);
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void RotorStatesPublisherNode::droneCb(const Drone::ConstSharedPtr& _drone)

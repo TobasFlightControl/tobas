@@ -308,9 +308,9 @@ void ErrorStateKalmanFilterNode::registerRosInterfaces()
 {
   // Register publishers.
   odom_pub_ = createPublisher<tobas_msgs::OdometryWithCovarianceStamped>(topic::kOdometry);
-  mag_ref_pub_ = createPublisher<tobas_msgs::MagneticField>(topic::kMagRef, ros2::qos::RetainedStateQoS());
+  mag_ref_pub_ = createPublisher<tobas_msgs::MagneticField>(topic::kMagRef, ros2::qos::LatchedStateQoS());
   gnss_origin_pub_ =
-    createPublisher<tobas_msgs::msg::GeodeticCoordinates>(topic::kGnssOrigin, ros2::qos::RetainedStateQoS());
+    createPublisher<tobas_msgs::msg::GeodeticCoordinates>(topic::kGnssOrigin, ros2::qos::LatchedStateQoS());
   feedback_pub_ = createPublisher<tobas_debug_msgs::ObserverFeedback>(topic::kObsvFeedback);
 
   // Register subscribers.

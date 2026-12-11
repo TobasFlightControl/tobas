@@ -5,12 +5,12 @@
 
 namespace tobas::ros2::qos
 {
-DefaultQoS::DefaultQoS() : rclcpp::QoS(1)
+BestEffortLatestQoS::BestEffortLatestQoS() : rclcpp::QoS(1)
 {
   durability_volatile().best_effort();
 }
 
-RetainedStateQoS::RetainedStateQoS() : rclcpp::QoS(1)
+LatchedStateQoS::LatchedStateQoS() : rclcpp::QoS(1)
 {
   transient_local().reliable();
 }

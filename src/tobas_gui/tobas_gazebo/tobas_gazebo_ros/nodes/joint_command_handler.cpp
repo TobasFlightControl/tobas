@@ -48,7 +48,7 @@ JointCommandHandlerNode::JointCommandHandlerNode(const rclcpp::NodeOptions& _opt
   : super("gazebo_joint_command_handler", nodeOptions_Default(_options))
 {
   // Receive the retained configuration even if the drone server published before this node started.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void JointCommandHandlerNode::publishJointCommand(const std::string& _jnt_name, double _command)

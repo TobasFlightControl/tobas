@@ -54,15 +54,15 @@ private:
   void addTopic(
     const std::string& _sub_topic,
     const std::string& _pub_topic,
-    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 };
 
 TopicInterfaceLogicToIfaceNode::TopicInterfaceLogicToIfaceNode(const rclcpp::NodeOptions& _options)
   : super("topic_interface_logic_to_iface", nodeOptions_Default(_options))
 {
   addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, ros2::qos::ReliableStreamQoS());
-  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, ros2::qos::RetainedStateQoS());
-  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, ros2::qos::RetainedStateQoS());
+  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, ros2::qos::LatchedStateQoS());
+  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, ros2::qos::LatchedStateQoS());
   addTopic<tobas_msgs::msg::Battery>(addThrotNS(topic::kBattery), topic::kBattery);
   addTopic<tobas_msgs::msg::EngineState>(addThrotNS(topic::kEngineState), topic::kEngineState);
   addTopic<tobas_msgs::msg::Cpu>(topic::kCpu, topic::kCpu);

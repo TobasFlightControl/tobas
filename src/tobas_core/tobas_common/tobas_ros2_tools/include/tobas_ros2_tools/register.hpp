@@ -15,7 +15,7 @@ template <typename MsgType>
 PublisherPtr<MsgType> createPublisher(
   rclcpp::Node::SharedPtr _node,
   const std::string& _topic_name,
-  const rclcpp::QoS& _qos = qos::DefaultQoS())
+  const rclcpp::QoS& _qos = qos::BestEffortLatestQoS())
 {
   return _node->create_publisher<MsgType>(_topic_name, _qos);
 }
@@ -26,7 +26,7 @@ SubscriberPtr<MsgType> createSubscriber(
   const std::string& _topic_name,
   void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
   Obj* _obj,
-  const rclcpp::QoS& _qos = qos::DefaultQoS())
+  const rclcpp::QoS& _qos = qos::BestEffortLatestQoS())
 {
   return _node->create_subscription<MsgType>(_topic_name, _qos, std::bind(_fp, _obj, std::placeholders::_1));
 }

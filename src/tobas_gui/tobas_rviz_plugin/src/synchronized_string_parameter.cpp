@@ -64,7 +64,7 @@ std::string SynchronizedStringParameter::loadInitialValue(
 
   if (getMainParameter()) {
     if (shouldPublish()) {
-      string_publisher_ = node_->create_publisher<std_msgs::msg::String>(name_, ros2::qos::RetainedStateQoS());
+      string_publisher_ = node_->create_publisher<std_msgs::msg::String>(name_, ros2::qos::LatchedStateQoS());
 
       std_msgs::msg::String msg;
       msg.data = content_;
@@ -128,7 +128,7 @@ bool SynchronizedStringParameter::waitForMessage(const rclcpp::Duration& _timeou
   rclcpp::Node temp_node(nd_name, node_->get_namespace());
   string_subscriber_ = temp_node.create_subscription<std_msgs::msg::String>(
     name_,
-    ros2::qos::RetainedStateQoS(),
+    ros2::qos::LatchedStateQoS(),
     [this](const std_msgs::msg::String::ConstSharedPtr& _msg) { return stringCallback(_msg); });
 
   rclcpp::WaitSet wait_set;

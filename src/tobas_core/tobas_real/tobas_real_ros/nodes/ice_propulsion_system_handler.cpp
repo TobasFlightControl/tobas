@@ -54,7 +54,7 @@ private:
 IcePropulsionSystemHandlerNode::IcePropulsionSystemHandlerNode(const rclcpp::NodeOptions& _options)
   : super("real_ice_propulsion_system_handler", nodeOptions_Default(_options)), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void IcePropulsionSystemHandlerNode::stopActuator()

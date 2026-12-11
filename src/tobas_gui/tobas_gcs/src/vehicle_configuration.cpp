@@ -31,7 +31,7 @@ loadVehicleConfiguration(const rclcpp::Node::SharedPtr& _node, const std::string
 
   // Shared ownership keeps executor callbacks safe even when a timed-out subscription is being removed.
   const auto received = std::make_shared<ReceivedModels>();
-  const ros2::qos::RetainedStateQoS qos;
+  const ros2::qos::LatchedStateQoS qos;
   const auto tree_sub = _node->create_subscription<kdl::Tree>(
     path::join(_ns, kRemoteIfaceNS, topic::kKdlTree),
     qos,

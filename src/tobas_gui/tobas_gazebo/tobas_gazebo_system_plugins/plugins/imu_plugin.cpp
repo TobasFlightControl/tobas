@@ -198,7 +198,8 @@ void GazeboImuPlugin::Configure(
     const auto topic = path::join(kRotorStateGtTopicNS, link_name);
     const auto cb = [this, link_name](const tobas_gazebo_msgs::msg::RotorState::ConstSharedPtr& _msg)
     { rotor_vibration_forces_[link_name] = _msg->vibration_force; };
-    const auto sub = node_->create_subscription<tobas_gazebo_msgs::msg::RotorState>(topic, ros2::qos::DefaultQoS(), cb);
+    const auto sub =
+      node_->create_subscription<tobas_gazebo_msgs::msg::RotorState>(topic, ros2::qos::BestEffortLatestQoS(), cb);
     rotor_state_subs_.push_back(sub);
   }
 

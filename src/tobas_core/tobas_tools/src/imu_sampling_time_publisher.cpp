@@ -11,7 +11,7 @@ namespace tobas
 ImuSamplingTimePublisher::ImuSamplingTimePublisher(rclcpp::Node* _node)
 {
   last_time_ = _node->now();
-  pub_ = _node->create_publisher<tobas_msgs::msg::Latency>(topic::kImuSamplingTime, ros2::qos::DefaultQoS());
+  pub_ = _node->create_publisher<tobas_msgs::msg::Latency>(topic::kImuSamplingTime, ros2::qos::BestEffortLatestQoS());
 }
 
 void ImuSamplingTimePublisher::publish(const rclcpp::Time& _cur_time)

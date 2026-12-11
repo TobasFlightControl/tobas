@@ -222,8 +222,8 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   feedback_pub_ = createPublisher<tobas_debug_msgs::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
 
   // Register subscribers.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   if (use_additional_acceleration_) {
     additional_accel_sub_ = createSubscriber(topic::kAdditionalAccel, &self::additionalAccelCb, this);

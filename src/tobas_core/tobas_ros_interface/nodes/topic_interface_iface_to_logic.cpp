@@ -51,7 +51,7 @@ private:
   void addTopic(
     const std::string& _sub_topic,
     const std::string& _pub_topic,
-    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 };
 
 TopicInterfaceIfaceToLogicNode::TopicInterfaceIfaceToLogicNode(const rclcpp::NodeOptions& _options)

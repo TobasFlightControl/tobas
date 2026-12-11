@@ -73,14 +73,14 @@ public:
 
   template <typename MsgType>
   ros2::PublisherPtr<MsgType>
-  createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+  createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename MsgType, typename Obj>
   ros2::SubscriberPtr<MsgType> createSubscriber(
     const std::string& _topic_name,
     void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
     Obj* _obj,
-    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename SrvType, typename Obj>
   ros2::ServiceServerPtr<SrvType> createService(

@@ -48,7 +48,7 @@ DroneServerNode::DroneServerNode(const rclcpp::NodeOptions& _options)
   }
 
   // Register ROS interfaces.
-  drone_pub_ = createPublisher<Drone>(topic::kDrone, ros2::qos::RetainedStateQoS());
+  drone_pub_ = createPublisher<Drone>(topic::kDrone, ros2::qos::LatchedStateQoS());
 
   // Defer the initial publication until the executor starts processing callbacks.
   initial_publish_timer_ = createTimer(0s, &self::initialPublishTimerCb, this);

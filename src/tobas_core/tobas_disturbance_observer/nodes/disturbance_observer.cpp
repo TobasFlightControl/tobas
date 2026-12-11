@@ -65,8 +65,8 @@ DisturbanceObserverNode::DisturbanceObserverNode(const rclcpp::NodeOptions& _opt
 {
   dist_force_pub_ = createPublisher<tobas_kdl_msgs::WrenchStamped>(topic::kDisturbanceForce);
 
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::RetainedStateQoS());
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   rotor_states_sub_ = createSubscriber(topic::kRotorStates, &self::rotorStatesCb, this);
   rotor_liveliness_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivelinessCb, this);
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);

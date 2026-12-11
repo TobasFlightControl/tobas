@@ -60,6 +60,6 @@ private:
     const rclcpp::Node::SharedPtr& _node,
     const std::string& _ns,
     const char* _base_topic,
-    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 };
 }  // namespace tobas::rqt

@@ -286,7 +286,7 @@ MulticopterMissionExecutorNode::MulticopterMissionExecutorNode(const rclcpp::Nod
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
-  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::RetainedStateQoS());
+  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::LatchedStateQoS());
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
 
   as_ = createAction(action::kExecuteMission, &self::handleGoal, &self::handleCancel, &self::execute, this);

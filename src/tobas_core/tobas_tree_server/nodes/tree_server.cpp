@@ -85,7 +85,7 @@ TreeServerNode::TreeServerNode(const rclcpp::NodeOptions& _options)
   }
 
   // Register ROS interfaces.
-  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, ros2::qos::RetainedStateQoS());
+  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, ros2::qos::LatchedStateQoS());
   attach_srv_ = createService<AttachSrv>(service::kAttachLoad, &self::attachCb, this);
   detach_srv_ = createService<DetachSrv>(service::kDetachLoad, &self::detachCb, this);
 

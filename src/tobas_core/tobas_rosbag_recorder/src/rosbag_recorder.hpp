@@ -100,10 +100,13 @@ private:
   inline void write(const MsgType& _msg, const char* _topic) noexcept;
 
   template <typename MsgType>
-  void addStandardMsgSub(const char* _topic, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+  void addStandardMsgSub(const char* _topic, const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename ExtMsgType, typename RawMsgType>
-  void addTypeAdaptedMsgSub(RawMsgType& _raw_msg, const char* _topic, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
+  void addTypeAdaptedMsgSub(
+    RawMsgType& _raw_msg,
+    const char* _topic,
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename MsgType>
   void standardMsgCb(const typename MsgType::ConstSharedPtr& _msg, const char* _topic);

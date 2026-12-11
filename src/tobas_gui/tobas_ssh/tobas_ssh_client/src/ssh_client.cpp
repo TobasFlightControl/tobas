@@ -29,7 +29,7 @@ SshClient::SshClient(rclcpp::Node::SharedPtr _node)
 {
   endpoint_sub_ = node_->create_subscription<std_msgs::msg::String>(
     "ssh/endpoint",
-    ros2::qos::RetainedStateQoS(),
+    ros2::qos::LatchedStateQoS(),
     [this](const std_msgs::msg::String::ConstSharedPtr& _msg)
     {
       const std::lock_guard lock(mutex_);

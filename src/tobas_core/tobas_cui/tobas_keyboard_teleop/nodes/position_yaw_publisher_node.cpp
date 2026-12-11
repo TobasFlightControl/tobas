@@ -62,7 +62,7 @@ bool takeoff(rclcpp::Node::SharedPtr _node)
 std::expected<tobas::kdl::Frame, const char*> waitForCurrentPose(rclcpp::Node::SharedPtr _node)
 {
   tobas_msgs::OdometryWithCovarianceStamped odom;
-  if (!rclcpp::wait_for_message(odom, _node, tobas::topic::kOdometry, 1s, tobas::ros2::qos::DefaultQoS())) {
+  if (!rclcpp::wait_for_message(odom, _node, tobas::topic::kOdometry, 1s, tobas::ros2::qos::BestEffortLatestQoS())) {
     return std::unexpected("Failed to get the current odometry.");
   }
 

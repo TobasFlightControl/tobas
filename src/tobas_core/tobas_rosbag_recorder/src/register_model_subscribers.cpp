@@ -12,7 +12,7 @@ namespace tobas
 {
 void RosbagRecorderNode::registerModelSubscribers()
 {
-  addTypeAdaptedMsgSub<Drone>(drone_, topic::kDrone, ros2::qos::RetainedStateQoS());
-  addTypeAdaptedMsgSub<kdl::Tree>(tree_, topic::kKdlTree, ros2::qos::RetainedStateQoS());
+  addTypeAdaptedMsgSub<Drone>(drone_, topic::kDrone, ros2::qos::LatchedStateQoS());
+  addTypeAdaptedMsgSub<kdl::Tree>(tree_, topic::kKdlTree, ros2::qos::LatchedStateQoS());
 }
 }  // namespace tobas

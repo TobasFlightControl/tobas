@@ -113,8 +113,8 @@ void VelocityControllerNode::initialize()
 
   velocities_pub_ = createPublisher<tobas_msgs::msg::JointCommandArray>(topic::kJointVelCmd);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::RetainedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   cur_js_sub_ = createSubscriber(topic::kJointStates, &self::currentJointStateCb, this);
   tar_js_sub_ = createSubscriber(topic::kVelCtrlJS, &self::targetJointStateCb, this);
   tar_ls_sub_ = createSubscriber(topic::kVelCtrlLS, &self::targetLinkStateCb, this);
