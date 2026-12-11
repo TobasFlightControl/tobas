@@ -207,7 +207,10 @@ void PosVelAccPitchYawRollSideSlipModeController::update(
     case ControlMode::BACKWARD_TRANSITION: {
       // multicopterのような操作感
       vx_filt_.update(0.0, dt);
-      vz_filt_.update(expoRemapDead(_rcin.throttle, ver_vel_expo_, -max_ver_vel_, max_ver_vel_), dt);
+      vz_filt_.update(
+        expoRemapDead(_rcin.throttle, ver_vel_expo_, -max_ver_vel_, max_ver_vel_) +
+          expoRemapDead(-_rcin.pitch, ver_vel_expo_, -max_ver_vel_, max_ver_vel_),
+        dt);
 
       // Roll
       roll_filt_.setTargetPointAndUpdate(expoRemapDead(_rcin.roll, roll_expo_, -max_roll_, max_roll_), dt);
