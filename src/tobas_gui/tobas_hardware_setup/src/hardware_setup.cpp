@@ -27,9 +27,9 @@ HardwareSetupWidget::HardwareSetupWidget(const rqt::RosQtBridge& _bridge, const 
   addSetupTab(new AccelCalibrationWidget(_bridge), "Accel Calib");
   addSetupTab(new MagCalibrationWidget(_bridge), "Compass Calib");
   addSetupTab(new RCInputCalibrationWidget(_bridge, _drone), "Radio Calib");
-  addSetupTab(new RtkSettingsWidget(_bridge), "GNSS / RTK");
   addSetupTab(new RotorTestWidget(_bridge, _drone), "Rotor Test");
   addSetupTab(new JointTestWidget(_bridge, _tree, _drone), "Joint Test");
+  addSetupTab(new RtkSettingsWidget(_bridge), "RTK-GNSS");
 }
 
 void HardwareSetupWidget::reset()
