@@ -17,7 +17,6 @@
 #include <QWidget>
 #include <rclcpp/context.hpp>
 
-#include <tobas_actuator_test/actuator_test.hpp>
 #include <tobas_control_system/control_system.hpp>
 #include <tobas_fc_console/fc_console.hpp>
 #include <tobas_flight_log_gui/flight_log.hpp>
@@ -25,13 +24,13 @@
 #include <tobas_gui_common/remote_project_builder.hpp>
 #include <tobas_gui_common/ssh_client.hpp>
 #include <tobas_gui_common/version.hpp>
+#include <tobas_hardware_setup/hardware_setup.hpp>
 #include <tobas_kdl_parser/kdl_parser.hpp>
 #include <tobas_parameter_tuning/parameter_tuning.hpp>
 #include <tobas_qt_tools/widgets/spin_box.hpp>
 #include <tobas_qt_tools/widgets/stacked_widget.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
 #include <tobas_ros2_tools/async_node_manager.hpp>
-#include <tobas_sensor_calibration/sensor_calibration.hpp>
 #include <tobas_simulation_gui/simulation.hpp>
 #include <tobas_uadf/model.hpp>
 #include <tobas_uadf/parser.hpp>
@@ -86,8 +85,7 @@ private:
   QButtonGroup* app_btn_group_;
   qt::StackedWidget* app_sw_;
 
-  sc::SensorCalibrationWidget* sensor_calib_;
-  at::ActuatorTestWidget* actuator_test_;
+  hws::HardwareSetupWidget* hardware_setup_;
   ctrl::ControlSystemWidget* control_system_;
   param::ParameterTuningWidget* param_tuning_;
   log::FlightLogWidget* flight_log_;

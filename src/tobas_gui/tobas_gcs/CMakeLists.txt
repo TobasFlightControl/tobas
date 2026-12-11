@@ -9,8 +9,7 @@ set(AMENT_DEPENDENCIES
     tobas_cyclonedds_config
     tobas_drone_msgs_adapter
     tobas_kdl_msgs_adapter
-    tobas_sensor_calibration
-    tobas_actuator_test
+    tobas_hardware_setup
     tobas_control_system
     tobas_parameter_tuning
     tobas_flight_log_gui
@@ -36,8 +35,7 @@ tobas_add_static_library(
     tobas_cyclonedds_config::tobas_cyclonedds_config
     tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
     tobas_kdl_msgs_adapter::tobas_kdl_msgs_adapter
-    tobas_sensor_calibration::tobas_sensor_calibration
-    tobas_actuator_test::tobas_actuator_test
+    tobas_hardware_setup::tobas_hardware_setup
     tobas_control_system::tobas_control_system
     tobas_parameter_tuning::tobas_parameter_tuning
     tobas_flight_log_gui::tobas_flight_log_gui
