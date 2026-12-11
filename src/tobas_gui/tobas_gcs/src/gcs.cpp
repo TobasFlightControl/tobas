@@ -134,7 +134,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
   // Package manager
   proj_path_ = new QLineEdit();
   proj_path_->setReadOnly(true);
-  proj_path_->setFixedWidth(280);
+  proj_path_->setFixedWidth(400);
   proj_path_->setPlaceholderText("Click to select a project...");
   proj_path_->setCursor(Qt::PointingHandCursor);
   proj_path_->installEventFilter(this);
