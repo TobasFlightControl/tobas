@@ -37,6 +37,7 @@
 #include <tobas_msgs/msg/rotor_state_array.hpp>
 #include <tobas_msgs/msg/sbus.hpp>
 #include <tobas_msgs/msg/vehicle_health.hpp>
+#include <tobas_real_msgs/msg/rtcm_status.hpp>
 
 namespace tobas
 {
@@ -60,9 +61,12 @@ private:
 TopicInterfaceLogicToIfaceNode::TopicInterfaceLogicToIfaceNode(const rclcpp::NodeOptions& _options)
   : super("topic_interface_logic_to_iface", nodeOptions_Default(_options))
 {
-  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, ros2::qos::ReliableStreamQoS());
-  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, ros2::qos::LatchedStateQoS());
-  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, ros2::qos::LatchedStateQoS());
+  const ros2::qos::LatchedStateQoS latch_qos;
+  const ros2::qos::ReliableStreamQoS reliable_qos;
+
+  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, reliable_qos);
+  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, latch_qos);
+  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, latch_qos);
   addTopic<tobas_msgs::msg::Battery>(addThrotNS(topic::kBattery), topic::kBattery);
   addTopic<tobas_msgs::msg::EngineState>(addThrotNS(topic::kEngineState), topic::kEngineState);
   addTopic<tobas_msgs::msg::Cpu>(topic::kCpu, topic::kCpu);
@@ -80,6 +84,7 @@ TopicInterfaceLogicToIfaceNode::TopicInterfaceLogicToIfaceNode(const rclcpp::Nod
   addTopic<tobas_msgs::msg::VehicleHealth>(topic::kVehicleHealth, topic::kVehicleHealth);
   addTopic<tobas_msgs::msg::Imu>(addThrotNS(real::topic::kImuRaw), real::topic::kImuRaw);
   addTopic<tobas_msgs::msg::MagneticField>(addThrotNS(real::topic::kMagneticField), real::topic::kMagneticField);
+  addTopic<tobas_real_msgs::msg::RtcmStatus>(real::topic::kRtcmStatus, real::topic::kRtcmStatus, reliable_qos);
   addTopic<tobas_msgs::msg::RosbagState>(topic::kRosbagState, topic::kRosbagState);
   addTopic<tobas_msgs::msg::Heartbeat>(topic::kHeartbeat, topic::kHeartbeat);
 }
