@@ -5,6 +5,7 @@
 #include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_kdl/tree_mass_holder.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 
@@ -56,7 +57,7 @@ LandingDetectorNode::LandingDetectorNode(const rclcpp::NodeOptions& _options)
   force_z_lpf_.setCutoffFrequency(kDistForceLpfCutoff);
 
   landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded);
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, true, true);
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void LandingDetectorNode::publishCurrentLandedState(const builtin_interfaces::msg::Time& _stamp)

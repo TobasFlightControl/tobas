@@ -7,6 +7,7 @@
 
 #include <tobas_kdl_conversions/kdl_msg.hpp>
 #include <tobas_kdl_conversions/kdl_urdf.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/register.hpp>
 
 namespace tobas::gui::sa
@@ -14,8 +15,8 @@ namespace tobas::gui::sa
 RotorMarkerPublisher::RotorMarkerPublisher(rclcpp::Node::SharedPtr _node, const uadf::Model& _uadf)
   : node_(_node), uadf_(_uadf)
 {
-  markers_pub_ =
-    ros2::createPublisher<visualization_msgs::msg::MarkerArray>(_node, "visualization_marker_array", false, true);
+  markers_pub_ = ros2::createPublisher<visualization_msgs::msg::MarkerArray>(
+    _node, "visualization_marker_array", ros2::qos::ReliableStreamQoS());
 
   connect(&publish_markers_timer_, &QTimer::timeout, this, &self::publishTimerCb);
 }

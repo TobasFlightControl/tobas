@@ -7,6 +7,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_msgs/msg/joint_command_array.hpp>
@@ -64,7 +65,7 @@ JointsHandlerNode::JointsHandlerNode(const rclcpp::NodeOptions& _options)
   pwms_pub_ = createPublisher<tobas_msgs::msg::PwmArray>(topic::kPwmCmd);
   joint_states_pub_ = createPublisher<tobas_msgs::msg::JointStateArray>(topic::kJointStates);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
   positions_sub_ = createSubscriber(topic::kJointPosCmd, &self::jointPositionsCmdCb, this);
   velocities_sub_ = createSubscriber(topic::kJointVelCmd, &self::jointVelocitiesCmdCb, this);
   efforts_sub_ = createSubscriber(topic::kJointEffCmd, &self::jointEffortsCmdCb, this);

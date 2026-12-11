@@ -12,6 +12,7 @@
 #include <tobas_node/node.hpp>
 #include <tobas_ntrip_client/rtcm_scanner.hpp>
 #include <tobas_real_common/ros_interface.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_real_msgs/msg/rtcm_packet.hpp>
 
@@ -98,7 +99,8 @@ private:
 RtcmCorrectionAnalyzerNode::RtcmCorrectionAnalyzerNode(const rclcpp::NodeOptions& _options)
   : super("rtcm_correction_analyzer", nodeOptions_Default(_options))
 {
-  rtcm_sub_ = createSubscriber(real::topic::kRtcmCorrection, &self::rtcmCorrectionCb, this, false, true, 100);
+  rtcm_sub_ =
+    createSubscriber(real::topic::kRtcmCorrection, &self::rtcmCorrectionCb, this, ros2::qos::ReliableStreamQoS());
   report_timer_ = createWallTimer(kReportPeriod, &self::report, this);
 }
 

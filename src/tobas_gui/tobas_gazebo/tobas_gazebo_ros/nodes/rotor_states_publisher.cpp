@@ -5,6 +5,7 @@
 #include <tobas_gazebo_common/constants.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_path_tools/join.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_msgs/msg/rotor_state_array.hpp>
@@ -35,7 +36,7 @@ RotorStatesPublisherNode::RotorStatesPublisherNode(const rclcpp::NodeOptions& _o
   : super("gazebo_rotor_states_publisher", nodeOptions_Default(_options))
 {
   rotor_states_pub_ = createPublisher<tobas_msgs::msg::RotorStateArray>(topic::kRotorStates);
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void RotorStatesPublisherNode::droneCb(const Drone::ConstSharedPtr& _drone)

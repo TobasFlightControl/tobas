@@ -4,6 +4,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_tools/util.hpp>
 
@@ -56,7 +57,7 @@ RotorAnomalyDetectorNode::RotorAnomalyDetectorNode(const rclcpp::NodeOptions& _o
 {
   no_comm_timeout_ = getDoubleParam("no_communication_timeout");
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void RotorAnomalyDetectorNode::publishRotorLiveliness()

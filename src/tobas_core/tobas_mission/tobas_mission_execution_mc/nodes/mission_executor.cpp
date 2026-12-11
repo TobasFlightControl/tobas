@@ -15,6 +15,7 @@
 #include <tobas_geographic/geography.hpp>
 #include <tobas_mission_items/mission.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/sync_service_client.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/byte.hpp>
@@ -285,7 +286,7 @@ MulticopterMissionExecutorNode::MulticopterMissionExecutorNode(const rclcpp::Nod
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
-  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, true, true);
+  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::RetainedStateQoS());
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
 
   as_ = createAction(action::kExecuteMission, &self::handleGoal, &self::handleCancel, &self::execute, this);

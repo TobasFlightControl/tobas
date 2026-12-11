@@ -6,6 +6,7 @@
 #include <tobas_constants/pwm_key.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_tools/control_latency_publisher.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
@@ -53,7 +54,7 @@ private:
 IcePropulsionSystemHandlerNode::IcePropulsionSystemHandlerNode(const rclcpp::NodeOptions& _options)
   : super("real_ice_propulsion_system_handler", nodeOptions_Default(_options)), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void IcePropulsionSystemHandlerNode::stopActuator()

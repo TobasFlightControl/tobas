@@ -7,6 +7,7 @@
 #include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/timestamped_buffer.hpp>
 #include <tobas_tools/util.hpp>
@@ -135,7 +136,7 @@ HealthMonitorNode::HealthMonitorNode(const rclcpp::NodeOptions& _options)
 
   health_pub_ = createPublisher<tobas_msgs::msg::VehicleHealth>(topic::kVehicleHealth);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   batt_sub_ = createSubscriber(addThrotNS(topic::kBattery), &self::battCb, this);
   cpu_sub_ = createSubscriber(topic::kCpu, &self::cpuCb, this);
@@ -147,7 +148,7 @@ HealthMonitorNode::HealthMonitorNode(const rclcpp::NodeOptions& _options)
     gnss_sub_ = createSubscriber(topic::kGnss, &self::gnssCb, this);
   }
   mag_sub_ = createSubscriber(topic::kMagneticField, &self::magCb, this);
-  mag_ref_sub_ = createSubscriber(topic::kMagRef, &self::magRefCb, this);
+  mag_ref_sub_ = createSubscriber(topic::kMagRef, &self::magRefCb, this, ros2::qos::RetainedStateQoS());
   vibe_sub_ = createSubscriber(topic::kVibrationLevel, &self::vibrationLevelCb, this);
 
   if (do_check_.user_defined_condition) {

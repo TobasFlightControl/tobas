@@ -6,6 +6,7 @@
 #include <tobas_kdl/tree_joint_parser.hpp>
 #include <tobas_kdl/tree_taskspace_pid.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_tools/tf_listener.hpp>
 #include <tobas_tools/tree_joint_state_converter.hpp>
 
@@ -120,8 +121,8 @@ void EffortControllerNode::initialize()
 
   efforts_pub_ = createPublisher<tobas_msgs::msg::JointCommandArray>(topic::kJointEffCmd);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::RetainedStateQoS());
   cur_js_sub_ = createSubscriber(topic::kJointStates, &self::currentJointStateCb, this);
   tar_js_sub_ = createSubscriber(topic::kEffCtrlJS, &self::targetJointStateCb, this);
   tar_ls_sub_ = createSubscriber(topic::kEffCtrlLS, &self::targetLinkStateCb, this);

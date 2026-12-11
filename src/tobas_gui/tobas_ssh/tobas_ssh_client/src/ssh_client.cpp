@@ -3,7 +3,7 @@
 
 #include "tobas_ssh_client/ssh_client.hpp"
 
-#include <rclcpp/qos.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 using namespace tobas_ssh_msgs::srv;
 using namespace tobas_ssh_msgs::action;
@@ -29,7 +29,7 @@ SshClient::SshClient(rclcpp::Node::SharedPtr _node)
 {
   endpoint_sub_ = node_->create_subscription<std_msgs::msg::String>(
     "ssh/endpoint",
-    rclcpp::QoS(1).transient_local().reliable(),
+    ros2::qos::RetainedStateQoS(),
     [this](const std_msgs::msg::String::ConstSharedPtr& _msg)
     {
       const std::lock_guard lock(mutex_);

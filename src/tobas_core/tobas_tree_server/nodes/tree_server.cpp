@@ -9,6 +9,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_kdl_parser/kdl_parser.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_kdl_msgs_adapter/rigid_body_inertia.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
@@ -84,7 +85,7 @@ TreeServerNode::TreeServerNode(const rclcpp::NodeOptions& _options)
   }
 
   // Register ROS interfaces.
-  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, true, true);
+  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, ros2::qos::RetainedStateQoS());
   attach_srv_ = createService<AttachSrv>(service::kAttachLoad, &self::attachCb, this);
   detach_srv_ = createService<DetachSrv>(service::kDetachLoad, &self::detachCb, this);
 

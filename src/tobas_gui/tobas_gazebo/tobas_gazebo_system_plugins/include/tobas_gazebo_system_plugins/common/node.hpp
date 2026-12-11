@@ -11,8 +11,10 @@
 #include <gz/common/Console.hh>
 #include <rclcpp/executors/events_cbg_executor/events_cbg_executor.hpp>
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 #include <sdf/sdf.hh>
 
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/register.hpp>
 #include <tobas_std_tools/stream.hpp>
 
@@ -69,20 +71,15 @@ protected:
   const std::string& ns() const;
 
   template <typename MsgType>
-  ros2::PublisherPtr<MsgType> createPublisher(
-    const std::string& _topic_name,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+  ros2::PublisherPtr<MsgType>
+  createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 
   template <typename MsgType, typename Obj>
   ros2::SubscriberPtr<MsgType> createSubscriber(
     const std::string& _topic_name,
     void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
     Obj* _obj,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 
   template <typename SrvType, typename Obj>
   ros2::ServiceServerPtr<SrvType> createService(
@@ -168,10 +165,9 @@ private:
 };
 
 template <typename MsgType>
-ros2::PublisherPtr<MsgType>
-BaseNode::createPublisher(const std::string& _topic_name, bool _latch, bool _reliable, size_t _queue_size)
+ros2::PublisherPtr<MsgType> BaseNode::createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos)
 {
-  return ros2::createPublisher<MsgType>(node_, _topic_name, _latch, _reliable, _queue_size);
+  return ros2::createPublisher<MsgType>(node_, _topic_name, _qos);
 }
 
 template <typename MsgType, typename Obj>
@@ -179,11 +175,9 @@ ros2::SubscriberPtr<MsgType> BaseNode::createSubscriber(
   const std::string& _topic_name,
   void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
   Obj* _obj,
-  bool _latch,
-  bool _reliable,
-  size_t _queue_size)
+  const rclcpp::QoS& _qos)
 {
-  return ros2::createSubscriber<MsgType>(node_, _topic_name, _fp, _obj, _latch, _reliable, _queue_size);
+  return ros2::createSubscriber<MsgType>(node_, _topic_name, _fp, _obj, _qos);
 }
 
 template <typename SrvType, typename Obj>

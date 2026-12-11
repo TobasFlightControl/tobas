@@ -5,6 +5,7 @@
 #include <tobas_gazebo_common/constants.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_path_tools/join.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_gazebo_msgs/msg/joint_command.hpp>
@@ -47,7 +48,7 @@ JointCommandHandlerNode::JointCommandHandlerNode(const rclcpp::NodeOptions& _opt
   : super("gazebo_joint_command_handler", nodeOptions_Default(_options))
 {
   // Receive the retained configuration even if the drone server published before this node started.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void JointCommandHandlerNode::publishJointCommand(const std::string& _jnt_name, double _command)
@@ -73,7 +74,8 @@ void JointCommandHandlerNode::droneCb(const Drone::ConstSharedPtr& _drone)
   for (const auto& [_, joint] : _drone->joints) {
     const auto topic = path::join(gazebo::kJointCommandTopicNS, joint.name);
     ctrl_map_[joint.name] = { static_cast<JointCommandInterface>(joint.cmd_iface),
-                              createPublisher<tobas_gazebo_msgs::msg::JointCommand>(topic, false, true) };
+                              createPublisher<tobas_gazebo_msgs::msg::JointCommand>(
+                                topic, ros2::qos::ReliableStreamQoS()) };
   }
 
   // Resister subscribers

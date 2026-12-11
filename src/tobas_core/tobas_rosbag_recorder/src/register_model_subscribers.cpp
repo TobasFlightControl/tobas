@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <tobas_ros2_tools/qos.hpp>
+
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
 
@@ -10,7 +12,7 @@ namespace tobas
 {
 void RosbagRecorderNode::registerModelSubscribers()
 {
-  addTypeAdaptedMsgSub<Drone>(drone_, topic::kDrone, true, true);
-  addTypeAdaptedMsgSub<kdl::Tree>(tree_, topic::kKdlTree, true, true);
+  addTypeAdaptedMsgSub<Drone>(drone_, topic::kDrone, ros2::qos::RetainedStateQoS());
+  addTypeAdaptedMsgSub<kdl::Tree>(tree_, topic::kKdlTree, ros2::qos::RetainedStateQoS());
 }
 }  // namespace tobas

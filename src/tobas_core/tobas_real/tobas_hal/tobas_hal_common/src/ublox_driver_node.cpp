@@ -12,6 +12,7 @@
 #include <tobas_constants/time.hpp>
 #include <tobas_ic_drivers/ublox/ubx_types.hpp>
 #include <tobas_real_common/ros_interface.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include "tobas_hal_common/constants.hpp"
 
@@ -87,14 +88,8 @@ bool UbloxDriverNode::initialize()
     rtcm_status_pub_ = createPublisher<tobas_real_msgs::msg::RtcmStatus>(real::topic::kRtcmStatus);
   }
 
-  rtcm_correction_sub_ = createSubscriber(
-    real::topic::kRtcmCorrection,
-    &self::rtcmCorrectionCb,
-    this,
-    false,  // Latch
-    true,   // Reliable
-    100     // Deep enough not to drop the burst of RTCM messages in one epoch
-  );
+  rtcm_correction_sub_ =
+    createSubscriber(real::topic::kRtcmCorrection, &self::rtcmCorrectionCb, this, ros2::qos::ReliableStreamQoS());
 
   constexpr auto kMainTimerPeriod = 1ms;
   main_timer_ = createWallTimer(kMainTimerPeriod, &self::mainTimerCb, this);

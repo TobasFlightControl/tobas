@@ -7,6 +7,7 @@
 #include <tobas_gazebo_common/constants.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_path_tools/join.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_tools/control_latency_publisher.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
@@ -43,7 +44,7 @@ private:
 ElectricRotorCommandHandlerNode::ElectricRotorCommandHandlerNode(const rclcpp::NodeOptions& _options)
   : super("gazebo_electric_rotor_command_handler", nodeOptions_Default(_options)), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
 }
 
 void ElectricRotorCommandHandlerNode::droneCb(const Drone::ConstSharedPtr& _drone)

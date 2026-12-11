@@ -7,6 +7,7 @@
 
 #include <QObject>
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp/subscription_base.hpp>
 
 #include <tobas_ros2_tools/qos.hpp>
@@ -59,8 +60,6 @@ private:
     const rclcpp::Node::SharedPtr& _node,
     const std::string& _ns,
     const char* _base_topic,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 };
 }  // namespace tobas::rqt

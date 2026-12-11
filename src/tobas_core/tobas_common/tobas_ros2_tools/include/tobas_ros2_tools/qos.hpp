@@ -7,20 +7,24 @@
 
 namespace tobas::ros2::qos
 {
-static constexpr bool kDefaultLatch = false;
-static constexpr bool kDefaultReliable = false;
-static constexpr size_t kDefaultQueueSize = 1;
-
-class QoS : public rclcpp::QoS
-{
-public:
-  explicit QoS(bool _latch, bool _reliable, size_t _queue_size);
-};
-
 /** The default topic QoS. */
-class DefaultQoS : public QoS
+class DefaultQoS : public rclcpp::QoS
 {
 public:
   explicit DefaultQoS();
+};
+
+/** Reliably retain the latest state for late subscribers. */
+class RetainedStateQoS : public rclcpp::QoS
+{
+public:
+  explicit RetainedStateQoS();
+};
+
+/** Reliable, volatile QoS for streams, with a Keep Last depth of 100 to absorb bursts. */
+class ReliableStreamQoS : public rclcpp::QoS
+{
+public:
+  explicit ReliableStreamQoS();
 };
 }  // namespace tobas::ros2::qos

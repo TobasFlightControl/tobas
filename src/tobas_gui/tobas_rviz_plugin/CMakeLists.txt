@@ -4,7 +4,7 @@ project(tobas_rviz_plugin)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES tf2_eigen rviz_common rviz_default_plugins tobas_visualization_msgs)
+set(AMENT_DEPENDENCIES tf2_eigen rviz_common rviz_default_plugins tobas_ros2_tools tobas_visualization_msgs)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -19,7 +19,7 @@ include_directories(include)
 tobas_add_static_library(
   ${PROJECT_NAME}_lib SOURCE_GLOBS src/*.cpp include/*.hpp
   LINK_LIBRARIES tf2_eigen::tf2_eigen rviz_common::rviz_common rviz_default_plugins::rviz_default_plugins
-                 tobas_visualization_msgs::tobas_visualization_msgs
+                 tobas_ros2_tools::tobas_ros2_tools tobas_visualization_msgs::tobas_visualization_msgs
 )
 
 tobas_add_shared_library(${PROJECT_NAME} SOURCE_GLOBS plugins/*.cpp LINK_LIBRARIES ${PROJECT_NAME}_lib)

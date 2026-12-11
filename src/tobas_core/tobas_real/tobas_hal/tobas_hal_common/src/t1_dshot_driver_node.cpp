@@ -11,6 +11,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_dshot/command.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include "tobas_hal_common/constants.hpp"
 
@@ -24,7 +25,7 @@ T1DShotDriverNode::T1DShotDriverNode(
   const rclcpp::NodeOptions& _options)
   : super(_name, nodeOptions_Default(_options)), spi_device_(_spi_device), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::RetainedStateQoS());
   set_gains_ss_ = createService<SetGains>(service::kSetRpmControlGains, &self::setGainsCb, this);
 }
 

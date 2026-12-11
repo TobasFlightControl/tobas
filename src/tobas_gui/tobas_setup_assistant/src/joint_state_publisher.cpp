@@ -14,6 +14,7 @@
 #include <tobas_math/definitions.hpp>
 #include <tobas_qt_tools/util.hpp>
 #include <tobas_qt_tools/widgets/scroll_area.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/register.hpp>
 #include <tobas_std_tools/vector.hpp>
 
@@ -66,8 +67,8 @@ JointStatePublisherWidget::JointStatePublisherWidget(
 
   // Register publishers.
   js_pub_ = ros2::createPublisher<sensor_msgs::msg::JointState>(node_, "joint_states");
-  drs_pub_ =
-    ros2::createPublisher<tobas_visualization_msgs::msg::DisplayRobotState>(node_, "display_robot_state", false, true);
+  drs_pub_ = ros2::createPublisher<tobas_visualization_msgs::msg::DisplayRobotState>(
+    node_, "display_robot_state", ros2::qos::ReliableStreamQoS());
 }
 
 void JointStatePublisherWidget::updateInternalDataStructures()

@@ -7,6 +7,7 @@
 
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 
@@ -47,7 +48,7 @@ DroneServerNode::DroneServerNode(const rclcpp::NodeOptions& _options)
   }
 
   // Register ROS interfaces.
-  drone_pub_ = createPublisher<Drone>(topic::kDrone, true, true);
+  drone_pub_ = createPublisher<Drone>(topic::kDrone, ros2::qos::RetainedStateQoS());
 
   // Defer the initial publication until the executor starts processing callbacks.
   initial_publish_timer_ = createTimer(0s, &self::initialPublishTimerCb, this);

@@ -13,6 +13,7 @@
 #include <tobas_kdl_conversions/kdl_msg.hpp>
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 #include <tobas_time_tools/util.hpp>
@@ -307,8 +308,9 @@ void ErrorStateKalmanFilterNode::registerRosInterfaces()
 {
   // Register publishers.
   odom_pub_ = createPublisher<tobas_msgs::OdometryWithCovarianceStamped>(topic::kOdometry);
-  mag_ref_pub_ = createPublisher<tobas_msgs::MagneticField>(topic::kMagRef, true, true);
-  gnss_origin_pub_ = createPublisher<tobas_msgs::msg::GeodeticCoordinates>(topic::kGnssOrigin, true, true);
+  mag_ref_pub_ = createPublisher<tobas_msgs::MagneticField>(topic::kMagRef, ros2::qos::RetainedStateQoS());
+  gnss_origin_pub_ =
+    createPublisher<tobas_msgs::msg::GeodeticCoordinates>(topic::kGnssOrigin, ros2::qos::RetainedStateQoS());
   feedback_pub_ = createPublisher<tobas_debug_msgs::ObserverFeedback>(topic::kObsvFeedback);
 
   // Register subscribers.

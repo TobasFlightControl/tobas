@@ -3,6 +3,7 @@
 
 #include "tobas_node/node.hpp"
 
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/util.hpp>
 
 namespace tobas
@@ -41,7 +42,7 @@ BaseNode::BaseNode(const std::string& _node_name, const rclcpp::NodeOptions& _op
 {
   RCLCPP_INFO_STREAM(get_logger(), "Initializing '" << _node_name << "'.");
 
-  message_pub_ = createPublisher<tobas_msgs::msg::Message>(topic::kMessage, false, true, 1);
+  message_pub_ = createPublisher<tobas_msgs::msg::Message>(topic::kMessage, ros2::qos::ReliableStreamQoS());
 }
 
 bool BaseNode::getBoolParam(const std::string& _param_name)

@@ -13,6 +13,7 @@
 #include <tobas_node/node.hpp>
 #include <tobas_property_tree/property_tree.hpp>
 #include <tobas_real_common/ros_interface.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/util.hpp>
 
 #include <tobas_msgs_adapter/gnss.hpp>
@@ -100,12 +101,8 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
     TOBAS_WARN("NTRIP parameters are not set.");
   }
 
-  rtcm_pub_ = createPublisher<tobas_real_msgs::msg::RtcmPacket>(
-    real::topic::kRtcmCorrection,
-    false,  // Latch
-    true,   // Reliable
-    100     // Deep enough not to drop the burst of RTCM messages in one epoch
-  );
+  rtcm_pub_ =
+    createPublisher<tobas_real_msgs::msg::RtcmPacket>(real::topic::kRtcmCorrection, ros2::qos::ReliableStreamQoS());
 
   gnss_sub_ = createSubscriber<tobas_msgs::Gnss>(topic::kGnss, &self::gnssCb, this);
 

@@ -9,10 +9,10 @@
 
 #include <QEventLoop>
 #include <QTimer>
-#include <rclcpp/qos.hpp>
 
 #include <tobas_constants/ros.hpp>
 #include <tobas_path_tools/join.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
@@ -31,7 +31,7 @@ loadVehicleConfiguration(const rclcpp::Node::SharedPtr& _node, const std::string
 
   // Shared ownership keeps executor callbacks safe even when a timed-out subscription is being removed.
   const auto received = std::make_shared<ReceivedModels>();
-  const auto qos = rclcpp::QoS(1).transient_local().reliable();
+  const ros2::qos::RetainedStateQoS qos;
   const auto tree_sub = _node->create_subscription<kdl::Tree>(
     path::join(_ns, kRemoteIfaceNS, topic::kKdlTree),
     qos,

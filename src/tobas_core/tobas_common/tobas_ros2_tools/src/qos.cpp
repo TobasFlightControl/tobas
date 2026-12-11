@@ -5,24 +5,18 @@
 
 namespace tobas::ros2::qos
 {
-QoS::QoS(bool _latch, bool _reliable, size_t _queue_size) : rclcpp::QoS(rclcpp::KeepLast(_queue_size))
+DefaultQoS::DefaultQoS() : rclcpp::QoS(1)
 {
-  if (_latch) {
-    durability(RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL);
-  }
-  else {
-    durability(RMW_QOS_POLICY_DURABILITY_VOLATILE);
-  }
-
-  if (_reliable) {
-    reliability(RMW_QOS_POLICY_RELIABILITY_RELIABLE);
-  }
-  else {
-    reliability(RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT);
-  }
+  durability_volatile().best_effort();
 }
 
-DefaultQoS::DefaultQoS() : QoS(kDefaultLatch, kDefaultReliable, kDefaultQueueSize)
+RetainedStateQoS::RetainedStateQoS() : rclcpp::QoS(1)
 {
+  transient_local().reliable();
+}
+
+ReliableStreamQoS::ReliableStreamQoS() : rclcpp::QoS(100)
+{
+  durability_volatile().reliable();
 }
 }  // namespace tobas::ros2::qos

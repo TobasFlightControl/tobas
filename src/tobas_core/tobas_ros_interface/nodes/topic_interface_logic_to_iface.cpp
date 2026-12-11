@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +14,7 @@
 
 #include <tobas_node/node.hpp>
 #include <tobas_real_common/ros_interface.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_tools/util.hpp>
 
 #include <tobas_drone_msgs/msg/drone.hpp>
@@ -54,17 +54,15 @@ private:
   void addTopic(
     const std::string& _sub_topic,
     const std::string& _pub_topic,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+    const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 };
 
 TopicInterfaceLogicToIfaceNode::TopicInterfaceLogicToIfaceNode(const rclcpp::NodeOptions& _options)
   : super("topic_interface_logic_to_iface", nodeOptions_Default(_options))
 {
-  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, false, true, 100);
-  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, true, true);
-  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, true, true);
+  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, ros2::qos::ReliableStreamQoS());
+  addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, ros2::qos::RetainedStateQoS());
+  addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, ros2::qos::RetainedStateQoS());
   addTopic<tobas_msgs::msg::Battery>(addThrotNS(topic::kBattery), topic::kBattery);
   addTopic<tobas_msgs::msg::EngineState>(addThrotNS(topic::kEngineState), topic::kEngineState);
   addTopic<tobas_msgs::msg::Cpu>(topic::kCpu, topic::kCpu);
@@ -90,12 +88,9 @@ template <typename MsgType>
 void TopicInterfaceLogicToIfaceNode::addTopic(
   const std::string& _sub_topic,
   const std::string& _pub_topic,
-  bool _latch,
-  bool _reliable,
-  size_t _queue_size)
+  const rclcpp::QoS& _qos)
 {
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
-  const auto publisher = create_publisher<MsgType>(addIfaceNS(_pub_topic), qos);
+  const auto publisher = create_publisher<MsgType>(addIfaceNS(_pub_topic), _qos);
 
   const auto callback = [publisher](const typename MsgType::ConstSharedPtr& _msg)
   {
@@ -104,7 +99,7 @@ void TopicInterfaceLogicToIfaceNode::addTopic(
   };
 
   // All subscriptions in this direction use this node's default mutually exclusive group.
-  subscriptions_.push_back(create_subscription<MsgType>(_sub_topic, qos, callback));
+  subscriptions_.push_back(create_subscription<MsgType>(_sub_topic, _qos, callback));
 }
 }  // namespace tobas
 

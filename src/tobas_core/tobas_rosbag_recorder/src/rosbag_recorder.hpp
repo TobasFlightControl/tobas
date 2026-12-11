@@ -5,9 +5,11 @@
 
 #include <filesystem>
 
+#include <rclcpp/qos.hpp>
 #include <rosbag2_cpp/writer.hpp>
 
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <std_srvs/srv/trigger.hpp>
 
@@ -98,19 +100,10 @@ private:
   inline void write(const MsgType& _msg, const char* _topic) noexcept;
 
   template <typename MsgType>
-  void addStandardMsgSub(
-    const char* _topic,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+  void addStandardMsgSub(const char* _topic, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 
   template <typename ExtMsgType, typename RawMsgType>
-  void addTypeAdaptedMsgSub(
-    RawMsgType& _raw_msg,
-    const char* _topic,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+  void addTypeAdaptedMsgSub(RawMsgType& _raw_msg, const char* _topic, const rclcpp::QoS& _qos = ros2::qos::DefaultQoS());
 
   template <typename MsgType>
   void standardMsgCb(const typename MsgType::ConstSharedPtr& _msg, const char* _topic);
@@ -140,27 +133,20 @@ inline void RosbagRecorderNode::write(const MsgType& _msg, const char* _topic) n
 }
 
 template <typename MsgType>
-void RosbagRecorderNode::addStandardMsgSub(const char* _topic, bool _latch, bool _reliable, size_t _queue_size)
+void RosbagRecorderNode::addStandardMsgSub(const char* _topic, const rclcpp::QoS& _qos)
 {
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
   const auto cb = [this, _topic](const typename MsgType::ConstSharedPtr& _msg)
   { standardMsgCb<MsgType>(_msg, _topic); };
-  const auto sub = create_subscription<MsgType>(_topic, qos, cb);
+  const auto sub = create_subscription<MsgType>(_topic, _qos, cb);
   subs_.push_back(sub);
 }
 
 template <typename ExtMsgType, typename RawMsgType>
-void RosbagRecorderNode::addTypeAdaptedMsgSub(
-  RawMsgType& _raw_msg,
-  const char* _topic,
-  bool _latch,
-  bool _reliable,
-  size_t _queue_size)
+void RosbagRecorderNode::addTypeAdaptedMsgSub(RawMsgType& _raw_msg, const char* _topic, const rclcpp::QoS& _qos)
 {
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
   const auto cb = [this, &_raw_msg, _topic](const typename ExtMsgType::ConstSharedPtr& _ext_msg)
   { typeAdaptedMsgCb<ExtMsgType, RawMsgType>(_ext_msg, _raw_msg, _topic); };
-  const auto sub = create_subscription<ExtMsgType>(_topic, qos, cb);
+  const auto sub = create_subscription<ExtMsgType>(_topic, _qos, cb);
   subs_.push_back(sub);
 }
 

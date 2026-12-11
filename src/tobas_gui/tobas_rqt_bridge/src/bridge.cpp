@@ -6,6 +6,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_path_tools/join.hpp>
 #include <tobas_real_common/ros_interface.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 namespace tobas::rqt
 {
@@ -15,7 +16,7 @@ RosQtBridge::RosQtBridge(QObject* _parent) : super(_parent)
 
 void RosQtBridge::initializeRosInterfaces(const rclcpp::Node::SharedPtr& _node, const std::string& _ns)
 {
-  add<tobas_msgs::msg::Message, &self::messageReceived>(_node, _ns, topic::kMessage, false, true, 100);
+  add<tobas_msgs::msg::Message, &self::messageReceived>(_node, _ns, topic::kMessage, ros2::qos::ReliableStreamQoS());
   add<tobas_msgs::msg::Battery, &self::batteryReceived>(_node, _ns, topic::kBattery);
   add<tobas_msgs::msg::EngineState, &self::engineStateReceived>(_node, _ns, topic::kEngineState);
   add<tobas_msgs::msg::Cpu, &self::cpuReceived>(_node, _ns, topic::kCpu);
@@ -47,13 +48,10 @@ void RosQtBridge::add(
   const rclcpp::Node::SharedPtr& _node,
   const std::string& _ns,
   const char* _base_topic,
-  bool _latch,
-  bool _reliable,
-  size_t _queue_size)
+  const rclcpp::QoS& _qos)
 {
   const auto topic = path::join(_ns, kRemoteIfaceNS, _base_topic);
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
   const auto cb = [this](const typename MsgType::ConstSharedPtr& _msg) { (this->*SignalType)(_msg); };
-  subs_[_base_topic] = _node->create_subscription<MsgType>(topic, qos, cb);
+  subs_[_base_topic] = _node->create_subscription<MsgType>(topic, _qos, cb);
 }
 }  // namespace tobas::rqt

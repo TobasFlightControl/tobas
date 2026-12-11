@@ -43,6 +43,8 @@
 
 #include <QDebug>
 
+#include <tobas_ros2_tools/qos.hpp>
+
 #include "tobas_rviz_plugin/synchronized_string_parameter.hpp"
 
 namespace ch = std::chrono;
@@ -62,8 +64,7 @@ std::string SynchronizedStringParameter::loadInitialValue(
 
   if (getMainParameter()) {
     if (shouldPublish()) {
-      // Transient local is similar to latching in ROS 1.
-      string_publisher_ = node_->create_publisher<std_msgs::msg::String>(name_, rclcpp::QoS(1).transient_local());
+      string_publisher_ = node_->create_publisher<std_msgs::msg::String>(name_, ros2::qos::RetainedStateQoS());
 
       std_msgs::msg::String msg;
       msg.data = content_;
@@ -127,7 +128,7 @@ bool SynchronizedStringParameter::waitForMessage(const rclcpp::Duration& _timeou
   rclcpp::Node temp_node(nd_name, node_->get_namespace());
   string_subscriber_ = temp_node.create_subscription<std_msgs::msg::String>(
     name_,
-    rclcpp::QoS(1).transient_local().reliable(),  // "transient_local()" is required for supporting late subscriptions.
+    ros2::qos::RetainedStateQoS(),
     [this](const std_msgs::msg::String::ConstSharedPtr& _msg) { return stringCallback(_msg); });
 
   rclcpp::WaitSet wait_set;
