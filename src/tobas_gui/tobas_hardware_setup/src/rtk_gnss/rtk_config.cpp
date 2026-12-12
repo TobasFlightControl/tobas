@@ -171,6 +171,7 @@ void RtkConfigWidget::onSaveButtonClicked()
     return;
   }
 
+  // Keep the client alive if Qt processes a disconnect while waiting for the service response.
   auto client = set_params_sc_;
   if (!client || !disarmed_) {
     return;
@@ -212,6 +213,7 @@ void RtkConfigWidget::onClearButtonClicked()
     return;
   }
 
+  // Keep the client alive if Qt processes a disconnect while waiting for the service response.
   auto client = clear_params_sc_;
   if (!client || !disarmed_) {
     return;
