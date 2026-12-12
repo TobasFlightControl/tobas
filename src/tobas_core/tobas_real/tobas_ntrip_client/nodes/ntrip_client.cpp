@@ -171,6 +171,36 @@ std::expected<void, std::string> NtripClientNode::saveConfig(const Config& _conf
   return {};
 }
 
+NtripClient::InitializationFuture NtripClientNode::initializeCaster(const Config& _config)
+{
+  std::optional<NtripClient::Position> position;
+  if (positionAvailable()) {
+    position = NtripClient::Position{ gnss_->latitude, gnss_->longitude };
+  }
+
+  TOBAS_INFO("Connecting to the NTRIP caster...");
+  last_init_time_ = now();
+  return ntrip_client_.initialize(
+    _config.params.server_host,
+    _config.params.server_port,
+    _config.params.mount_point,
+    _config.params.user_name,
+    _config.password,
+    position,
+    kInitializationTimeout);
+}
+
+void NtripClientNode::finishInitialization(const std::expected<void, std::string>& _result)
+{
+  if (_result) {
+    TOBAS_INFO("Successfully connected to the NTRIP caster.");
+    startCommunication();
+  }
+  else {
+    TOBAS_ERROR(_result.error());
+  }
+}
+
 bool NtripClientNode::positionAvailable() const
 {
   return gnss_ && gnss_->fix_type >= tobas_msgs::msg::Gnss::FIX_2D;
@@ -186,6 +216,30 @@ void NtripClientNode::stopCommunication()
 {
   poll_rtcm_packet_timer_->cancel();
   send_cur_pos_timer_->cancel();
+}
+
+void NtripClientNode::updateConnection()
+{
+  // Handle completion in the same callback group as the settings services and RTCM timer.
+  if (init_result_.valid()) {
+    if (init_result_.wait_for(0s) == std::future_status::ready) {
+      finishInitialization(init_result_.get());
+    }
+    return;
+  }
+
+  // Attempt an automatic connection only when settings are saved and the client is disconnected.
+  if (!config_ || ntrip_client_.status() != NtripClient::Status::kDisconnected) {
+    return;
+  }
+
+  // Use elapsed ROS time to space out connection attempts.
+  if (last_init_time_ && now() - *last_init_time_ < kInitializationTimeout) {
+    return;
+  }
+
+  // Start the connection attempt and check its result on a later timer tick.
+  init_result_ = initializeCaster(*config_);
 }
 
 void NtripClientNode::disconnectCaster()
@@ -227,60 +281,6 @@ void NtripClientNode::sendCurrentPosition()
   if (const auto result = ntrip_client_.sendNmeaGga(gga); !result) {
     TOBAS_ERROR(result.error());
     stopCommunication();
-  }
-}
-
-NtripClient::InitializationFuture NtripClientNode::initializeCaster(const Config& _config)
-{
-  std::optional<NtripClient::Position> position;
-  if (positionAvailable()) {
-    position = NtripClient::Position{ gnss_->latitude, gnss_->longitude };
-  }
-
-  TOBAS_INFO("Connecting to the NTRIP caster...");
-  last_init_time_ = now();
-  return ntrip_client_.initialize(
-    _config.params.server_host,
-    _config.params.server_port,
-    _config.params.mount_point,
-    _config.params.user_name,
-    _config.password,
-    position,
-    kInitializationTimeout);
-}
-
-void NtripClientNode::updateConnection()
-{
-  // Handle completion in the same callback group as the settings services and RTCM timer.
-  if (init_result_.valid()) {
-    if (init_result_.wait_for(0s) == std::future_status::ready) {
-      finishInitialization(init_result_.get());
-    }
-    return;
-  }
-
-  // Attempt an automatic connection only when settings are saved and the client is disconnected.
-  if (!config_ || ntrip_client_.status() != NtripClient::Status::kDisconnected) {
-    return;
-  }
-
-  // Use elapsed ROS time to space out connection attempts.
-  if (last_init_time_ && now() - *last_init_time_ < kInitializationTimeout) {
-    return;
-  }
-
-  // Start the connection attempt and check its result on a later timer tick.
-  init_result_ = initializeCaster(*config_);
-}
-
-void NtripClientNode::finishInitialization(const std::expected<void, std::string>& _result)
-{
-  if (_result) {
-    TOBAS_INFO("Successfully connected to the NTRIP caster.");
-    startCommunication();
-  }
-  else {
-    TOBAS_ERROR(_result.error());
   }
 }
 
