@@ -37,6 +37,7 @@ RtcmStatusViewer::RtcmStatusViewer(const rqt::RosQtBridge& _bridge)
   table_->setUniformRowHeights(true);                        // Assume all rows have the same height to speed up layout.
   table_->setAlternatingRowColors(true);                     // Shade alternate rows to make values easier to scan.
   table_->setSelectionMode(QAbstractItemView::NoSelection);  // Disable row selection.
+  table_->setFocusPolicy(Qt::NoFocus);                       // Do not show a focus marker on rows.
 
   // Size the statistics columns to the widest heading and give the remaining width to the name column.
   const auto header = table_->header();
