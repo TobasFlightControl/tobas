@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_hardware_setup/rtk_gnss/rtcm_status_viewer.hpp"
+#include "tobas_hardware_setup/network_rtk/rtcm_status_viewer.hpp"
 
 #include <algorithm>
 #include <ranges>

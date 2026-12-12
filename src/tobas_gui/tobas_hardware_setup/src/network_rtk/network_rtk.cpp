@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_hardware_setup/rtk_gnss/rtk_gnss.hpp"
+#include "tobas_hardware_setup/network_rtk/network_rtk.hpp"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
 #include <tobas_qt_tools/widgets/description_widget.hpp>
 
-#include "tobas_hardware_setup/rtk_gnss/rtcm_status_viewer.hpp"
-#include "tobas_hardware_setup/rtk_gnss/rtk_config.hpp"
+#include "tobas_hardware_setup/network_rtk/ntrip_config.hpp"
+#include "tobas_hardware_setup/network_rtk/rtcm_status_viewer.hpp"
 
 namespace tobas::gui::hws
 {
-RtkGnssWidget::RtkGnssWidget(const rqt::RosQtBridge& _bridge)
-  : config_(new RtkConfigWidget(_bridge)), status_viewer_(new RtcmStatusViewer(_bridge))
+NetworkRtkWidget::NetworkRtkWidget(const rqt::RosQtBridge& _bridge)
+  : config_(new NtripConfigWidget(_bridge)), status_viewer_(new RtcmStatusViewer(_bridge))
 {
   const auto description = new qt::DescriptionWidget(
     "1. Connect to the aircraft and click 'Read Settings' to load its NTRIP configuration.\n"
@@ -32,28 +32,28 @@ RtkGnssWidget::RtkGnssWidget(const rqt::RosQtBridge& _bridge)
   rows->addLayout(cols, 1);
 }
 
-const char* RtkGnssWidget::title() const
+const char* NetworkRtkWidget::title() const
 {
-  return "RTK-GNSS";
+  return "Network RTK";
 }
 
-void RtkGnssWidget::reset()
+void NetworkRtkWidget::reset()
 {
   config_->reset();
   status_viewer_->reset();
 }
 
-void RtkGnssWidget::updateInternalDataStructures()
+void NetworkRtkWidget::updateInternalDataStructures()
 {
 }
 
-void RtkGnssWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
+void NetworkRtkWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
 {
   config_->initializeRosInterfaces(_node, _ns, _simulation);
   status_viewer_->setConnected(!_simulation);
 }
 
-void RtkGnssWidget::clearRosInterfaces()
+void NetworkRtkWidget::clearRosInterfaces()
 {
   config_->clearRosInterfaces();
   status_viewer_->setConnected(false);

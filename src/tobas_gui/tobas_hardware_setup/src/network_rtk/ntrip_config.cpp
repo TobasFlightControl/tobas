@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_hardware_setup/rtk_gnss/rtk_config.hpp"
+#include "tobas_hardware_setup/network_rtk/ntrip_config.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,7 +24,7 @@
 
 namespace tobas::gui::hws
 {
-RtkConfigWidget::RtkConfigWidget(const rqt::RosQtBridge& _bridge)
+NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
 {
   host_ = new QLineEdit();
   host_->setPlaceholderText("Hostname or IPv4 address");
@@ -79,13 +79,13 @@ RtkConfigWidget::RtkConfigWidget(const rqt::RosQtBridge& _bridge)
   updateControls();
 }
 
-void RtkConfigWidget::reset()
+void NtripConfigWidget::reset()
 {
   disarmed_ = false;
   updateControls();
 }
 
-void RtkConfigWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
+void NtripConfigWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
 {
   if (_simulation) {
     return;
@@ -96,7 +96,7 @@ void RtkConfigWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, con
   clear_params_sc_.emplace(_node, path::join(_ns, kRemoteIfaceNS, real::service::kClearNtripParams));
 }
 
-void RtkConfigWidget::clearRosInterfaces()
+void NtripConfigWidget::clearRosInterfaces()
 {
   get_params_sc_.reset();
   set_params_sc_.reset();
@@ -105,7 +105,7 @@ void RtkConfigWidget::clearRosInterfaces()
   clearForm();
 }
 
-void RtkConfigWidget::updateControls()
+void NtripConfigWidget::updateControls()
 {
   const auto ros_initialized = get_params_sc_.has_value();
 
@@ -120,7 +120,7 @@ void RtkConfigWidget::updateControls()
     disarmed_ ? "Clear the NTRIP settings stored on the aircraft." : "Disarm the aircraft to clear settings.");
 }
 
-void RtkConfigWidget::clearForm()
+void NtripConfigWidget::clearForm()
 {
   host_->clear();
   port_->clear();
@@ -129,7 +129,7 @@ void RtkConfigWidget::clearForm()
   password_->reset();
 }
 
-void RtkConfigWidget::onReadButtonClicked()
+void NtripConfigWidget::onReadButtonClicked()
 {
   const auto req = std::make_shared<GetParams::Request>();
 
@@ -158,7 +158,7 @@ void RtkConfigWidget::onReadButtonClicked()
   }
 }
 
-void RtkConfigWidget::onSaveButtonClicked()
+void NtripConfigWidget::onSaveButtonClicked()
 {
   if (!qt::yesOrNo(this, "Do you want to save and apply these NTRIP settings to the aircraft?", qt::WARN)) {
     return;
@@ -204,7 +204,7 @@ void RtkConfigWidget::onSaveButtonClicked()
     this, "Settings have been saved successfully. The aircraft will connect to the caster when it has a GNSS fix.");
 }
 
-void RtkConfigWidget::onClearButtonClicked()
+void NtripConfigWidget::onClearButtonClicked()
 {
   if (!qt::yesOrNo(
         this,
@@ -240,7 +240,7 @@ void RtkConfigWidget::onClearButtonClicked()
   qt::qInfoBox(this, "NTRIP settings have been cleared on the aircraft.");
 }
 
-void RtkConfigWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
+void NtripConfigWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
 {
   if (get_params_sc_) {
     disarmed_ = !_arming->data;

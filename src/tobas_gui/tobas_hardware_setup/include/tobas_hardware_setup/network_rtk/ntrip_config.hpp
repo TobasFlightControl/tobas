@@ -21,17 +21,17 @@
 
 namespace tobas::gui::hws
 {
-class RtkConfigWidget : public qt::Widget
+class NtripConfigWidget : public qt::Widget
 {
   Q_OBJECT
 
-  using self = RtkConfigWidget;
+  using self = NtripConfigWidget;
   using GetParams = tobas_real_msgs::srv::GetNtripClientParams;
   using SetParams = tobas_real_msgs::srv::SetNtripClientParams;
   using ClearParams = std_srvs::srv::Trigger;
 
 public:
-  explicit RtkConfigWidget(const rqt::RosQtBridge& _bridge);
+  explicit NtripConfigWidget(const rqt::RosQtBridge& _bridge);
 
   void reset();
   void initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation);
