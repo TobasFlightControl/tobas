@@ -14,10 +14,12 @@
 
 #include <tobas_debug_msgs/msg/multicopter_controller_feedback.hpp>
 #include <tobas_debug_msgs/msg/observer_feedback.hpp>
+#include <tobas_debug_msgs/msg/vtol_controller_feedback.hpp>
 #include <tobas_kdl_msgs/msg/accel_stamped.hpp>
 #include <tobas_kdl_msgs/msg/wrench_stamped.hpp>
 #include <tobas_msgs/msg/battery.hpp>
 #include <tobas_msgs/msg/cpu.hpp>
+#include <tobas_msgs/msg/fixed_wing_setpoint.hpp>
 #include <tobas_msgs/msg/gnss.hpp>
 #include <tobas_msgs/msg/ice_propulsion_system_command.hpp>
 #include <tobas_msgs/msg/imu.hpp>
@@ -61,6 +63,7 @@ private:
   MessageDecoder<tobas_msgs::msg::Imu> imu_decoder_;
   MessageDecoder<tobas_msgs::msg::OdometryWithCovarianceStamped> odom_cov_decoder_;
   MessageDecoder<tobas_msgs::msg::OdometryStamped> odom_decoder_;
+  MessageDecoder<tobas_msgs::msg::FixedWingSetpoint> fw_setpoint_decoder_;
   MessageDecoder<tobas_msgs::msg::MagneticField> mag_decoder_;
   MessageDecoder<tobas_msgs::msg::Gnss> gnss_decoder_;
   MessageDecoder<tobas_msgs::msg::RCInput> rcin_decoder_;
@@ -75,6 +78,7 @@ private:
   MessageDecoder<tobas_kdl_msgs::msg::WrenchStamped> wrench_decoder_;
   MessageDecoder<tobas_debug_msgs::msg::ObserverFeedback> obsv_fb_decoder_;
   MessageDecoder<tobas_debug_msgs::msg::MulticopterControllerFeedback> mr_ctrl_fb_decoder_;
+  MessageDecoder<tobas_debug_msgs::msg::VtolControllerFeedback> vtol_ctrl_fb_decoder_;
 
   bool openRosBag(const std::string& _path);
 

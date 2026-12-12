@@ -104,6 +104,9 @@ void ExportThreadCsv::run()
       else if (topic.ends_with(str::concat('/', topic::kTrajSetpoint).data())) {
         save_message(topic::kTrajSetpoint, odom_decoder_.decode(ser_data));
       }
+      else if (topic.ends_with(str::concat('/', topic::kFwTrajSetpoint).data())) {
+        save_message(topic::kFwTrajSetpoint, fw_setpoint_decoder_.decode(ser_data));
+      }
       else if (topic.ends_with(str::concat('/', topic::kMagneticField).data())) {
         save_message(topic::kMagneticField, mag_decoder_.decode(ser_data));
       }
@@ -157,6 +160,9 @@ void ExportThreadCsv::run()
       }
       else if (topic.ends_with(str::concat('/', topic::kMRCtrlFeedback).data())) {
         save_message(topic::kMRCtrlFeedback, mr_ctrl_fb_decoder_.decode(ser_data));
+      }
+      else if (topic.ends_with(str::concat('/', topic::kVtolCtrlFeedback).data())) {
+        save_message(topic::kVtolCtrlFeedback, vtol_ctrl_fb_decoder_.decode(ser_data));
       }
     }
     catch (const std::exception& e) {
@@ -232,6 +238,9 @@ std::string ExportThreadCsv::makeCsvHeader() const
     "TargetTwist/AngularVelocity/X[rad/s],TargetTwist/AngularVelocity/Y[rad/s],TargetTwist/AngularVelocity/Z[rad/s],"
     "TargetAccel/LinearAccel/X[m/s^2],TargetAccel/LinearAccel/Y[m/s^2],TargetAccel/LinearAccel/Z[m/s^2],"
     "TargetAccel/AngularAccel/X[rad/s^2],TargetAccel/AngularAccel/Y[rad/s^2],TargetAccel/AngularAccel/Z[rad/s^2],"
+    "FwTarget/GlobalVelocity/X[m/s],FwTarget/GlobalVelocity/Z[m/s],"
+    "FwTarget/GlobalAccel/X[m/s^2],FwTarget/GlobalAccel/Z[m/s^2],"
+    "FwTarget/Beta[rad],FwTarget/BetaDot[rad/s],"
     "IMU/Accel/X[m/s^2],IMU/Accel/Y[m/s^2],IMU/Accel/Z[m/s^2],"
     "IMU/Gyro/X[rad/s],IMU/Gyro/Y[rad/s],IMU/Gyro/Z[rad/s],"
     "IMU/DGyro/X[rad/s^2],IMU/DGyro/Y[rad/s^2],IMU/DGyro/Z[rad/s^2],"
@@ -270,7 +279,10 @@ std::string ExportThreadCsv::makeCsvHeader() const
                 "MultirotorController/IntegralError/Z[m*s],"
                 "MultirotorController/IntegralError/Roll[rad*s],"
                 "MultirotorController/IntegralError/Pitch[rad*s],"
-                "MultirotorController/IntegralError/Yaw[rad*s]";
+                "MultirotorController/IntegralError/Yaw[rad*s],"
+                "VTolController/GlobalVelocity/X[m/s],VTolController/GlobalVelocity/Z[m/s],"
+                "VTolController/Alpha[rad],VTolController/Beta[rad],VTolController/BetaDot[rad/s],"
+                "VTolController/TargetThrust/X[N],VTolController/TargetThrust/Z[N]";
 
   return csv_header;
 }
@@ -319,6 +331,24 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
 
   // Target Odometry
   append_message(topic::kTrajSetpoint, odom_decoder_, 18, [&](const auto& _msg) { append_odometry(_msg.odom); });
+
+  // Fixed Wing Target
+  append_message(
+    topic::kFwTrajSetpoint,
+    fw_setpoint_decoder_,
+    6,
+    [&](const auto& _msg)
+    {
+      std::format_to(
+        std::back_inserter(res),
+        "{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},",
+        _msg.vel_x,
+        _msg.vel_z,
+        _msg.acc_x,
+        _msg.acc_z,
+        _msg.beta,
+        _msg.beta_dot);
+    });
 
   // IMU
   append_message(
@@ -482,6 +512,25 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
     {
       append_vector3(_msg.position_integral_error);
       append_vector3(_msg.angle_integral_error);
+    });
+
+  // Vtol Controller Feedback
+  append_message(
+    topic::kVtolCtrlFeedback,
+    vtol_ctrl_fb_decoder_,
+    7,
+    [&](const auto& _msg)
+    {
+      std::format_to(
+        std::back_inserter(res),
+        "{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},",
+        _msg.vel_x,
+        _msg.vel_z,
+        _msg.alpha,
+        _msg.beta,
+        _msg.beta_dot,
+        _msg.thrust * std::sin(_msg.thrust_angle),
+        _msg.thrust * std::cos(_msg.thrust_angle));
     });
 
   res.pop_back();  // Remove the final column separator.

@@ -8,4 +8,4 @@ float64 vel_z           # Target linear velocity expressed in the yaw-rotated gl
 float64 acc_x           # Target linear acceleration expressed in the yaw-rotated global frame [m/s]
 float64 acc_z           # Target linear acceleration expressed in the yaw-rotated global frame [m/s]
 float64 beta            # Target side slip angle [rad]
-float64 beta_dot        # Target side slip angle rate [rad]
+float64 beta_dot        # Target side slip angle rate [rad/s]
