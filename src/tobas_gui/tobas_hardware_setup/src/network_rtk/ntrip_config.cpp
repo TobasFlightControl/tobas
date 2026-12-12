@@ -36,7 +36,7 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   mount_point_ = new QLineEdit();
   mount_point_->setPlaceholderText("e.g. MOUNT1");
 
-  user_name_ = new QLineEdit();
+  user_name_ = new qt::PasswordEdit("user name");
   user_name_->setPlaceholderText("If required by the caster");
 
   password_ = new qt::PasswordEdit();
@@ -125,7 +125,7 @@ void NtripConfigWidget::clearForm()
   host_->clear();
   port_->clear();
   mount_point_->clear();
-  user_name_->clear();
+  user_name_->reset();
   password_->reset();
 }
 

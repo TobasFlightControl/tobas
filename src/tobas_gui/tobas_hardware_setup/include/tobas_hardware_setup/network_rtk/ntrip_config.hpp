@@ -46,7 +46,7 @@ private:
   QLineEdit* host_;
   QLineEdit* port_;
   QLineEdit* mount_point_;
-  QLineEdit* user_name_;
+  qt::PasswordEdit* user_name_;
   qt::PasswordEdit* password_;
 
   QPushButton* read_button_;
