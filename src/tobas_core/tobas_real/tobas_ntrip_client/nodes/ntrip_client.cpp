@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <chrono>
 #include <expected>
 #include <filesystem>
+#include <future>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -40,6 +43,8 @@ constexpr char kServerPortKey[] = "server_port";
 constexpr char kMountPointKey[] = "mount_point";
 constexpr char kUserNameKey[] = "user_name";
 constexpr char kPasswordKey[] = "password";
+
+constexpr auto kInitializationTimeout = 5s;
 }  // namespace
 
 class NtripClientNode : public BaseNode
@@ -59,11 +64,14 @@ private:
   {
     Params params;
     std::string password;
-  };
-  std::optional<Config> config_;
 
+    bool operator==(const Config&) const = default;
+  };
+
+  std::optional<Config> config_;
+  NtripClient::InitializationFuture init_result_;
+  std::optional<rclcpp::Time> last_init_time_;
   tobas_msgs::Gnss::ConstSharedPtr gnss_;
-  std::optional<rclcpp::Time> last_initialize_time_;
 
   ptree::PropertyTree pt_;
 
@@ -72,21 +80,23 @@ private:
   ros2::ServiceServerPtr<GetParams> get_params_ss_;
   ros2::ServiceServerPtr<SetParams> set_params_ss_;
   ros2::ServiceServerPtr<ClearParams> clear_params_ss_;
-  ros2::TimerPtr poll_rtcm_packet_timer_, send_cur_pos_timer_;
+  ros2::TimerPtr connection_timer_, poll_rtcm_packet_timer_, send_cur_pos_timer_;
 
-  // Join the initialization worker before destroying the timers referenced by its callback.
   NtripClient ntrip_client_;
 
   bool loadConfig();
   std::expected<void, std::string> saveConfig(const Config& _config);
 
+  NtripClient::InitializationFuture initializeCaster(const Config& _config);
+  void finishInitialization(const std::expected<void, std::string>& _result);
+
   bool positionAvailable() const;
   void startCommunication();
   void stopCommunication();
+  void updateConnection();
   void disconnectCaster();
   void pollRtcmPacket();
   void sendCurrentPosition();
-  void onNtripClientInitializationFinished(const std::expected<void, std::string>& _result);
 
   void gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
   void getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res);
@@ -116,6 +126,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
   set_params_ss_ = createService<SetParams>(real::service::kSetNtripParams, &self::setParamsCb, this);
   clear_params_ss_ = createService<ClearParams>(real::service::kClearNtripParams, &self::clearParamsCb, this);
 
+  connection_timer_ = createTimer(100ms, &self::updateConnection, this);
   poll_rtcm_packet_timer_ = createTimer(20ms, &self::pollRtcmPacket, this, false);
   send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);
 }
@@ -145,13 +156,19 @@ bool NtripClientNode::loadConfig()
 
 std::expected<void, std::string> NtripClientNode::saveConfig(const Config& _config)
 {
-  pt_.set(kServerHostKey, _config.params.server_host);
-  pt_.set(kServerPortKey, _config.params.server_port);
-  pt_.set(kMountPointKey, _config.params.mount_point);
-  pt_.set(kUserNameKey, _config.params.user_name);
-  pt_.set(kPasswordKey, _config.password);
+  auto updated = pt_;
+  updated.set(kServerHostKey, _config.params.server_host);
+  updated.set(kServerPortKey, _config.params.server_port);
+  updated.set(kMountPointKey, _config.params.mount_point);
+  updated.set(kUserNameKey, _config.params.user_name);
+  updated.set(kPasswordKey, _config.password);
 
-  return pt_.save();
+  if (auto result = updated.save(); !result) {
+    return result;
+  }
+
+  pt_ = std::move(updated);
+  return {};
 }
 
 bool NtripClientNode::positionAvailable() const
@@ -175,7 +192,8 @@ void NtripClientNode::disconnectCaster()
 {
   ntrip_client_.disconnect();
   stopCommunication();
-  last_initialize_time_.reset();
+  init_result_ = {};
+  last_init_time_.reset();
 }
 
 void NtripClientNode::pollRtcmPacket()
@@ -212,7 +230,50 @@ void NtripClientNode::sendCurrentPosition()
   }
 }
 
-void NtripClientNode::onNtripClientInitializationFinished(const std::expected<void, std::string>& _result)
+NtripClient::InitializationFuture NtripClientNode::initializeCaster(const Config& _config)
+{
+  std::optional<NtripClient::Position> position;
+  if (positionAvailable()) {
+    position = NtripClient::Position{ gnss_->latitude, gnss_->longitude };
+  }
+
+  TOBAS_INFO("Connecting to the NTRIP caster...");
+  last_init_time_ = now();
+  return ntrip_client_.initialize(
+    _config.params.server_host,
+    _config.params.server_port,
+    _config.params.mount_point,
+    _config.params.user_name,
+    _config.password,
+    position,
+    kInitializationTimeout);
+}
+
+void NtripClientNode::updateConnection()
+{
+  // Handle completion in the same callback group as the settings services and RTCM timer.
+  if (init_result_.valid()) {
+    if (init_result_.wait_for(0s) == std::future_status::ready) {
+      finishInitialization(init_result_.get());
+    }
+    return;
+  }
+
+  // Attempt an automatic connection only when settings are saved and the client is disconnected.
+  if (!config_ || ntrip_client_.status() != NtripClient::Status::kDisconnected) {
+    return;
+  }
+
+  // Use elapsed ROS time to space out connection attempts.
+  if (last_init_time_ && now() - *last_init_time_ < kInitializationTimeout) {
+    return;
+  }
+
+  // Start the connection attempt and check its result on a later timer tick.
+  init_result_ = initializeCaster(*config_);
+}
+
+void NtripClientNode::finishInitialization(const std::expected<void, std::string>& _result)
 {
   if (_result) {
     TOBAS_INFO("Successfully connected to the NTRIP caster.");
@@ -226,30 +287,6 @@ void NtripClientNode::onNtripClientInitializationFinished(const std::expected<vo
 void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
 {
   gnss_ = _gnss;
-
-  // Attempt NTRIP initialization when a GNSS position is available and the client is disconnected and idle.
-  if (config_ && ntrip_client_.status() == NtripClient::Status::kDisconnected && positionAvailable()) {
-    const auto cur_time = now();
-    constexpr auto kInitializationInterval = 5s;
-    if (last_initialize_time_ && cur_time - *last_initialize_time_ < kInitializationInterval) {
-      return;
-    }
-
-    TOBAS_INFO("Connecting to the NTRIP caster...");
-    constexpr auto kInitializationTimeout = 5s;
-    ntrip_client_.initialize(
-      config_->params.server_host,
-      config_->params.server_port,
-      config_->params.mount_point,
-      config_->params.user_name,
-      config_->password,
-      gnss_->latitude,
-      gnss_->longitude,
-      kInitializationTimeout,
-      std::bind(&self::onNtripClientInitializationFinished, this, std::placeholders::_1));
-
-    last_initialize_time_ = cur_time;
-  }
 }
 
 void NtripClientNode::getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res)
@@ -264,27 +301,37 @@ void NtripClientNode::setParamsCb(
   const SetParams::Request::ConstSharedPtr& _req,
   const SetParams::Response::SharedPtr& _res)
 {
-  // Keep the current connection when the requested parameters are already active.
-  if (config_ && config_->params == _req->params && config_->password == _req->password) {
+  // Reuse the active connection when the requested settings match.
+  const Config config{ _req->params, _req->password };
+  if (config == config_ && ntrip_client_.status() == NtripClient::Status::kConnected) {
     _res->success = true;
     _res->message = "NTRIP parameters already match the requested values.";
     return;
   }
 
-  // Persist the requested parameters before using them for connections.
-  Config config{ _req->params, _req->password };
-  if (const auto result = saveConfig(config); !result) {
-    _res->success = false;
-    _res->message = "Failed to save NTRIP parameters: " + result.error();
-    return;
-  }
-  config_ = std::move(config);
-
-  // Close the current connection and allow the next GNSS fix to trigger a new attempt.
+  // Close the current connection before testing the requested settings.
   disconnectCaster();
+  auto result = initializeCaster(config).get();
 
-  _res->success = true;
-  _res->message.clear();
+  // Save changed settings only after the connection succeeds.
+  if (result && config_ != config) {
+    if (const auto saved = saveConfig(config); saved) {
+      config_ = std::move(config);
+    }
+    else {
+      result = std::unexpected("Failed to save NTRIP parameters: " + saved.error());
+      disconnectCaster();
+    }
+  }
+
+  // Start RTCM reception and GGA updates once the settings have been applied.
+  finishInitialization(result);
+
+  // Return connection or save errors to the service caller.
+  _res->success = result.has_value();
+  if (!result) {
+    _res->message = std::move(result.error());
+  }
 }
 
 void NtripClientNode::clearParamsCb(

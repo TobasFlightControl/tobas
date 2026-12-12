@@ -200,8 +200,7 @@ void NtripConfigWidget::onSaveButtonClicked()
   }
 
   password_->reset();
-  qt::qInfoBox(
-    this, "Settings have been saved successfully. The aircraft will connect to the caster when it has a GNSS fix.");
+  qt::qInfoBox(this, "The aircraft successfully connected to the NTRIP caster and saved the settings.");
 }
 
 void NtripConfigWidget::onClearButtonClicked()
