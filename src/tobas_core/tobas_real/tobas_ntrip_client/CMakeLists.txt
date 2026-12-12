@@ -6,6 +6,7 @@ tobas_default_build_type()
 
 set(AMENT_DEPENDENCIES
     Boost
+    std_srvs
     tobas_constants
     tobas_kdl
     tobas_linux
@@ -32,7 +33,7 @@ tobas_add_static_library(
 
 tobas_add_shared_library(
   ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
-  LINK_LIBRARIES ${PROJECT_NAME} tobas_linux::tobas_linux tobas_property_tree::tobas_property_tree
+  LINK_LIBRARIES ${PROJECT_NAME} std_srvs::std_srvs tobas_linux::tobas_linux tobas_property_tree::tobas_property_tree
                  tobas_real_common::tobas_real_common tobas_real_msgs::tobas_real_msgs
 )
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::ntrip::NtripClientNode=ntrip_client")

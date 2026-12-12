@@ -16,6 +16,8 @@
 #include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/util.hpp>
 
+#include <std_srvs/srv/trigger.hpp>
+
 #include <tobas_msgs_adapter/gnss.hpp>
 #include <tobas_real_msgs/msg/ntrip_client_params.hpp>
 #include <tobas_real_msgs/msg/rtcm_packet.hpp>
@@ -47,6 +49,7 @@ class NtripClientNode : public BaseNode
   using Params = tobas_real_msgs::msg::NtripClientParams;
   using GetParams = tobas_real_msgs::srv::GetNtripClientParams;
   using SetParams = tobas_real_msgs::srv::SetNtripClientParams;
+  using ClearParams = std_srvs::srv::Trigger;
 
 public:
   explicit NtripClientNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
@@ -68,6 +71,7 @@ private:
   ros2::SubscriberPtr<tobas_msgs::Gnss> gnss_sub_;
   ros2::ServiceServerPtr<GetParams> get_params_ss_;
   ros2::ServiceServerPtr<SetParams> set_params_ss_;
+  ros2::ServiceServerPtr<ClearParams> clear_params_ss_;
   ros2::TimerPtr poll_rtcm_packet_timer_, send_cur_pos_timer_;
 
   // Join the initialization worker before destroying the timers referenced by its callback.
@@ -79,6 +83,7 @@ private:
   bool positionAvailable() const;
   void startCommunication();
   void stopCommunication();
+  void disconnectCaster();
   void pollRtcmPacket();
   void sendCurrentPosition();
   void onNtripClientInitializationFinished(const std::expected<void, std::string>& _result);
@@ -86,6 +91,7 @@ private:
   void gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
   void getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res);
   void setParamsCb(const SetParams::Request::ConstSharedPtr& _req, const SetParams::Response::SharedPtr& _res);
+  void clearParamsCb(const ClearParams::Request::ConstSharedPtr&, const ClearParams::Response::SharedPtr& _res);
 };
 
 NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
@@ -108,6 +114,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
 
   get_params_ss_ = createService<GetParams>(real::service::kGetNtripParams, &self::getParamsCb, this);
   set_params_ss_ = createService<SetParams>(real::service::kSetNtripParams, &self::setParamsCb, this);
+  clear_params_ss_ = createService<ClearParams>(real::service::kClearNtripParams, &self::clearParamsCb, this);
 
   poll_rtcm_packet_timer_ = createTimer(20ms, &self::pollRtcmPacket, this, false);
   send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);
@@ -162,6 +169,13 @@ void NtripClientNode::stopCommunication()
 {
   poll_rtcm_packet_timer_->cancel();
   send_cur_pos_timer_->cancel();
+}
+
+void NtripClientNode::disconnectCaster()
+{
+  ntrip_client_.disconnect();
+  stopCommunication();
+  last_initialize_time_.reset();
 }
 
 void NtripClientNode::pollRtcmPacket()
@@ -267,9 +281,36 @@ void NtripClientNode::setParamsCb(
   config_ = std::move(config);
 
   // Close the current connection and allow the next GNSS fix to trigger a new attempt.
-  ntrip_client_.disconnect();
-  stopCommunication();
-  last_initialize_time_.reset();
+  disconnectCaster();
+
+  _res->success = true;
+  _res->message.clear();
+}
+
+void NtripClientNode::clearParamsCb(
+  const ClearParams::Request::ConstSharedPtr&,
+  const ClearParams::Response::SharedPtr& _res)
+{
+  // Remove the caster connection settings and credentials from the property tree.
+  auto previous = pt_;
+  bool changed = false;
+  for (const auto key : { kServerIpKey, kServerPortKey, kMountPointKey, kUserNameKey, kPasswordKey }) {
+    changed |= pt_.erase(key);
+  }
+
+  // Rewrite the configuration file only when an NTRIP key was removed.
+  if (changed) {
+    if (const auto result = pt_.save(); !result) {
+      pt_ = std::move(previous);
+      _res->success = false;
+      _res->message = "Failed to clear NTRIP parameters: " + result.error();
+      return;
+    }
+  }
+
+  // Discard the active settings and stop the caster connection until new settings are saved.
+  config_.reset();
+  disconnectCaster();
 
   _res->success = true;
   _res->message.clear();
