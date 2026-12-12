@@ -7,6 +7,7 @@
 #include <ranges>
 
 #include <QHeaderView>
+#include <QLabel>
 #include <QVBoxLayout>
 
 #include <tobas_gui_common/constants.hpp>
@@ -28,7 +29,7 @@ RtcmStatusViewer::RtcmStatusViewer(const rqt::RosQtBridge& _bridge)
   const auto title = new QLabel("RTCM Status");
   title->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
 
-  empty_state_ = new QLabel();
+  empty_state_ = new qt::AnimatedStatusLabel();
 
   table_ = new QTreeWidget();
   table_->setColumnCount(magic_enum::enum_count<Column>());
@@ -142,21 +143,19 @@ QTreeWidgetItem* RtcmStatusViewer::addSummaryRow(const QString& _name)
 
 void RtcmStatusViewer::updateEmptyState()
 {
+  QString text;
   if (!connected_) {
-    empty_state_->setText("Unavailable");
+    text = "Unavailable";
   }
   else if (!has_gnss_fix_) {
-    empty_state_->setText("Waiting for GNSS Fix");
+    text = "Waiting for GNSS Fix";
   }
   else if (total_.received == 0) {
-    empty_state_->setText("Waiting for RTCM");
-  }
-  else {
-    empty_state_->hide();
-    return;
+    text = "Waiting for RTCM";
   }
 
-  empty_state_->show();
+  empty_state_->setStatus(text, connected_);
+  empty_state_->setVisible(!text.isEmpty());
 }
 
 void RtcmStatusViewer::updateReceptionAges()

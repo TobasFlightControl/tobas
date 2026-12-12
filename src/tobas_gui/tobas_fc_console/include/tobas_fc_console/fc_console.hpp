@@ -6,13 +6,13 @@
 #include <memory>
 
 #include <QComboBox>
-#include <QLabel>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QStringDecoder>
 #include <QTimer>
 #include <QWidget>
 
+#include <tobas_qt_tools/widgets/animated_status_label.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
 
 namespace tobas::gui::console
@@ -53,19 +53,15 @@ private:
   QString pending_output_;
   QProcess process_;
   QTimer flush_timer_;
-  QTimer status_timer_;
-  QString status_text_;
-  int status_animation_step_ = 0;
   QStringDecoder stdout_decoder_{ QStringDecoder::Utf8 };
   QStringDecoder stderr_decoder_{ QStringDecoder::Utf8 };
 
   QComboBox* service_;
   qt::ToggleButton* start_stop_btn_;
-  QLabel* status_label_;
+  qt::AnimatedStatusLabel* status_label_;
   QPlainTextEdit* output_;
 
   void setStatus(Status _status);
-  void updateStatusLabel();
   void updateActions();
 
   void queueOutput(const QString& _text);
@@ -81,7 +77,6 @@ private:
   void onSaveButtonClicked();
 
   void onWrapToggled(bool _checked);
-  void onStatusAnimationTimeout();
   void onProcessFinished(int _code, QProcess::ExitStatus _status);
   void onProcessErrorOccurred(QProcess::ProcessError _error);
 

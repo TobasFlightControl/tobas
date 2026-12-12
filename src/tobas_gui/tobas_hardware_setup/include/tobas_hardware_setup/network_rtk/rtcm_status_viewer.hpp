@@ -11,12 +11,12 @@
 
 #include <magic_enum/magic_enum.hpp>
 
-#include <QLabel>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QWidget>
 
+#include <tobas_qt_tools/widgets/animated_status_label.hpp>
 #include <tobas_real_msgs/msg/rtcm_status.hpp>
 #include <tobas_rqt_bridge/bridge.hpp>
 
@@ -74,7 +74,7 @@ private:
   StatisticsRow total_;
   std::array<Category, magic_enum::enum_count<CategoryIndex>()> categories_;
 
-  QLabel* empty_state_;
+  qt::AnimatedStatusLabel* empty_state_;
   QTreeWidget* table_;
 
 private Q_SLOTS:
