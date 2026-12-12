@@ -14,7 +14,7 @@ class AnimatedStatusLabel : public QLabel
 public:
   explicit AnimatedStatusLabel(QWidget* _parent = nullptr);
 
-  void setStatus(const QString& _text, bool _animated);
+  void setStatus(const QString& _text, bool _animated = true);
 
 private:
   void updateText();
