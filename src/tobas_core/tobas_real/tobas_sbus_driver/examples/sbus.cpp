@@ -11,7 +11,7 @@
 /** Print a received sensor packet. */
 void onPacket(const tobas::SBUS::Packet& _packet)
 {
-  for (std::size_t ch = 0; ch < tobas::SBUS::kChannelSize; ++ch) {
+  for (size_t ch = 0; ch < tobas::SBUS::kChannelSize; ++ch) {
     std::cout << "Channel " << ch << ": " << _packet.periods.at(ch) << '\n';
   }
   std::cout << "-----\n";

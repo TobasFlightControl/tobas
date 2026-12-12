@@ -20,7 +20,7 @@ int main(int _argc, char* _argv[])
     return EXIT_FAILURE;
   }
   const auto device = _argv[1];
-  const std::size_t channel = std::stoul(_argv[2]);
+  const size_t channel = std::stoul(_argv[2]);
   const uint16_t period = std::stoi(_argv[3]);
 
   if (channel >= tobas::t1::PWM::kChannelSize) {

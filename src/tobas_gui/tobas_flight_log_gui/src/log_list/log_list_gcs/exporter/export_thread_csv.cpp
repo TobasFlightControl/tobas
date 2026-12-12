@@ -283,7 +283,7 @@ std::string ExportThreadCsv::makeCsvHeader() const
 
 const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedDataMap& _data)
 {
-  constexpr std::size_t kInitialRowCapacity = 2048;  // Estimated bytes for a typical row.
+  constexpr size_t kInitialRowCapacity = 2048;  // Estimated bytes for a typical row.
   auto& res = csv_row_buffer_;
   res.clear();
   res.reserve(kInitialRowCapacity);
@@ -307,7 +307,7 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
   };
 
   const auto append_message =
-    [&_data, &res](const auto& _topic, auto& _decoder, std::size_t _column_count, const auto& _append)
+    [&_data, &res](const auto& _topic, auto& _decoder, size_t _column_count, const auto& _append)
   {
     const auto it = _data.find(_topic);
     if (it == _data.end()) {
