@@ -23,6 +23,7 @@
 #include <tobas_msgs_adapter/magnetic_field.hpp>
 #include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
 #include <tobas_msgs_adapter/rc_input.hpp>
+#include <tobas_real_msgs/msg/rtcm_status.hpp>
 
 // Topics handled by `tobas_ros_interface` that flow from FC to PC.
 Q_DECLARE_METATYPE(tobas_msgs::msg::Arming::ConstSharedPtr);
@@ -43,3 +44,4 @@ Q_DECLARE_METATYPE(tobas_msgs::Imu::ConstSharedPtr);
 Q_DECLARE_METATYPE(tobas_msgs::MagneticField::ConstSharedPtr);
 Q_DECLARE_METATYPE(tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr);
 Q_DECLARE_METATYPE(tobas_msgs::RCInput::ConstSharedPtr);
+Q_DECLARE_METATYPE(tobas_real_msgs::msg::RtcmStatus::ConstSharedPtr);
