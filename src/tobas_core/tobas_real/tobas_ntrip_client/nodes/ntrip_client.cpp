@@ -35,7 +35,7 @@ namespace tobas::ntrip
 namespace
 {
 constexpr char kConfigFileName[] = "ntrip_client.json";
-constexpr char kServerIpKey[] = "server_ip";
+constexpr char kServerHostKey[] = "server_host";
 constexpr char kServerPortKey[] = "server_port";
 constexpr char kMountPointKey[] = "mount_point";
 constexpr char kUserNameKey[] = "user_name";
@@ -123,7 +123,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
 bool NtripClientNode::loadConfig()
 {
   Config config;
-  if (!pt_.get(kServerIpKey, config.params.server_ip)) {
+  if (!pt_.get(kServerHostKey, config.params.server_host)) {
     return false;
   }
   if (!pt_.get(kServerPortKey, config.params.server_port)) {
@@ -145,7 +145,7 @@ bool NtripClientNode::loadConfig()
 
 std::expected<void, std::string> NtripClientNode::saveConfig(const Config& _config)
 {
-  pt_.set(kServerIpKey, _config.params.server_ip);
+  pt_.set(kServerHostKey, _config.params.server_host);
   pt_.set(kServerPortKey, _config.params.server_port);
   pt_.set(kMountPointKey, _config.params.mount_point);
   pt_.set(kUserNameKey, _config.params.user_name);
@@ -238,7 +238,7 @@ void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
     TOBAS_INFO("Connecting to the NTRIP caster...");
     constexpr auto kInitializationTimeout = 5s;
     ntrip_client_.initialize(
-      config_->params.server_ip,
+      config_->params.server_host,
       config_->params.server_port,
       config_->params.mount_point,
       config_->params.user_name,
@@ -294,7 +294,7 @@ void NtripClientNode::clearParamsCb(
   // Remove the caster connection settings and credentials from the property tree.
   auto previous = pt_;
   bool changed = false;
-  for (const auto key : { kServerIpKey, kServerPortKey, kMountPointKey, kUserNameKey, kPasswordKey }) {
+  for (const auto key : { kServerHostKey, kServerPortKey, kMountPointKey, kUserNameKey, kPasswordKey }) {
     changed |= pt_.erase(key);
   }
 

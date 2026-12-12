@@ -45,7 +45,7 @@ public:
 
   /** Initialize asynchronously within the timeout and report the result or error through the callback. */
   void initialize(
-    const std::string& _server_ip,
+    const std::string& _server_host,
     uint16_t _server_port,
     const std::string& _mount_point,
     const std::string& _user_name,
@@ -80,7 +80,7 @@ private:
 
   /** Perform initialization using a shared deadline, returning an error description on failure. */
   std::expected<void, std::string> initializeImpl(
-    const std::string& _server_ip,
+    const std::string& _server_host,
     uint16_t _server_port,
     const std::string& _mount_point,
     const std::string& _user_name,

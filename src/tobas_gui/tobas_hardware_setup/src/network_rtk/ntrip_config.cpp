@@ -146,7 +146,7 @@ void NtripConfigWidget::onReadButtonClicked()
   clearForm();
 
   if (res->success) {
-    host_->setText(QString::fromStdString(res->params.server_ip));
+    host_->setText(QString::fromStdString(res->params.server_host));
     port_->setText(QString::number(res->params.server_port));
     mount_point_->setText(QString::fromStdString(res->params.mount_point));
     user_name_->setText(QString::fromStdString(res->params.user_name));
@@ -178,7 +178,7 @@ void NtripConfigWidget::onSaveButtonClicked()
   }
 
   const auto req = std::make_shared<SetParams::Request>();
-  req->params.server_ip = host_->text().toStdString();
+  req->params.server_host = host_->text().toStdString();
   req->params.server_port = port;
   req->params.mount_point = mount_point_->text().toStdString();
   req->params.user_name = user_name_->text().toStdString();

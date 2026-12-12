@@ -232,7 +232,7 @@ void NtripClient::disconnect()
 }
 
 void NtripClient::initialize(
-  const std::string& _server_ip,
+  const std::string& _server_host,
   uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
@@ -253,12 +253,12 @@ void NtripClient::initialize(
 
   // Run initialization in a worker and report completion through the supplied callback.
   initialize_thread_ = std::jthread(
-    [this, _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _callback](
+    [this, _server_host, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _callback](
       std::stop_token _stop)
     {
       // Perform DNS resolution, TCP connection, and the mount point handshake with the shared deadline.
       const auto result = initializeImpl(
-        _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
+        _server_host, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
 
       // Mark a successful connection as ready before the callback; close the socket if initialization failed.
       if (result) {
@@ -339,7 +339,7 @@ std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gg
 }
 
 std::expected<void, std::string> NtripClient::initializeImpl(
-  const std::string& _server_ip,
+  const std::string& _server_host,
   uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
@@ -353,8 +353,8 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   sockaddr_in server_address{};
   server_address.sin_family = AF_INET;
   server_address.sin_port = ::htons(_server_port);
-  if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {
-    return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_ip));
+  if (!resolveAddress(_server_host, _deadline, _stop, server_address.sin_addr.s_addr)) {
+    return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_host));
   }
 
   // Create a nonblocking TCP socket and connect to the caster using the shared deadline.
@@ -366,7 +366,7 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   if (!connectWithTimeout(
         socket_, reinterpret_cast<const sockaddr*>(&server_address), sizeof(server_address), _deadline, _stop)) {
     return std::unexpected(
-      std::format("Failed to establish a TCP connection to the NTRIP caster at {}:{}.", _server_ip, _server_port));
+      std::format("Failed to establish a TCP connection to the NTRIP caster at {}:{}.", _server_host, _server_port));
   }
 
   // Build and send the mount point request, including credentials when provided.
