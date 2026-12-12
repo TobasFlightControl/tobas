@@ -80,7 +80,7 @@ private:
   ros2::ServiceServerPtr<GetParams> get_params_ss_;
   ros2::ServiceServerPtr<SetParams> set_params_ss_;
   ros2::ServiceServerPtr<ClearParams> clear_params_ss_;
-  ros2::TimerPtr connection_timer_, poll_rtcm_packet_timer_, send_cur_pos_timer_;
+  ros2::TimerPtr check_init_result_timer_, poll_rtcm_packet_timer_, send_cur_pos_timer_;
 
   NtripClient ntrip_client_;
 
@@ -88,12 +88,11 @@ private:
   std::expected<void, std::string> saveConfig(const Config& _config);
 
   NtripClient::InitializationFuture initializeCaster(const Config& _config);
-  void finishInitialization(const std::expected<void, std::string>& _result);
+  void checkInitializationResult();
 
   bool positionAvailable() const;
   void startCommunication();
   void stopCommunication();
-  void updateConnection();
   void disconnectCaster();
   void pollRtcmPacket();
   void sendCurrentPosition();
@@ -126,7 +125,7 @@ NtripClientNode::NtripClientNode(const rclcpp::NodeOptions& _options)
   set_params_ss_ = createService<SetParams>(real::service::kSetNtripParams, &self::setParamsCb, this);
   clear_params_ss_ = createService<ClearParams>(real::service::kClearNtripParams, &self::clearParamsCb, this);
 
-  connection_timer_ = createTimer(100ms, &self::updateConnection, this);
+  check_init_result_timer_ = createTimer(100ms, &self::checkInitializationResult, this, false);
   poll_rtcm_packet_timer_ = createTimer(20ms, &self::pollRtcmPacket, this, false);
   send_cur_pos_timer_ = createTimer(1s, &self::sendCurrentPosition, this, false);
 }
@@ -179,7 +178,6 @@ NtripClient::InitializationFuture NtripClientNode::initializeCaster(const Config
   }
 
   TOBAS_INFO("Connecting to the NTRIP caster...");
-  last_init_time_ = now();
   return ntrip_client_.initialize(
     _config.params.server_host,
     _config.params.server_port,
@@ -190,14 +188,27 @@ NtripClient::InitializationFuture NtripClientNode::initializeCaster(const Config
     kInitializationTimeout);
 }
 
-void NtripClientNode::finishInitialization(const std::expected<void, std::string>& _result)
+void NtripClientNode::checkInitializationResult()
 {
-  if (_result) {
-    TOBAS_INFO("Successfully connected to the NTRIP caster.");
-    startCommunication();
+  // Stop polling if there is no initialization result to check.
+  if (!init_result_.valid()) {
+    TOBAS_ERROR("Cannot check the NTRIP initialization result because the future is invalid.");
+    check_init_result_timer_->cancel();
+    return;
   }
-  else {
-    TOBAS_ERROR(_result.error());
+
+  // Poll the future without blocking the ROS executor.
+  if (init_result_.wait_for(0s) == std::future_status::ready) {
+    const auto result = init_result_.get();
+    if (result) {
+      TOBAS_INFO("Successfully connected to the NTRIP caster.");
+      startCommunication();
+    }
+    else {
+      TOBAS_ERROR(result.error());
+    }
+
+    check_init_result_timer_->cancel();
   }
 }
 
@@ -218,34 +229,13 @@ void NtripClientNode::stopCommunication()
   send_cur_pos_timer_->cancel();
 }
 
-void NtripClientNode::updateConnection()
-{
-  // Handle completion in the same callback group as the settings services and RTCM timer.
-  if (init_result_.valid()) {
-    if (init_result_.wait_for(0s) == std::future_status::ready) {
-      finishInitialization(init_result_.get());
-    }
-    return;
-  }
-
-  // Attempt an automatic connection only when settings are saved and the client is disconnected.
-  if (!config_ || ntrip_client_.status() != NtripClient::Status::kDisconnected) {
-    return;
-  }
-
-  // Use elapsed ROS time to space out connection attempts.
-  if (last_init_time_ && now() - *last_init_time_ < kInitializationTimeout) {
-    return;
-  }
-
-  // Start the connection attempt and check its result on a later timer tick.
-  init_result_ = initializeCaster(*config_);
-}
-
 void NtripClientNode::disconnectCaster()
 {
   ntrip_client_.disconnect();
+
+  check_init_result_timer_->cancel();
   stopCommunication();
+
   init_result_ = {};
   last_init_time_.reset();
 }
@@ -287,6 +277,18 @@ void NtripClientNode::sendCurrentPosition()
 void NtripClientNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
 {
   gnss_ = _gnss;
+
+  // Connect when a GNSS fix is available, spacing attempts using ROS time.
+  const auto disconnected = ntrip_client_.status() == NtripClient::Status::kDisconnected;
+  const auto initializing = init_result_.valid();
+  if (config_ && disconnected && !initializing && positionAvailable()) {
+    const auto cur_time = now();
+    if (!last_init_time_ || cur_time - *last_init_time_ > kInitializationTimeout) {
+      init_result_ = initializeCaster(*config_);
+      check_init_result_timer_->reset();
+      last_init_time_ = cur_time;
+    }
+  }
 }
 
 void NtripClientNode::getParamsCb(const GetParams::Request::ConstSharedPtr&, const GetParams::Response::SharedPtr& _res)
@@ -301,7 +303,7 @@ void NtripClientNode::setParamsCb(
   const SetParams::Request::ConstSharedPtr& _req,
   const SetParams::Response::SharedPtr& _res)
 {
-  // Reuse the active connection when the requested settings match.
+  // A matching active connection has already verified the requested settings.
   const Config config{ _req->params, _req->password };
   if (config == config_ && ntrip_client_.status() == NtripClient::Status::kConnected) {
     _res->success = true;
@@ -312,6 +314,12 @@ void NtripClientNode::setParamsCb(
   // Close the current connection before testing the requested settings.
   disconnectCaster();
   auto result = initializeCaster(config).get();
+
+  // Close the settings probe before saving so the caster does not wait for GGA.
+  const auto validate_only = !positionAvailable();
+  if (validate_only) {
+    disconnectCaster();
+  }
 
   // Save changed settings only after the connection succeeds.
   if (result && config_ != config) {
@@ -324,8 +332,10 @@ void NtripClientNode::setParamsCb(
     }
   }
 
-  // Start RTCM reception and GGA updates once the settings have been applied.
-  finishInitialization(result);
+  // Start RTCM reception and GGA updates after applying settings if the connection was kept.
+  if (result && !validate_only) {
+    startCommunication();
+  }
 
   // Return connection or save errors to the service caller.
   _res->success = result.has_value();
