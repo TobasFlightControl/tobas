@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QIntValidator>
 #include <QLabel>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <tobas_constants/ros.hpp>
@@ -24,6 +25,29 @@
 
 namespace tobas::gui::hws
 {
+namespace
+{
+bool isValidCasterHost(const QString& _host)
+{
+  // Require four decimal octets when the input contains only digits and dots.
+  if (std::ranges::all_of(_host, [](QChar _ch) { return _ch.isDigit() || _ch == '.'; })) {
+    const auto octets = _host.split('.');
+    const auto is_valid_octet = [](const QString& _octet)
+    {
+      bool ok = false;
+      const auto value = _octet.toUInt(&ok);
+      return ok && value <= 255 && QString::number(value) == _octet;
+    };
+    return octets.size() == 4 && std::ranges::all_of(octets, is_valid_octet);
+  }
+
+  // Check hostname syntax and reject IPv6 literals because the client uses IPv4.
+  QUrl url;
+  url.setHost(_host, QUrl::DecodedMode);
+  return url.isValid() && !url.host().isEmpty() && !url.host().contains(':');
+}
+}  // namespace
+
 NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
 {
   host_ = new QLineEdit();
@@ -46,6 +70,10 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   save_button_ = new QPushButton("Save && Apply");
   clear_button_ = new QPushButton("Clear Settings");
 
+  validation_error_ = new qt::Label();
+  validation_error_->setTextColor(Qt::red);
+  validation_error_->setWordWrap(true);
+
   const auto form = new QFormLayout();
   form->setContentsMargins(0, 0, 0, 0);
   form->addRow("Caster Host", host_);
@@ -67,16 +95,19 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   root_rows->setContentsMargins(0, 0, 0, 0);
   root_rows->addWidget(title);
   root_rows->addLayout(form);
+  root_rows->addWidget(validation_error_);
   root_rows->addLayout(button_cols);
   root_rows->addStretch();
 
+  connect(host_, &QLineEdit::textChanged, this, &self::updateControls);
+  connect(port_, &QLineEdit::textChanged, this, &self::updateControls);
+  connect(mount_point_, &QLineEdit::textChanged, this, &self::updateControls);
   connect(read_button_, &QPushButton::clicked, this, &self::onReadButtonClicked);
   connect(save_button_, &QPushButton::clicked, this, &self::onSaveButtonClicked);
   connect(clear_button_, &QPushButton::clicked, this, &self::onClearButtonClicked);
   connect(&_bridge, &rqt::RosQtBridge::armingReceived, this, &self::armingCb, Qt::QueuedConnection);
 
-  clearForm();
-  updateControls();
+  reset();
 }
 
 void NtripConfigWidget::reset()
@@ -108,10 +139,14 @@ void NtripConfigWidget::clearRosInterfaces()
 void NtripConfigWidget::updateControls()
 {
   const auto ros_initialized = get_params_sc_.has_value();
+  const auto error = validationError();
+
+  validation_error_->setText(error.value_or(""));
+  validation_error_->setVisible(error.has_value());
 
   read_button_->setEnabled(ros_initialized);
 
-  save_button_->setEnabled(ros_initialized && disarmed_);
+  save_button_->setEnabled(ros_initialized && disarmed_ && !error);
   save_button_->setToolTip(
     disarmed_ ? "Save and apply the entered NTRIP settings on the aircraft." : "Disarm the aircraft to save settings.");
 
@@ -127,6 +162,35 @@ void NtripConfigWidget::clearForm()
   mount_point_->clear();
   user_name_->reset();
   password_->reset();
+}
+
+std::optional<QString> NtripConfigWidget::validationError() const
+{
+  const auto host = host_->text().trimmed();
+  if (host.isEmpty()) {
+    return "Enter a caster host.";
+  }
+  if (!isValidCasterHost(host)) {
+    return "Enter a valid hostname or IPv4 address.";
+  }
+
+  if (port_->text().isEmpty()) {
+    return "Enter a port number.";
+  }
+  if (!port_->hasAcceptableInput()) {
+    return "Enter a port number between 1 and 65535.";
+  }
+
+  const auto mount_point = mount_point_->text().trimmed();
+  if (mount_point.isEmpty()) {
+    return "Enter a mount point.";
+  }
+  if (std::ranges::any_of(
+        mount_point, [](QChar _ch) { return _ch.isSpace() || _ch.category() == QChar::Other_Control; })) {
+    return "Enter a mount point without spaces or control characters.";
+  }
+
+  return std::nullopt;
 }
 
 void NtripConfigWidget::onReadButtonClicked()
@@ -164,13 +228,6 @@ void NtripConfigWidget::onSaveButtonClicked()
     return;
   }
 
-  bool valid_port = false;
-  const auto port = port_->text().toUShort(&valid_port);
-  if (!valid_port || port == 0) {
-    qt::qErrorBox(this, "Enter a port number between 1 and 65535.");
-    return;
-  }
-
   // Keep the client alive if Qt processes a disconnect while waiting for the service response.
   auto client = set_params_sc_;
   if (!client || !disarmed_) {
@@ -178,9 +235,9 @@ void NtripConfigWidget::onSaveButtonClicked()
   }
 
   const auto req = std::make_shared<SetParams::Request>();
-  req->params.server_host = host_->text().toStdString();
-  req->params.server_port = port;
-  req->params.mount_point = mount_point_->text().toStdString();
+  req->params.server_host = host_->text().trimmed().toStdString();
+  req->params.server_port = port_->validator()->locale().toUShort(port_->text());
+  req->params.mount_point = mount_point_->text().trimmed().toStdString();
   req->params.user_name = user_name_->text().toStdString();
   req->password = password_->text().toStdString();
 

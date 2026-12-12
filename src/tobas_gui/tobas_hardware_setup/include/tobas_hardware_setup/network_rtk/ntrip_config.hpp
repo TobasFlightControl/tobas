@@ -9,6 +9,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 
+#include <tobas_qt_tools/widgets/label.hpp>
 #include <tobas_qt_tools/widgets/password_edit.hpp>
 #include <tobas_qt_tools/widgets/widget.hpp>
 #include <tobas_rqt_bridge/bridge.hpp>
@@ -52,9 +53,11 @@ private:
   QPushButton* read_button_;
   QPushButton* save_button_;
   QPushButton* clear_button_;
+  qt::Label* validation_error_;
 
   void updateControls();
   void clearForm();
+  std::optional<QString> validationError() const;
 
 private Q_SLOTS:
   void onReadButtonClicked();
