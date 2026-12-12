@@ -23,8 +23,8 @@ RtkGnssWidget::RtkGnssWidget(const rqt::RosQtBridge& _bridge)
 
   const auto cols = new QHBoxLayout();
   cols->setSpacing(24);
-  cols->addWidget(config_, 0, Qt::AlignTop);
-  cols->addWidget(status_viewer_, 1);
+  cols->addWidget(config_, 1);
+  cols->addWidget(status_viewer_, 4);
 
   const auto rows = new QVBoxLayout(this);
   rows->setContentsMargins(0, 0, 0, 0);

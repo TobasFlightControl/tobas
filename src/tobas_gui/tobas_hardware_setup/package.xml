@@ -12,6 +12,7 @@
   <depend>geometry_msgs</depend>
   <depend>magic_enum</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_srvs</depend>
   <depend>visualization_msgs</depend>
 
   <depend>tobas_dparam_client</depend>

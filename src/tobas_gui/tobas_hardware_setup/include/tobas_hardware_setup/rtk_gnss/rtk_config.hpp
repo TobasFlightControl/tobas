@@ -14,6 +14,8 @@
 #include <tobas_rqt_bridge/bridge.hpp>
 #include <tobas_rqt_tools/sync_service_client.hpp>
 
+#include <std_srvs/srv/trigger.hpp>
+
 #include <tobas_real_msgs/srv/get_ntrip_client_params.hpp>
 #include <tobas_real_msgs/srv/set_ntrip_client_params.hpp>
 
@@ -26,6 +28,7 @@ class RtkConfigWidget : public qt::Widget
   using self = RtkConfigWidget;
   using GetParams = tobas_real_msgs::srv::GetNtripClientParams;
   using SetParams = tobas_real_msgs::srv::SetNtripClientParams;
+  using ClearParams = std_srvs::srv::Trigger;
 
 public:
   explicit RtkConfigWidget(const rqt::RosQtBridge& _bridge);
@@ -37,10 +40,9 @@ public:
 private:
   std::optional<rqt::SyncServiceClientWrapper<GetParams>> get_params_sc_;
   std::optional<rqt::SyncServiceClientWrapper<SetParams>> set_params_sc_;
-  bool settings_read_ = false;
+  std::optional<rqt::SyncServiceClientWrapper<ClearParams>> clear_params_sc_;
   bool disarmed_ = false;
 
-  QWidget* form_;
   QLineEdit* host_;
   QLineEdit* port_;
   QLineEdit* mount_point_;
@@ -49,6 +51,7 @@ private:
 
   QPushButton* read_button_;
   QPushButton* save_button_;
+  QPushButton* clear_button_;
 
   void updateControls();
   void clearForm();
@@ -56,6 +59,7 @@ private:
 private Q_SLOTS:
   void onReadButtonClicked();
   void onSaveButtonClicked();
+  void onClearButtonClicked();
   void armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming);
 };
 }  // namespace tobas::gui::hws

@@ -3,8 +3,10 @@
 
 #include "tobas_hardware_setup/rtk_gnss/rtk_config.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <memory>
 
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -25,7 +27,6 @@ namespace tobas::gui::hws
 RtkConfigWidget::RtkConfigWidget(const rqt::RosQtBridge& _bridge)
 {
   host_ = new QLineEdit();
-  host_->setMinimumWidth(240);
   host_->setPlaceholderText("Hostname or IPv4 address");
 
   port_ = new QLineEdit();
@@ -43,33 +44,35 @@ RtkConfigWidget::RtkConfigWidget(const rqt::RosQtBridge& _bridge)
 
   read_button_ = new QPushButton("Read Settings");
   save_button_ = new QPushButton("Save && Apply");
+  clear_button_ = new QPushButton("Clear Settings");
 
-  form_ = new QWidget();
-  const auto fields = new QFormLayout(form_);
-  fields->setContentsMargins(0, 0, 0, 0);
-  fields->addRow("Caster Host", host_);
-  fields->addRow("Port", port_);
-  fields->addRow("Mount Point", mount_point_);
-  fields->addRow("User Name", user_name_);
-  fields->addRow("Password", password_);
+  const auto form = new QFormLayout();
+  form->setContentsMargins(0, 0, 0, 0);
+  form->addRow("Caster Host", host_);
+  form->addRow("Port", port_);
+  form->addRow("Mount Point", mount_point_);
+  form->addRow("User Name", user_name_);
+  form->addRow("Password", password_);
 
-  const auto buttons = new QHBoxLayout();
-  buttons->addWidget(read_button_);
-  buttons->addWidget(save_button_);
-  buttons->addStretch();
+  const auto button_cols = new QHBoxLayout();
+  for (auto* button : { read_button_, clear_button_, save_button_ }) {
+    button->setFixedWidth(120);
+    button_cols->addWidget(button, 1);
+  }
 
   const auto title = new QLabel("NTRIP Settings");
   title->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
 
-  const auto rows = new QVBoxLayout(this);
-  rows->setContentsMargins(0, 0, 0, 0);
-  rows->addWidget(title);
-  rows->addWidget(form_, 0, Qt::AlignLeft);
-  rows->addLayout(buttons);
-  rows->addStretch();
+  const auto root_rows = new QVBoxLayout(this);
+  root_rows->setContentsMargins(0, 0, 0, 0);
+  root_rows->addWidget(title);
+  root_rows->addLayout(form);
+  root_rows->addLayout(button_cols);
+  root_rows->addStretch();
 
   connect(read_button_, &QPushButton::clicked, this, &self::onReadButtonClicked);
   connect(save_button_, &QPushButton::clicked, this, &self::onSaveButtonClicked);
+  connect(clear_button_, &QPushButton::clicked, this, &self::onClearButtonClicked);
   connect(&_bridge, &rqt::RosQtBridge::armingReceived, this, &self::armingCb, Qt::QueuedConnection);
 
   clearForm();
@@ -90,14 +93,14 @@ void RtkConfigWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, con
 
   get_params_sc_.emplace(_node, path::join(_ns, kRemoteIfaceNS, real::service::kGetNtripParams));
   set_params_sc_.emplace(_node, path::join(_ns, kRemoteIfaceNS, real::service::kSetNtripParams));
+  clear_params_sc_.emplace(_node, path::join(_ns, kRemoteIfaceNS, real::service::kClearNtripParams));
 }
 
 void RtkConfigWidget::clearRosInterfaces()
 {
   get_params_sc_.reset();
   set_params_sc_.reset();
-
-  settings_read_ = false;
+  clear_params_sc_.reset();
 
   clearForm();
 }
@@ -105,12 +108,16 @@ void RtkConfigWidget::clearRosInterfaces()
 void RtkConfigWidget::updateControls()
 {
   const auto ros_initialized = get_params_sc_.has_value();
-  const auto editable = ros_initialized && settings_read_;
 
-  form_->setEnabled(editable);
   read_button_->setEnabled(ros_initialized);
-  save_button_->setEnabled(editable && disarmed_);
-  save_button_->setToolTip(disarmed_ ? "" : "Disarm the aircraft to save settings.");
+
+  save_button_->setEnabled(ros_initialized && disarmed_);
+  save_button_->setToolTip(
+    disarmed_ ? "Save and apply the entered NTRIP settings on the aircraft." : "Disarm the aircraft to save settings.");
+
+  clear_button_->setEnabled(ros_initialized && disarmed_);
+  clear_button_->setToolTip(
+    disarmed_ ? "Clear the NTRIP settings stored on the aircraft." : "Disarm the aircraft to clear settings.");
 }
 
 void RtkConfigWidget::clearForm()
@@ -136,7 +143,6 @@ void RtkConfigWidget::onReadButtonClicked()
     return;
   }
 
-  settings_read_ = true;
   clearForm();
 
   if (res->success) {
@@ -154,10 +160,19 @@ void RtkConfigWidget::onReadButtonClicked()
 
 void RtkConfigWidget::onSaveButtonClicked()
 {
+  if (!qt::yesOrNo(this, "Do you want to save and apply these NTRIP settings to the aircraft?", qt::WARN)) {
+    return;
+  }
+
   bool valid_port = false;
   const auto port = port_->text().toUShort(&valid_port);
   if (!valid_port || port == 0) {
     qt::qErrorBox(this, "Enter a port number between 1 and 65535.");
+    return;
+  }
+
+  auto client = set_params_sc_;
+  if (!client || !disarmed_) {
     return;
   }
 
@@ -170,7 +185,7 @@ void RtkConfigWidget::onSaveButtonClicked()
 
   qt::WaitSpinnerWidget spinner(Qt::WindowModal, this);
   spinner.start();
-  const auto res = set_params_sc_->sendRequestAndWait(req);
+  const auto res = client->sendRequestAndWait(req);
   spinner.stop();
 
   if (!res) {
@@ -186,6 +201,41 @@ void RtkConfigWidget::onSaveButtonClicked()
   password_->reset();
   qt::qInfoBox(
     this, "Settings have been saved successfully. The aircraft will connect to the caster when it has a GNSS fix.");
+}
+
+void RtkConfigWidget::onClearButtonClicked()
+{
+  if (!qt::yesOrNo(
+        this,
+        "Do you want to clear the NTRIP settings on the aircraft and stop receiving corrections from the caster?",
+        qt::WARN)) {
+    return;
+  }
+
+  auto client = clear_params_sc_;
+  if (!client || !disarmed_) {
+    return;
+  }
+
+  const auto req = std::make_shared<ClearParams::Request>();
+
+  qt::WaitSpinnerWidget spinner(Qt::WindowModal, this);
+  spinner.start();
+  const auto res = client->sendRequestAndWait(req);
+  spinner.stop();
+
+  if (!res) {
+    qt::qErrorBox(this, "No response from the NTRIP settings service.");
+    return;
+  }
+
+  if (!res->success) {
+    qt::qErrorBox(this, QString::fromStdString(res->message));
+    return;
+  }
+
+  clearForm();
+  qt::qInfoBox(this, "NTRIP settings have been cleared on the aircraft.");
 }
 
 void RtkConfigWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)

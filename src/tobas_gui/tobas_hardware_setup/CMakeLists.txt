@@ -9,6 +9,7 @@ set(AMENT_DEPENDENCIES
     geometry_msgs
     magic_enum
     sensor_msgs
+    std_srvs
     visualization_msgs
     tobas_dparam_client
     tobas_dsp
@@ -46,6 +47,7 @@ tobas_add_static_library(
     geometry_msgs::geometry_msgs
     magic_enum::magic_enum
     sensor_msgs::sensor_msgs
+    std_srvs::std_srvs
     visualization_msgs::visualization_msgs
     tobas_dparam_client::tobas_dparam_client
     tobas_dsp::tobas_dsp
