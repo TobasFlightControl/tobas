@@ -4,38 +4,35 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include <QLineEdit>
 #include <QPushButton>
 
 #include <tobas_qt_tools/widgets/password_edit.hpp>
+#include <tobas_qt_tools/widgets/widget.hpp>
 #include <tobas_rqt_bridge/bridge.hpp>
 #include <tobas_rqt_tools/sync_service_client.hpp>
 
 #include <tobas_real_msgs/srv/get_ntrip_client_params.hpp>
 #include <tobas_real_msgs/srv/set_ntrip_client_params.hpp>
 
-#include "../base.hpp"
-
 namespace tobas::gui::hws
 {
-class RtkSettingsWidget : public BaseWidget
+class RtkConfigWidget : public qt::Widget
 {
   Q_OBJECT
 
-  using self = RtkSettingsWidget;
-  using super = BaseWidget;
+  using self = RtkConfigWidget;
   using GetParams = tobas_real_msgs::srv::GetNtripClientParams;
   using SetParams = tobas_real_msgs::srv::SetNtripClientParams;
 
 public:
-  explicit RtkSettingsWidget(const rqt::RosQtBridge& _bridge);
+  explicit RtkConfigWidget(const rqt::RosQtBridge& _bridge);
 
-  const char* title() const override;
-  void reset() override;
-  void updateInternalDataStructures() override;
-  void initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation) override;
-  void clearRosInterfaces() override;
+  void reset();
+  void initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation);
+  void clearRosInterfaces();
 
 private:
   std::optional<rqt::SyncServiceClientWrapper<GetParams>> get_params_sc_;

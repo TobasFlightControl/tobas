@@ -1,34 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_hardware_setup/rtk_settings/rtk_settings.hpp"
+#include "tobas_hardware_setup/rtk_gnss/rtk_config.hpp"
 
-#include <chrono>
 #include <cstdint>
-#include <exception>
-#include <future>
 #include <limits>
 
-#include <QDebug>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QIntValidator>
-#include <QRegularExpression>
-#include <QShowEvent>
+#include <QLabel>
 #include <QVBoxLayout>
 
 #include <tobas_constants/ros.hpp>
+#include <tobas_gui_common/constants.hpp>
 #include <tobas_path_tools/join.hpp>
+#include <tobas_qt_tools/font.hpp>
 #include <tobas_qt_tools/message.hpp>
-#include <tobas_qt_tools/thread.hpp>
 #include <tobas_qt_tools/widgets/wait_spinner.hpp>
 #include <tobas_real_common/ros_interface.hpp>
 
-using namespace std::chrono_literals;
-
 namespace tobas::gui::hws
 {
-RtkSettingsWidget::RtkSettingsWidget(const rqt::RosQtBridge& _bridge)
+RtkConfigWidget::RtkConfigWidget(const rqt::RosQtBridge& _bridge)
 {
   host_ = new QLineEdit();
   host_->setMinimumWidth(240);
@@ -64,7 +58,12 @@ RtkSettingsWidget::RtkSettingsWidget(const rqt::RosQtBridge& _bridge)
   buttons->addWidget(save_button_);
   buttons->addStretch();
 
+  const auto title = new QLabel("NTRIP Settings");
+  title->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
+
   const auto rows = new QVBoxLayout(this);
+  rows->setContentsMargins(0, 0, 0, 0);
+  rows->addWidget(title);
   rows->addWidget(form_, 0, Qt::AlignLeft);
   rows->addLayout(buttons);
   rows->addStretch();
@@ -77,22 +76,13 @@ RtkSettingsWidget::RtkSettingsWidget(const rqt::RosQtBridge& _bridge)
   updateControls();
 }
 
-const char* RtkSettingsWidget::title() const
-{
-  return "RTK / NTRIP Settings";
-}
-
-void RtkSettingsWidget::reset()
+void RtkConfigWidget::reset()
 {
   disarmed_ = false;
   updateControls();
 }
 
-void RtkSettingsWidget::updateInternalDataStructures()
-{
-}
-
-void RtkSettingsWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
+void RtkConfigWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool _simulation)
 {
   if (_simulation) {
     return;
@@ -102,7 +92,7 @@ void RtkSettingsWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, c
   set_params_sc_.emplace(_node, path::join(_ns, kRemoteIfaceNS, real::service::kSetNtripParams));
 }
 
-void RtkSettingsWidget::clearRosInterfaces()
+void RtkConfigWidget::clearRosInterfaces()
 {
   get_params_sc_.reset();
   set_params_sc_.reset();
@@ -112,7 +102,7 @@ void RtkSettingsWidget::clearRosInterfaces()
   clearForm();
 }
 
-void RtkSettingsWidget::updateControls()
+void RtkConfigWidget::updateControls()
 {
   const auto ros_initialized = get_params_sc_.has_value();
   const auto editable = ros_initialized && settings_read_;
@@ -123,7 +113,7 @@ void RtkSettingsWidget::updateControls()
   save_button_->setToolTip(disarmed_ ? "" : "Disarm the aircraft to save settings.");
 }
 
-void RtkSettingsWidget::clearForm()
+void RtkConfigWidget::clearForm()
 {
   host_->clear();
   port_->clear();
@@ -132,7 +122,7 @@ void RtkSettingsWidget::clearForm()
   password_->reset();
 }
 
-void RtkSettingsWidget::onReadButtonClicked()
+void RtkConfigWidget::onReadButtonClicked()
 {
   const auto req = std::make_shared<GetParams::Request>();
 
@@ -162,7 +152,7 @@ void RtkSettingsWidget::onReadButtonClicked()
   }
 }
 
-void RtkSettingsWidget::onSaveButtonClicked()
+void RtkConfigWidget::onSaveButtonClicked()
 {
   bool valid_port = false;
   const auto port = port_->text().toUShort(&valid_port);
@@ -198,7 +188,7 @@ void RtkSettingsWidget::onSaveButtonClicked()
     this, "Settings have been saved successfully. The aircraft will connect to the caster when it has a GNSS fix.");
 }
 
-void RtkSettingsWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
+void RtkConfigWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
 {
   if (get_params_sc_) {
     disarmed_ = !_arming->data;

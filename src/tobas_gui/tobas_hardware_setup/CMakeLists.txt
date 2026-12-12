@@ -7,6 +7,7 @@ tobas_default_build_type()
 set(AMENT_DEPENDENCIES
     ament_index_cpp
     geometry_msgs
+    magic_enum
     sensor_msgs
     visualization_msgs
     tobas_dparam_client
@@ -43,6 +44,7 @@ tobas_add_static_library(
   LINK_LIBRARIES
     ament_index_cpp::ament_index_cpp
     geometry_msgs::geometry_msgs
+    magic_enum::magic_enum
     sensor_msgs::sensor_msgs
     visualization_msgs::visualization_msgs
     tobas_dparam_client::tobas_dparam_client

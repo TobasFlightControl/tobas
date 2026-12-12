@@ -10,6 +10,7 @@
 
   <depend>ament_index_cpp</depend>
   <depend>geometry_msgs</depend>
+  <depend>magic_enum</depend>
   <depend>sensor_msgs</depend>
   <depend>visualization_msgs</depend>
 

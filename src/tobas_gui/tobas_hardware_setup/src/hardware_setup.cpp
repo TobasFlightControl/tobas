@@ -15,7 +15,7 @@
 #include "tobas_hardware_setup/mag_calibration/mag_calibration.hpp"
 #include "tobas_hardware_setup/rcin_calibration/rcin_calibration.hpp"
 #include "tobas_hardware_setup/rotor_test/rotor_test.hpp"
-#include "tobas_hardware_setup/rtk_settings/rtk_settings.hpp"
+#include "tobas_hardware_setup/rtk_gnss/rtk_gnss.hpp"
 
 namespace tobas::gui::hws
 {
@@ -29,7 +29,7 @@ HardwareSetupWidget::HardwareSetupWidget(const rqt::RosQtBridge& _bridge, const 
   addSetupTab(new RCInputCalibrationWidget(_bridge, _drone), "Radio Calib");
   addSetupTab(new RotorTestWidget(_bridge, _drone), "Rotor Test");
   addSetupTab(new JointTestWidget(_bridge, _tree, _drone), "Joint Test");
-  addSetupTab(new RtkSettingsWidget(_bridge), "RTK-GNSS");
+  addSetupTab(new RtkGnssWidget(_bridge), "RTK-GNSS");
 }
 
 void HardwareSetupWidget::reset()
