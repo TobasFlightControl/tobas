@@ -143,6 +143,11 @@ QTreeWidgetItem* RtcmStatusViewer::addSummaryRow(const QString& _name)
 
 void RtcmStatusViewer::updateEmptyState()
 {
+  if (total_.received > 0) {
+    empty_state_->setStatus("", false);
+    return;
+  }
+
   QString text;
   if (!connected_) {
     text = "Unavailable";
@@ -150,12 +155,11 @@ void RtcmStatusViewer::updateEmptyState()
   else if (!has_gnss_fix_) {
     text = "Waiting for GNSS Fix";
   }
-  else if (total_.received == 0) {
+  else {
     text = "Waiting for RTCM";
   }
 
   empty_state_->setStatus(text, connected_);
-  empty_state_->setVisible(!text.isEmpty());
 }
 
 void RtcmStatusViewer::updateReceptionAges()
