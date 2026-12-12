@@ -313,12 +313,13 @@ void NtripClientNode::setParamsCb(
 
   // Close the current connection before testing the requested settings.
   disconnectCaster();
-  auto result = initializeCaster(config).get();
+  auto result = initializeCaster(config).get();  // Wait for result.
 
   // Close the settings probe before saving so the caster does not wait for GGA.
   const auto validate_only = !positionAvailable();
   if (validate_only) {
     disconnectCaster();
+    TOBAS_INFO("NTRIP settings check finished. A 2D GNSS fix is required to start streaming.");
   }
 
   // Save changed settings only after the connection succeeds.
