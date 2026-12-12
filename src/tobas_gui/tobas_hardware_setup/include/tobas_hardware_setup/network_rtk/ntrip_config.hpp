@@ -43,6 +43,7 @@ private:
   std::optional<rqt::SyncServiceClientWrapper<SetParams>> set_params_sc_;
   std::optional<rqt::SyncServiceClientWrapper<ClearParams>> clear_params_sc_;
   bool disarmed_ = false;
+  bool show_validation_errors_ = false;
 
   QLineEdit* host_;
   QLineEdit* port_;
@@ -60,6 +61,7 @@ private:
   std::optional<QString> validationError() const;
 
 private Q_SLOTS:
+  void onFieldChanged();
   void onReadButtonClicked();
   void onSaveButtonClicked();
   void onClearButtonClicked();

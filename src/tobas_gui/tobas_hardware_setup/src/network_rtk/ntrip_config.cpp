@@ -99,9 +99,9 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   root_rows->addLayout(button_cols);
   root_rows->addStretch();
 
-  connect(host_, &QLineEdit::textChanged, this, &self::updateControls);
-  connect(port_, &QLineEdit::textChanged, this, &self::updateControls);
-  connect(mount_point_, &QLineEdit::textChanged, this, &self::updateControls);
+  connect(host_, &QLineEdit::textChanged, this, &self::onFieldChanged);
+  connect(port_, &QLineEdit::textChanged, this, &self::onFieldChanged);
+  connect(mount_point_, &QLineEdit::textChanged, this, &self::onFieldChanged);
   connect(read_button_, &QPushButton::clicked, this, &self::onReadButtonClicked);
   connect(save_button_, &QPushButton::clicked, this, &self::onSaveButtonClicked);
   connect(clear_button_, &QPushButton::clicked, this, &self::onClearButtonClicked);
@@ -113,6 +113,7 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
 void NtripConfigWidget::reset()
 {
   disarmed_ = false;
+  show_validation_errors_ = false;
   updateControls();
 }
 
@@ -142,7 +143,7 @@ void NtripConfigWidget::updateControls()
   const auto error = validationError();
 
   validation_error_->setText(error.value_or(""));
-  validation_error_->setVisible(error.has_value());
+  validation_error_->setVisible(show_validation_errors_ && error.has_value());
 
   read_button_->setEnabled(ros_initialized);
 
@@ -162,6 +163,9 @@ void NtripConfigWidget::clearForm()
   mount_point_->clear();
   user_name_->reset();
   password_->reset();
+
+  show_validation_errors_ = false;
+  updateControls();
 }
 
 std::optional<QString> NtripConfigWidget::validationError() const
@@ -191,6 +195,12 @@ std::optional<QString> NtripConfigWidget::validationError() const
   }
 
   return std::nullopt;
+}
+
+void NtripConfigWidget::onFieldChanged()
+{
+  show_validation_errors_ = true;
+  updateControls();
 }
 
 void NtripConfigWidget::onReadButtonClicked()
