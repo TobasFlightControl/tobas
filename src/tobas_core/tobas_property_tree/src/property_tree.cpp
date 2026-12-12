@@ -58,6 +58,11 @@ std::expected<void, std::string> PropertyTree::save()
   return {};
 }
 
+bool PropertyTree::erase(const std::string& _key)
+{
+  return root_node_.erase(_key) != 0;
+}
+
 std::string PropertyTree::sectionedKey(const std::string& _section, const std::string& _key)
 {
   if (_section.empty()) {
