@@ -11,6 +11,7 @@
 #include <QVBoxLayout>
 
 #include <tobas_constants/ros.hpp>
+#include <tobas_gui_common/constants.hpp>
 #include <tobas_path_tools/join.hpp>
 #include <tobas_qt_tools/font.hpp>
 #include <tobas_qt_tools/message.hpp>
@@ -41,7 +42,7 @@ ParamBlockWidget::ParamBlockWidget(const std::string& _node_name, const QString&
   const auto rows = new QVBoxLayout(this);
 
   label_ = new QLabel(_label);
-  label_->setFont(qt::makeFont(12, QFont::Bold));
+  label_->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
   qt::addWidgetCenter(label_, rows);
 
   form_ = new qt::FormLayout();
