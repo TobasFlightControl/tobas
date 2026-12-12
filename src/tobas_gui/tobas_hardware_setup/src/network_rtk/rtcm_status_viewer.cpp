@@ -74,12 +74,14 @@ RtcmStatusViewer::RtcmStatusViewer(const rqt::RosQtBridge& _bridge)
 
   // Connection
   connect(&age_timer_, &QTimer::timeout, this, &self::updateReceptionAges);
+  connect(&_bridge, &rqt::RosQtBridge::gnssReceived, this, &self::gnssCb, Qt::QueuedConnection);
   connect(&_bridge, &rqt::RosQtBridge::rtcmStatusReceived, this, &self::rtcmStatusCb, Qt::QueuedConnection);
 }
 
 void RtcmStatusViewer::setConnected(bool _connected)
 {
   connected_ = _connected;
+  has_gnss_fix_ = false;
   reset();
 }
 
@@ -90,9 +92,7 @@ void RtcmStatusViewer::reset()
   total_ = {};
   categories_ = {};
 
-  empty_state_->setText(connected_ ? "Waiting for RTCM" : "Unavailable");
-  empty_state_->show();
-
+  updateEmptyState();
   table_->clear();
 
   // Show zero counts in the summary rows before the first RTCM packet arrives.
@@ -140,6 +140,25 @@ QTreeWidgetItem* RtcmStatusViewer::addSummaryRow(const QString& _name)
   return new QTreeWidgetItem(table_, { _name, "—", "0", "0", "0", "0", "0", "—" });
 }
 
+void RtcmStatusViewer::updateEmptyState()
+{
+  if (!connected_) {
+    empty_state_->setText("Unavailable");
+  }
+  else if (!has_gnss_fix_) {
+    empty_state_->setText("Waiting for GNSS Fix");
+  }
+  else if (total_.received == 0) {
+    empty_state_->setText("Waiting for RTCM");
+  }
+  else {
+    empty_state_->hide();
+    return;
+  }
+
+  empty_state_->show();
+}
+
 void RtcmStatusViewer::updateReceptionAges()
 {
   total_.updateReceptionAge();
@@ -151,19 +170,30 @@ void RtcmStatusViewer::updateReceptionAges()
   }
 }
 
+void RtcmStatusViewer::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
+{
+  const auto has_fix = _gnss->fix_type >= tobas_msgs::msg::Gnss::FIX_2D;
+  if (connected_ && has_fix != has_gnss_fix_) {
+    has_gnss_fix_ = has_fix;
+    updateEmptyState();
+  }
+}
+
 void RtcmStatusViewer::rtcmStatusCb(const RtcmStatus::ConstSharedPtr& _status)
 {
   if (!connected_) {
     return;
   }
 
-  // Dismiss the waiting message once the first RTCM report arrives.
-  empty_state_->hide();
-
   // Update the overall total and the total for this message category.
   total_.record(*_status);
   auto& category = categories_[classifyMessage(_status->message_type)];
   category.total.record(*_status);
+
+  // Reevaluate the waiting message once RTCM reception begins.
+  if (total_.received == 1) {
+    updateEmptyState();
+  }
 
   // Create the detail row when this message type and subtype are first reported.
   const auto [it, inserted] = category.messages.try_emplace({ _status->message_type, _status->message_subtype });

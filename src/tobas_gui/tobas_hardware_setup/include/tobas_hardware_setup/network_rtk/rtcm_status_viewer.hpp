@@ -64,7 +64,11 @@ private:
   /** Add a top-level summary row with the given label and zero counts. */
   QTreeWidgetItem* addSummaryRow(const QString& _name);
 
+  /** Update the status label based on the connection, GNSS fix, and RTCM reception. */
+  void updateEmptyState();
+
   bool connected_ = false;
+  bool has_gnss_fix_ = false;
   QTimer age_timer_;
 
   StatisticsRow total_;
@@ -75,6 +79,7 @@ private:
 
 private Q_SLOTS:
   void updateReceptionAges();
+  void gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss);
   void rtcmStatusCb(const tobas_real_msgs::msg::RtcmStatus::ConstSharedPtr& _status);
 };
 }  // namespace tobas::gui::hws
