@@ -83,10 +83,11 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   form->addRow("Password", password_);
 
   const auto button_cols = new QHBoxLayout();
-  for (auto* button : { read_button_, clear_button_, save_button_ }) {
+  for (auto* button : { read_button_, save_button_, clear_button_ }) {
     button->setFixedWidth(120);
-    button_cols->addWidget(button, 1);
+    button_cols->addWidget(button);
   }
+  button_cols->addStretch();
 
   const auto title = new QLabel("NTRIP Settings");
   title->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
