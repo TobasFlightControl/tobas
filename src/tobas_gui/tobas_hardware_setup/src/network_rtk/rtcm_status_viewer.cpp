@@ -104,6 +104,7 @@ void RtcmStatusViewer::reset()
     static_assert(names.size() == categories_.size());
     for (const auto& [category, name] : std::views::zip(categories_, names)) {
       category.total.item = addSummaryRow(name);
+      category.total.item->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
     }
   }
 }
