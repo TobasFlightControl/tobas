@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace tobas::ntrip
@@ -17,6 +19,9 @@ public:
 
   /** Sort the mount points by their distance from the given position in degrees, nearest first. */
   std::vector<std::string> sortMountPoints(double _latitude_deg, double _longitude_deg) const;
+
+  /** Read the mount point's NMEA flag when the source table advertises it. */
+  std::optional<bool> requiresGga(std::string_view _mount_point) const;
 
 private:
   std::vector<std::vector<std::string>> mount_points_;  ///< Records read from the source table

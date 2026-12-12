@@ -29,16 +29,16 @@ int main(int _argc, char* _argv[])
   std::uniform_real_distribution<double> uniform(0.0, 1.0);
 
   // Create data.
-  constexpr std::size_t kWindowLength = 1000;
+  constexpr size_t kWindowLength = 1000;
   std::array<Eigen::Vector3d, kWindowLength> init_data;
   std::vector<Eigen::Vector3d> incoming_data(steps);
   std::vector<Eigen::Vector3d> total_data(kWindowLength + steps);
-  for (std::size_t i = 0; i < kWindowLength; ++i) {
+  for (size_t i = 0; i < kWindowLength; ++i) {
     const Eigen::Vector3d data(uniform(rnd_gen), uniform(rnd_gen), uniform(rnd_gen));
     init_data.at(i) = data;
     total_data.at(i) = data;
   }
-  for (std::size_t i = 0; i < steps; ++i) {
+  for (size_t i = 0; i < steps; ++i) {
     const Eigen::Vector3d data(uniform(rnd_gen), uniform(rnd_gen), uniform(rnd_gen));
     incoming_data.at(i) = data;
     total_data.at(kWindowLength + i) = data;
@@ -48,16 +48,16 @@ int main(int _argc, char* _argv[])
   tobas::dsp::MovingStatistics<double, 3, kWindowLength> moving_stat;
   moving_stat.initialize(init_data);
 
-  for (std::size_t i = 0; i < steps; ++i) {
+  for (size_t i = 0; i < steps; ++i) {
     // Compute moving statistics with offline method.
     Eigen::Vector3d data_sum = Eigen::Vector3d::Zero();
-    for (std::size_t j = i; j < i + kWindowLength; ++j) {
+    for (size_t j = i; j < i + kWindowLength; ++j) {
       data_sum += total_data.at(j);
     }
     const Eigen::Vector3d mean_1 = data_sum / kWindowLength;
 
     Eigen::Matrix3d cov_sum = Eigen::Matrix3d::Zero();
-    for (std::size_t j = i; j < i + kWindowLength; ++j) {
+    for (size_t j = i; j < i + kWindowLength; ++j) {
       const Eigen::Vector3d d = total_data.at(j) - mean_1;
       cov_sum += d * d.transpose();
     }

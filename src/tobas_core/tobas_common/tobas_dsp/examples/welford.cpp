@@ -29,7 +29,7 @@ int main(int _argc, char* _argv[])
 
   // Create data.
   std::vector<Eigen::Vector3d> data;
-  for (std::size_t _ = 0; _ < length; ++_) {
+  for (size_t _ = 0; _ < length; ++_) {
     data.emplace_back(uniform(rnd_gen), uniform(rnd_gen), uniform(rnd_gen));
   }
 

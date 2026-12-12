@@ -16,7 +16,9 @@ RosQtBridge::RosQtBridge(QObject* _parent) : super(_parent)
 
 void RosQtBridge::initializeRosInterfaces(const rclcpp::Node::SharedPtr& _node, const std::string& _ns)
 {
-  add<tobas_msgs::msg::Message, &self::messageReceived>(_node, _ns, topic::kMessage, ros2::qos::ReliableStreamQoS());
+  const ros2::qos::ReliableStreamQoS reliable_qos;
+
+  add<tobas_msgs::msg::Message, &self::messageReceived>(_node, _ns, topic::kMessage, reliable_qos);
   add<tobas_msgs::msg::Battery, &self::batteryReceived>(_node, _ns, topic::kBattery);
   add<tobas_msgs::msg::EngineState, &self::engineStateReceived>(_node, _ns, topic::kEngineState);
   add<tobas_msgs::msg::Cpu, &self::cpuReceived>(_node, _ns, topic::kCpu);
@@ -36,6 +38,7 @@ void RosQtBridge::initializeRosInterfaces(const rclcpp::Node::SharedPtr& _node, 
   add<tobas_msgs::msg::Heartbeat, &self::remoteHeartbeatReceived>(_node, _ns, topic::kHeartbeat);
   add<tobas_msgs::Imu, &self::rawImuReceived>(_node, _ns, real::topic::kImuRaw);
   add<tobas_msgs::MagneticField, &self::rawMagReceived>(_node, _ns, real::topic::kMagneticField);
+  add<tobas_real_msgs::msg::RtcmStatus, &self::rtcmStatusReceived>(_node, _ns, real::topic::kRtcmStatus, reliable_qos);
 }
 
 void RosQtBridge::clearRosInterfaces()

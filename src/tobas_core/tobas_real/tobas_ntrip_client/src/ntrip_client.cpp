@@ -231,53 +231,54 @@ void NtripClient::disconnect()
   closeSocket();
 }
 
-void NtripClient::initialize(
-  const std::string& _server_ip,
+NtripClient::InitializationFuture NtripClient::initialize(
+  const std::string& _server_host,
   uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
   const std::string& _password,
-  double _latitude,
-  double _longitude,
-  std::chrono::milliseconds _timeout,
-  const std::function<void(const std::expected<void, std::string>&)>& _callback)
+  std::optional<Position> _position,
+  std::chrono::milliseconds _timeout)
 {
-  // Atomically transition from disconnected to initializing so concurrent calls cannot start duplicate workers.
+  // Pair the worker's promise with the future returned to the caller.
+  std::promise<std::expected<void, std::string>> completion;
+  auto future = completion.get_future();
+
+  // Claim the disconnected client atomically so only one initialization attempt can start.
   auto expected = Status::kDisconnected;
   if (!status_.compare_exchange_strong(expected, Status::kInitializing)) {
-    return;
+    completion.set_value(std::unexpected("The NTRIP client is already initializing or connected."));
+    return future;
   }
 
   // Use one deadline for DNS resolution, TCP connection, and the mount point handshake.
   const auto deadline = Clock::now() + _timeout;
 
-  // Run initialization in a worker and report completion through the supplied callback.
+  // Run the handshake in a cancellable worker and update the connection status before publishing the result.
   initialize_thread_ = std::jthread(
-    [this, _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _callback](
-      std::stop_token _stop)
+    [this,
+     _server_host,
+     _server_port,
+     _mount_point,
+     _user_name,
+     _password,
+     _position,
+     deadline,
+     completion = std::move(completion)](std::stop_token _stop) mutable
     {
-      // Perform DNS resolution, TCP connection, and the mount point handshake with the shared deadline.
-      const auto result = initializeImpl(
-        _server_ip, _server_port, _mount_point, _user_name, _password, _latitude, _longitude, deadline, _stop);
-
-      // Mark a successful connection as ready before the callback; close the socket if initialization failed.
-      if (result) {
-        status_.store(Status::kConnected);
+      auto result =
+        initializeImpl(_server_host, _server_port, _mount_point, _user_name, _password, _position, deadline, _stop);
+      if (_stop.stop_requested()) {
+        result = std::unexpected("NTRIP initialization was cancelled.");
       }
-      else {
+      if (!result) {
         closeSocket();
       }
-
-      // Invoke the completion callback on this worker thread unless the caller requested disconnection.
-      if (!_stop.stop_requested()) {
-        _callback(result);
-      }
-
-      // Allow a failed attempt to be retried only after its completion callback has returned.
-      if (!result) {
-        status_.store(Status::kDisconnected);
-      }
+      status_.store(result ? Status::kConnected : Status::kDisconnected);
+      completion.set_value(std::move(result));
     });
+
+  return future;
 }
 
 std::expected<std::vector<Packet>, std::string> NtripClient::receiveRtcmData()
@@ -339,13 +340,12 @@ std::expected<void, std::string> NtripClient::sendNmeaGga(const std::string& _gg
 }
 
 std::expected<void, std::string> NtripClient::initializeImpl(
-  const std::string& _server_ip,
+  const std::string& _server_host,
   uint16_t _server_port,
   const std::string& _mount_point,
   const std::string& _user_name,
   const std::string& _password,
-  double _latitude,
-  double _longitude,
+  std::optional<Position> _position,
   Clock::time_point _deadline,
   std::stop_token _stop)
 {
@@ -353,8 +353,8 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   sockaddr_in server_address{};
   server_address.sin_family = AF_INET;
   server_address.sin_port = ::htons(_server_port);
-  if (!resolveAddress(_server_ip, _deadline, _stop, server_address.sin_addr.s_addr)) {
-    return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_ip));
+  if (!resolveAddress(_server_host, _deadline, _stop, server_address.sin_addr.s_addr)) {
+    return std::unexpected(std::format("Failed to resolve an IPv4 address for NTRIP caster '{}'.", _server_host));
   }
 
   // Create a nonblocking TCP socket and connect to the caster using the shared deadline.
@@ -366,7 +366,7 @@ std::expected<void, std::string> NtripClient::initializeImpl(
   if (!connectWithTimeout(
         socket_, reinterpret_cast<const sockaddr*>(&server_address), sizeof(server_address), _deadline, _stop)) {
     return std::unexpected(
-      std::format("Failed to establish a TCP connection to the NTRIP caster at {}:{}.", _server_ip, _server_port));
+      std::format("Failed to establish a TCP connection to the NTRIP caster at {}:{}.", _server_host, _server_port));
   }
 
   // Build and send the mount point request, including credentials when provided.
@@ -399,6 +399,9 @@ std::expected<void, std::string> NtripClient::initializeImpl(
     // Recommend nearby mount points when the caster returns a source table instead of RTCM data.
     if (status.starts_with("SOURCETABLE 200 OK")) {
       auto error = std::format("NTRIP caster returned a source table for mount point '{}'.", _mount_point);
+      if (!_position) {
+        return std::unexpected(std::move(error));
+      }
 
       // Read until the source table terminator or connection close, respecting the deadline and size limit.
       constexpr size_t kMaxTableSize = 4 * 1024 * 1024;
@@ -422,7 +425,7 @@ std::expected<void, std::string> NtripClient::initializeImpl(
 
       // Parse the source table and list up to five mount points nearest to the provided position.
       const SourceTableReader reader(table);
-      const auto mount_points = reader.sortMountPoints(_latitude, _longitude);
+      const auto mount_points = reader.sortMountPoints(_position->latitude, _position->longitude);
       error += "\nRecommended mount points:";
       for (size_t i = 0; i < std::min(mount_points.size(), 5UL); ++i) {
         error += "\n\t" + mount_points[i];
@@ -467,7 +470,7 @@ void NtripClient::closeSocket()
   recv_deque_.clear();
   scanner_.reset();
 
-  // Keep initialization active until its failure callback has returned.
+  // The initialization worker sets the final status for an in-progress connection.
   auto expected = Status::kConnected;
   status_.compare_exchange_strong(expected, Status::kDisconnected);
 }

@@ -35,7 +35,7 @@ FcConsoleWidget::FcConsoleWidget(QWidget* _parent) : QWidget(_parent)
   service_->addItem("Both", "-u " + QString(kRealtimeService) + " -u " + QString(kInterfaceService));
 
   start_stop_btn_ = new qt::ToggleButton("Start", "Stop");
-  status_label_ = new QLabel();
+  status_label_ = new qt::AnimatedStatusLabel();
 
   const auto wrap = new QCheckBox("Wrap lines");
   const auto clear_btn = new QPushButton("Clear");
@@ -67,7 +67,6 @@ FcConsoleWidget::FcConsoleWidget(QWidget* _parent) : QWidget(_parent)
   connect(save_btn, &QPushButton::clicked, this, &self::onSaveButtonClicked);
   connect(wrap, &QCheckBox::toggled, this, &self::onWrapToggled);
   connect(&flush_timer_, &QTimer::timeout, this, &self::flushOutput);
-  connect(&status_timer_, &QTimer::timeout, this, &self::onStatusAnimationTimeout);
   connect(&process_, &QProcess::readyReadStandardOutput, this, &self::readStandardOutput);
   connect(&process_, &QProcess::readyReadStandardError, this, &self::readStandardError);
   connect(&process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &self::onProcessFinished);
@@ -80,7 +79,6 @@ FcConsoleWidget::FcConsoleWidget(QWidget* _parent) : QWidget(_parent)
   }
 
   flush_timer_.setInterval(50);
-  status_timer_.setInterval(500);
 
   setStatus(kStopped);
 }
@@ -169,21 +167,21 @@ void FcConsoleWidget::clear()
 
 void FcConsoleWidget::setStatus(Status _status)
 {
+  QString text;
   switch (_status) {
     case kStopped:
-      status_text_.clear();
       break;
     case kWaiting:
-      status_text_ = "Waiting for system logs";
+      text = "Waiting for system logs";
       break;
     case kReceiving:
-      status_text_ = "Receiving system logs";
+      text = "Receiving system logs";
       break;
     case kStopping:
-      status_text_ = "Stopping";
+      text = "Stopping";
       break;
     case kError:
-      status_text_ = "Error";
+      text = "Error";
       break;
     default:
       throw;
@@ -200,27 +198,12 @@ void FcConsoleWidget::setStatus(Status _status)
   }
   const auto new_running = isRunning();
 
-  if (new_running) {
-    if (!status_timer_.isActive()) {
-      status_timer_.start();
-    }
-  }
-  else {
-    status_timer_.stop();
-    status_animation_step_ = 0;
-  }
-
-  updateStatusLabel();
+  status_label_->setStatus(text, new_running);
   updateActions();
 
   if (old_running != new_running) {
     Q_EMIT runningChanged(new_running);
   }
-}
-
-void FcConsoleWidget::updateStatusLabel()
-{
-  status_label_->setText(status_text_ + QString(status_animation_step_, '.'));
 }
 
 void FcConsoleWidget::updateActions()
@@ -360,12 +343,6 @@ void FcConsoleWidget::onWrapToggled(bool _checked)
   qDebug().nospace() << "FcConsoleWidget::onWrapToggled(" << _checked << ")";
 
   output_->setLineWrapMode(_checked ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
-}
-
-void FcConsoleWidget::onStatusAnimationTimeout()
-{
-  ++status_animation_step_ %= 4;
-  updateStatusLabel();
 }
 
 void FcConsoleWidget::onProcessFinished(int _code, QProcess::ExitStatus _status)

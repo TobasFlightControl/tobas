@@ -45,6 +45,7 @@ Q_SIGNALS:
   void remoteHeartbeatReceived(const tobas_msgs::msg::Heartbeat::ConstSharedPtr& _msg);
   void rawImuReceived(const tobas_msgs::Imu::ConstSharedPtr& _msg);
   void rawMagReceived(const tobas_msgs::MagneticField::ConstSharedPtr& _msg);
+  void rtcmStatusReceived(const tobas_real_msgs::msg::RtcmStatus::ConstSharedPtr& _msg);
 
 public:
   explicit RosQtBridge(QObject* _parent = nullptr);

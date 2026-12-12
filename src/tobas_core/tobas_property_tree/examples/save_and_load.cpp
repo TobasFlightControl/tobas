@@ -22,7 +22,7 @@ std::ostream& operator<<(std::ostream& _os, const std::vector<T>& _vec)
   }
 
   _os << "[";
-  for (std::size_t i = 0; i < size - 1; ++i) {
+  for (size_t i = 0; i < size - 1; ++i) {
     _os << _vec[i] << " ";
   }
   _os << _vec[size - 1] << "]";

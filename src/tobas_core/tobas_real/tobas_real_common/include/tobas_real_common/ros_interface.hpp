@@ -18,5 +18,6 @@ namespace service
 {
 static constexpr char kGetNtripParams[] = "get_ntrip_parameters";
 static constexpr char kSetNtripParams[] = "set_ntrip_parameters";
+static constexpr char kClearNtripParams[] = "clear_ntrip_parameters";
 }  // namespace service
 }  // namespace tobas::real

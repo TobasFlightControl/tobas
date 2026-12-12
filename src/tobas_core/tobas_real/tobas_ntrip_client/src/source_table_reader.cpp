@@ -19,6 +19,7 @@ namespace
 constexpr size_t kMountPointIndex = 1;
 constexpr size_t kLatitudeIndex = 9;
 constexpr size_t kLongitudeIndex = 10;
+constexpr size_t kNmeaIndex = 11;
 
 /** Convert latitude and longitude in degrees to Cartesian coordinates on the unit sphere. */
 auto toUnitSphere(double _latitude_deg, double _longitude_deg)
@@ -35,8 +36,11 @@ SourceTableReader::SourceTableReader(const std::string& _data)
 
   while (std::getline(data_stream, record)) {
     // Skip lines that are not stream records, which start with STR.
-    if (!record.starts_with("STR")) {
+    if (!record.starts_with("STR;")) {
       continue;
+    }
+    if (record.ends_with('\r')) {
+      record.pop_back();
     }
 
     // Split the stream record into semicolon-separated columns.
@@ -51,7 +55,7 @@ SourceTableReader::SourceTableReader(const std::string& _data)
       continue;
     }
 
-    // Store the validated stream record for distance-based sorting.
+    // Keep the stream record for distance-based sorting and NMEA lookup.
     mount_points_.push_back(columns);
   }
 
@@ -101,5 +105,21 @@ std::vector<std::string> SourceTableReader::sortMountPoints(double _latitude_deg
     sorted_names.push_back(mount_point.second);
   }
   return sorted_names;
+}
+
+std::optional<bool> SourceTableReader::requiresGga(std::string_view _mount_point) const
+{
+  for (const auto& columns : mount_points_) {
+    if (columns[kMountPointIndex] != _mount_point || columns.size() <= kNmeaIndex) {
+      continue;
+    }
+    if (columns[kNmeaIndex] == "1") {
+      return true;
+    }
+    if (columns[kNmeaIndex] == "0") {
+      return false;
+    }
+  }
+  return std::nullopt;
 }
 }  // namespace tobas::ntrip

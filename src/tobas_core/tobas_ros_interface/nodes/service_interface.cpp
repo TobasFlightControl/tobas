@@ -67,6 +67,7 @@ ServiceInterfaceNode::ServiceInterfaceNode(const rclcpp::NodeOptions& _options)
   addService<tobas_real_msgs::srv::SetRcInputParams>(real::handler::rcin::kSetParamSrv);
   addService<tobas_real_msgs::srv::GetNtripClientParams>(real::service::kGetNtripParams);
   addService<tobas_real_msgs::srv::SetNtripClientParams>(real::service::kSetNtripParams);
+  addService<std_srvs::srv::Trigger>(real::service::kClearNtripParams);
 
   addService<tobas_dparam_msgs::srv::GetParams>(path::join(node::kImuFilterConfigServer, service::kGetDynamicParams));
   addService<tobas_dparam_msgs::srv::GetParams>(path::join(node::kRpmControlConfigServer, service::kGetDynamicParams));

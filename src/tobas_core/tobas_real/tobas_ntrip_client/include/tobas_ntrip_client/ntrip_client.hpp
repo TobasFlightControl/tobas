@@ -9,7 +9,8 @@
 #include <cstdint>
 #include <deque>
 #include <expected>
-#include <functional>
+#include <future>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -23,12 +24,20 @@ namespace tobas::ntrip
 class NtripClient
 {
 public:
+  using InitializationFuture = std::future<std::expected<void, std::string>>;
+
   /** Connection lifecycle shared by the calling and initialization threads. */
   enum class Status
   {
     kDisconnected,
     kInitializing,
     kConnected,
+  };
+
+  struct Position
+  {
+    double latitude;
+    double longitude;
   };
 
   explicit NtripClient() = default;
@@ -43,17 +52,15 @@ public:
   /** Cancel initialization and close the connection from the calling thread. */
   void disconnect();
 
-  /** Initialize asynchronously within the timeout and report the result or error through the callback. */
-  void initialize(
-    const std::string& _server_ip,
+  /** Return a future for the connection result, including errors that prevent initialization from starting. */
+  InitializationFuture initialize(
+    const std::string& _server_host,
     uint16_t _server_port,
     const std::string& _mount_point,
     const std::string& _user_name,
     const std::string& _password,
-    double _latitude,
-    double _longitude,
-    std::chrono::milliseconds _timeout,
-    const std::function<void(const std::expected<void, std::string>&)>& _callback);
+    std::optional<Position> _position,
+    std::chrono::milliseconds _timeout);
 
   /**
    * Receive all available valid RTCM frames in stream order without waiting for data.
@@ -80,13 +87,12 @@ private:
 
   /** Perform initialization using a shared deadline, returning an error description on failure. */
   std::expected<void, std::string> initializeImpl(
-    const std::string& _server_ip,
+    const std::string& _server_host,
     uint16_t _server_port,
     const std::string& _mount_point,
     const std::string& _user_name,
     const std::string& _password,
-    double _latitude,
-    double _longitude,
+    std::optional<Position> _position,
     std::chrono::steady_clock::time_point _deadline,
     std::stop_token _stop);
 

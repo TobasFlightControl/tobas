@@ -1,0 +1,38 @@
+<package format="3">
+  <name>tobas_hardware_setup</name>
+  <version>2.18.0</version>
+  <description>Qt tools for Tobas sensor calibration and actuator testing.</description>
+  <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
+  <license>GPL-3.0-or-later</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>tobas_cmake</buildtool_depend>
+
+  <depend>ament_index_cpp</depend>
+  <depend>geometry_msgs</depend>
+  <depend>magic_enum</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>visualization_msgs</depend>
+
+  <depend>tobas_dparam_client</depend>
+  <depend>tobas_drone_core</depend>
+  <depend>tobas_dsp</depend>
+  <depend>tobas_eigen_conversions</depend>
+  <depend>tobas_geographic</depend>
+  <depend>tobas_gui_common</depend>
+  <depend>tobas_kdl</depend>
+  <depend>tobas_kdl_conversions</depend>
+  <depend>tobas_qt_tools</depend>
+  <depend>tobas_qwt_vendor</depend>
+  <depend>tobas_real_common</depend>
+  <depend>tobas_real_msgs</depend>
+  <depend>tobas_rqt_bridge</depend>
+  <depend>tobas_rqt_tools</depend>
+  <depend>tobas_rviz_wrapper</depend>
+  <depend>tobas_time_tools</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
