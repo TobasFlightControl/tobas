@@ -281,8 +281,8 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   const Eigen::Matrix3d& _grav_cov,
   const ch::steady_clock::time_point& _time)
 {
-  assert(eigen::isSymmetricSemiPositiveDefinite(_acc_cov));
-  assert(eigen::isSymmetricSemiPositiveDefinite(_gyro_cov));
+  assert(eigen::isSymmetricPositiveDefinite(_acc_cov));
+  assert(eigen::isSymmetricPositiveDefinite(_gyro_cov));
   assert(eigen::isSymmetricPositiveDefinite(_grav_cov));
 
   // Compute the sampling time and update the timestamp.
@@ -306,17 +306,6 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   const Eigen::Matrix3d W_Rot_B = q.toRotationMatrix();
   const Eigen::Vector3d acc_grav_W = W_Rot_B * acc_B + getGravVector(x_);
 
-  // Correct IMU covariance.
-  // Each sensor reading includes bias, so an extremely small variance observed at rest or in similar conditions,
-  // where the bias component is likely dominant, does not represent the real uncertainty.
-  // If a biased value is treated as certain and the covariance does not grow,
-  // observation correction may not be applied and the attitude may diverge,
-  // so lower bounds are imposed on the eigenvalues.
-  constexpr double kMinAccStddev = 0.1;    // [m/s^2]
-  constexpr double kMinGyroStddev = 0.01;  // [rad/s]
-  const auto acc_cov_fixed = eigen::nearestPositiveDefinite(_acc_cov, math::sqr(kMinAccStddev));
-  const auto gyro_cov_fixed = eigen::nearestPositiveDefinite(_gyro_cov, math::sqr(kMinGyroStddev));
-
   // (260) Nominal-state kinematics.
   x_.segment<3>(kPosIdx) += vel_W * dt;
   if (enable_second_integral_) {
@@ -337,8 +326,8 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   P_ = F_x_ * P_.selfadjointView<Eigen::Lower>() * F_x_.transpose();  // TODO: Compute only the required parts.
 
   // (269) Second term: apply process noise.
-  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * acc_cov_fixed * W_Rot_B.transpose() * dt2;
-  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * gyro_cov_fixed * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * _acc_cov * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * _gyro_cov * W_Rot_B.transpose() * dt2;
   P_.diagonal().segment<3>(kDeltaAccBiasIdx).array() += math::sqr(acc_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaGyroBiasIdx).array() += math::sqr(gyro_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaMagHardBiasIdx).array() += math::sqr(mag_hard_bias_proc_noise_density_) * dt;
