@@ -9,6 +9,8 @@
 #include <eigen3/Eigen/LU>
 #include <eigen3/Eigen/SVD>
 
+#include <tobas_math/float.hpp>
+
 #include "./core.hpp"
 
 namespace tobas::eigen

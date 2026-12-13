@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include <memory>
-
 #include <QComboBox>
 #include <QPlainTextEdit>
 #include <QProcess>

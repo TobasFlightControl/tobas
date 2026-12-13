@@ -3,6 +3,7 @@
 
 #include "tobas_bootmedia_config/ip_address/ip_address.hpp"
 
+#include <QString>
 #include <QVBoxLayout>
 
 #include <tobas_qt_tools/cast.hpp>

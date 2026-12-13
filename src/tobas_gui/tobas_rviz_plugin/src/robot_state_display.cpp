@@ -42,6 +42,7 @@
 #include "tobas_rviz_plugin/robot_state_display.hpp"
 
 #include <QDebug>
+#include <rviz_common/display_context.hpp>
 
 #include "tobas_rviz_plugin/conversions.hpp"
 #include "tobas_rviz_plugin/link_updater.hpp"

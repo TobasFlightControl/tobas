@@ -3,7 +3,6 @@
 
 #include "tobas_setup_assistant/joint_state_publisher.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <functional>
 

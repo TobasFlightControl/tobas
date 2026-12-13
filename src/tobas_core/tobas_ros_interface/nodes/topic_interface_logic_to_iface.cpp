@@ -7,8 +7,6 @@
 
 #include <rclcpp/executors/events_cbg_executor/events_cbg_executor.hpp>
 #include <rclcpp/node.hpp>
-#include <rclcpp/publisher.hpp>
-#include <rclcpp/subscription.hpp>
 #include <rclcpp/subscription_base.hpp>
 #include <rclcpp/utilities.hpp>
 

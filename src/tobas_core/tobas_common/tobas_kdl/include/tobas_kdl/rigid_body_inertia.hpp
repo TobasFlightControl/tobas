@@ -30,6 +30,7 @@
 #include <string>
 
 #include "./frames.hpp"
+#include "./impulse.hpp"
 #include "./rotational_inertia.hpp"
 #include "./segment_jacobian.hpp"
 

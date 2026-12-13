@@ -5,8 +5,6 @@
 
 #include <QFormLayout>
 
-#include <tobas_yaml_tools/convert/qstring.hpp>
-
 namespace tobas::gui::sa::propulsion::ice
 {
 namespace

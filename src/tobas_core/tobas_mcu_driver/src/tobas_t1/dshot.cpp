@@ -8,6 +8,7 @@
 #include <format>
 #include <iostream>
 
+#include <tobas_dshot/command.hpp>
 #include <tobas_math/definitions.hpp>
 #include <tobas_std_tools/error.hpp>
 #include <tobas_std_tools/unit_conversions.hpp>

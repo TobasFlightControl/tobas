@@ -3,14 +3,13 @@
 
 #pragma once
 
-#include <utility>
+#include <unordered_map>
 
 #include <QString>
 #include <QTimer>
 
 #include <tobas_qt_tools/widgets/combo_box.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
-#include <tobas_udev/core.hpp>
 
 #include "./bootmedia.hpp"
 

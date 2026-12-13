@@ -5,7 +5,6 @@
 
 #include <QTimer>
 #include <QVBoxLayout>
-#include <QWidget>
 
 #include <tobas_drone_core/drone.hpp>
 #include <tobas_kdl/tree.hpp>

@@ -6,6 +6,8 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 
+#include <utility>
+
 #include <QDebug>
 #include <QHBoxLayout>
 
@@ -13,6 +15,7 @@
 #include <tobas_linux/execute_command.hpp>
 #include <tobas_qt_tools/message.hpp>
 #include <tobas_std_tools/error.hpp>
+#include <tobas_udev/core.hpp>
 
 #include "tobas_bootmedia_config/constants.hpp"
 

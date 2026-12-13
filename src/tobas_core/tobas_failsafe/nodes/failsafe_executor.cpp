@@ -7,7 +7,6 @@
 #include <tobas_mission_items/mission.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_std_tools/byte.hpp>
-#include <tobas_tools/util.hpp>
 
 #include <tobas_mission_msgs/action/execute_mission.hpp>
 #include <tobas_msgs/msg/arming.hpp>

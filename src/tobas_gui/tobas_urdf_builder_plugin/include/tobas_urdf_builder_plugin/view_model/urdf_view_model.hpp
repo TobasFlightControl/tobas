@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <tinyxml2.h>
 #include <urdf/model.hpp>
 
 #include "./joint_view_model.hpp"

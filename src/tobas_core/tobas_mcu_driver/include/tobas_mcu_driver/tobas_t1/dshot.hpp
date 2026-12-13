@@ -8,7 +8,6 @@
 #include <string>
 
 #include <tobas_algorithm/crc.hpp>
-#include <tobas_dshot/command.hpp>
 #include <tobas_linux/spi_dev.hpp>
 
 namespace tobas::t1

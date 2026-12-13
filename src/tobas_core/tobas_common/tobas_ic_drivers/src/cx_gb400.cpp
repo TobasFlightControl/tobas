@@ -3,6 +3,8 @@
 
 #include "tobas_ic_drivers/cx_gb400.hpp"
 
+#include <linux/usb/video.h>
+
 #include <iostream>
 
 namespace tobas::driver

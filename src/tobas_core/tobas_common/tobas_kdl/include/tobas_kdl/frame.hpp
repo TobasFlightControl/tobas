@@ -37,7 +37,6 @@
 #include <string>
 
 #include "./accel.hpp"
-#include "./impulse.hpp"
 #include "./rotation.hpp"
 #include "./twist.hpp"
 #include "./vector.hpp"

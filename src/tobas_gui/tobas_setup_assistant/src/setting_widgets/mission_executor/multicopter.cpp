@@ -10,7 +10,6 @@
 
 #include <tobas_qt_tools/widgets/scroll_area.hpp>
 #include <tobas_std_tools/unit_conversions.hpp>
-#include <tobas_yaml_tools/convert/qstring.hpp>
 #include <tobas_yaml_tools/format.hpp>
 
 namespace tobas::gui::sa::mission

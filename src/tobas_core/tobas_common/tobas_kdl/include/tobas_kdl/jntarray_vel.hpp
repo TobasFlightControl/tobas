@@ -26,8 +26,8 @@
 
 #pragma once
 
-#include "./frame_vel.hpp"
 #include "./jntarray.hpp"
+#include "./utilities/rall1d.hpp"
 #include "./utilities/utility.hpp"
 
 namespace tobas::kdl

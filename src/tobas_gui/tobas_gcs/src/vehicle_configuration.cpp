@@ -5,7 +5,6 @@
 
 #include <memory>
 #include <mutex>
-#include <utility>
 
 #include <QEventLoop>
 #include <QTimer>

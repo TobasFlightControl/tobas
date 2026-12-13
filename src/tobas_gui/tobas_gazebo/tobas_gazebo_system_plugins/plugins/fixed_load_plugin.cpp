@@ -7,7 +7,6 @@
 #include <optional>
 
 #include <gz/math/Pose3.hh>
-#include <gz/math/Quaternion.hh>
 #include <gz/sim/Link.hh>
 #include <gz/sim/Model.hh>
 #include <gz/sim/SdfEntityCreator.hh>

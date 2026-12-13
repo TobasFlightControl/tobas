@@ -7,7 +7,7 @@
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
 
-#include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
+#include <tobas_msgs_adapter/odometry.hpp>
 #include <tobas_msgs_adapter/rc_input.hpp>
 
 namespace tobas::rc

@@ -4,7 +4,6 @@
 #pragma once
 
 #include <QPushButton>
-#include <QString>
 
 #include <tobas_qt_tools/widgets/tab_widget.hpp>
 

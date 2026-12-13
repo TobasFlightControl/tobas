@@ -7,7 +7,8 @@
 #include <mutex>
 #include <string>
 
-#include <tobas_ros2_tools/definitions.hpp>
+#include <rclcpp/subscription.hpp>
+
 #include <tobas_ros2_tools/sync_action_client.hpp>
 #include <tobas_ros2_tools/sync_service_client.hpp>
 

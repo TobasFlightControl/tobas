@@ -5,8 +5,6 @@
 
 #include <QVBoxLayout>
 
-#include <tobas_yaml_tools/convert/qstring.hpp>
-
 namespace tobas::gui::sa::ctrl
 {
 namespace

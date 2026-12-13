@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <condition_variable>
-#include <exception>
 #include <format>
 #include <memory>
 #include <mutex>

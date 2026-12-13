@@ -5,7 +5,6 @@
 
 #include <cassert>
 #include <ranges>
-#include <utility>
 
 #include <tobas_eigen_tools/core.hpp>
 #include <tobas_quadprog/utils.hpp>

@@ -5,7 +5,6 @@
 
 #include <utility>
 
-#include <QCloseEvent>
 #include <QDebug>
 #include <QHBoxLayout>
 #include <QProcessEnvironment>

@@ -42,6 +42,7 @@
 
 #include "tobas_rviz_plugin/robot_model.hpp"
 
+#include <memory>
 #include <set>
 
 #include <QDebug>

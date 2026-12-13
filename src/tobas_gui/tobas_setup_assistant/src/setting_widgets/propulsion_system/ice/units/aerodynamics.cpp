@@ -4,7 +4,6 @@
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/ice/propulsion_units/aerodynamics.hpp"
 
 #include <QVBoxLayout>
-
 #include <eigen3/Eigen/SVD>
 
 #include <tobas_eigen_tools/core.hpp>
@@ -13,7 +12,6 @@
 #include <tobas_std_tools/unit_conversions.hpp>
 #include <tobas_yaml_tools/convert/eigen.hpp>
 
-#include "tobas_setup_assistant/setting_tabs/propulsion_system/constants.hpp"
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/ice/propulsion_units/blade_theory.hpp"
 
 namespace tobas::gui::sa::propulsion::ice

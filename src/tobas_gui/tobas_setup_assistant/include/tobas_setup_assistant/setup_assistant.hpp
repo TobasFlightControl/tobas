@@ -12,7 +12,6 @@
 #include <tobas_ros2_tools/sync_param_client.hpp>
 #include <tobas_uadf/parser.hpp>
 
-#include "./constants.hpp"
 #include "./frame_tree.hpp"
 #include "./frame_type_detector.hpp"
 #include "./joint_state_publisher.hpp"

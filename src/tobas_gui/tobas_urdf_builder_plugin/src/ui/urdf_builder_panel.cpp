@@ -11,6 +11,7 @@
 #include <QMessageBox>
 #include <QScrollBar>
 #include <pluginlib/class_list_macros.hpp>
+#include <urdf/model.hpp>
 
 #include "ui_urdf_builder_panel.h"
 

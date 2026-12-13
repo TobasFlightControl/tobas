@@ -4,7 +4,7 @@
 #pragma once
 
 #include <tobas_command_msgs/msg/speed_roll_delta_pitch.hpp>
-#include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
+#include <tobas_msgs_adapter/odometry.hpp>
 
 namespace tobas
 {

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string>
