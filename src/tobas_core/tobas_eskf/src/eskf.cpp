@@ -4,11 +4,11 @@
 #include "tobas_eskf/eskf.hpp"
 
 #include <cassert>
+#include <cmath>
 #include <format>
 
 #include <tobas_algorithm/core.hpp>
 #include <tobas_math/core.hpp>
-#include <tobas_std_tools/geometry.hpp>
 #include <tobas_std_tools/standard_atmosphere.hpp>
 
 using namespace std::chrono_literals;
@@ -507,30 +507,16 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticFieldH
 
   const auto& x = x_history_.closestAfterValue(_time);
 
-  // Get Euler angles.
-  const auto R_W_B = getQuaternion(x);
-  const auto [roll_pred, pitch_pred, yaw_pred] = st::eulerFromQuaternion(R_W_B.x(), R_W_B.y(), R_W_B.z(), R_W_B.w());
+  const Eigen::Matrix3d R_W_B = getDCM(x);
+  const Eigen::Vector3d mag_meas_W = R_W_B * _mag_meas;
 
-  // Move the geomagnetic field to ground coordinate system `G`,
-  // whose yaw alone matches the body and whose XY axes are parallel to the ground.
-  const Eigen::AngleAxisd R_W_G(yaw_pred, Eigen::Vector3d::UnitZ());
-  const auto mag_G = R_W_G.inverse() * (R_W_B * _mag_meas);  // Reduce computation by evaluating from the back.
-  const auto mx = mag_G.x();
-  const auto my = mag_G.y();
+  const auto azimuth_ref = std::atan2(mag_W_.y(), mag_W_.x());
+  const auto azimuth_meas = std::atan2(mag_meas_W.y(), mag_meas_W.x());
+  const auto delta = algo::wrapPi(azimuth_ref - azimuth_meas);
 
-  // Compute yaw error.
-  const auto yaw_ref = std::atan2(mag_W_.y(), mag_W_.x());
-  const auto yaw_meas = yaw_ref - std::atan2(my, mx);
-  const auto delta = algo::wrapPi(yaw_meas - yaw_pred);
+  // Model heading error as the component of the body-frame rotation error along world vertical.
+  H_yaw_.block<1, 3>(0, kDeltaThetaIdx) = R_W_B.row(2);
 
-  // Update the output equation.
-  const auto H = hamiltonToYawOutputMatrix(x);
-  if (!H) {
-    return std::unexpected(H.error());
-  }
-  H_yaw_.block<1, 3>(0, kDeltaThetaIdx) = *H * getQ_dtheta(x);
-
-  // Update the posterior estimate.
   return correct(Eigen::Scalard(delta), Eigen::Scalard(_yaw_var), H_yaw_);
 }
 
@@ -568,76 +554,6 @@ ErrorStateKalmanFilter::quatRotationDerivative(const StateVector& _x, const Eige
   res.block<3, 3>(0, 1) = 2 * (_a.dot(v) * E3 + v * _a.transpose() - _a * v.transpose() - w * eigen::skew(_a));
 
   return res;
-}
-
-std::expected<Eigen::RowVector4d, std::string>
-ErrorStateKalmanFilter::hamiltonToYawOutputMatrix(const StateVector& _x) const
-{
-  // Ref: [Ekf::fuseYaw321](https://github.com/PX4/PX4-ECL/blob/46dd05a9159817035dab6acebc33f8a3da69d3a7/EKF/mag_fusion.cpp#L420)
-
-  constexpr double kEpsilon = 1e-6;
-
-  const auto ham = getHamilton(_x);
-  const auto& qw = ham(0);
-  const auto& qx = ham(1);
-  const auto& qy = ham(2);
-  const auto& qz = ham(3);
-
-  // Choose A or B computational paths to avoid singularity in derivation at +-90 degrees yaw.
-  bool can_use_a = false;
-  const auto sa0 = 2 * qz;
-  const auto sa1 = 2 * qy;
-  const auto sa2 = sa0 * qw + sa1 * qx;
-  const auto sa3 = math::sqr(qw) + math::sqr(qx) - math::sqr(qy) - math::sqr(qz);
-  double sa4, sa5_inv;
-  if (math::sqr(sa3) > kEpsilon) {
-    sa4 = 1 / math::sqr(sa3);
-    sa5_inv = math::sqr(sa2) * sa4 + 1;
-    can_use_a = std::abs(sa5_inv) > kEpsilon;
-  }
-  bool can_use_b = false;
-  const auto sb0 = 2 * qw;
-  const auto sb1 = 2 * qx;
-  const auto sb2 = sb0 * qz + sb1 * qy;
-  const auto sb4 = math::sqr(qw) + math::sqr(qx) - math::sqr(qy) - math::sqr(qz);
-  double sb3, sb5_inv;
-  if (math::sqr(sb2) > kEpsilon) {
-    sb3 = 1 / math::sqr(sb2);
-    sb5_inv = sb3 * math::sqr(sb4) + 1;
-    can_use_b = std::abs(sb5_inv) > kEpsilon;
-  }
-
-  // Compute output matrix.
-  Eigen::RowVector4d H;
-  if (can_use_a && (!can_use_b || std::abs(sa5_inv) >= std::abs(sb5_inv))) {
-    const auto sa5 = 1 / sa5_inv;
-    const auto sa6 = 1 / sa3;
-    const auto sa7 = sa2 * sa4;
-    const auto sa8 = 2 * sa7;
-    const auto sa9 = 2 * sa6;
-
-    H(0) = sa5 * (sa0 * sa6 - sa8 * qw);
-    H(1) = sa5 * (sa1 * sa6 - sa8 * qx);
-    H(2) = sa5 * (sa1 * sa7 + sa9 * qx);
-    H(3) = sa5 * (sa0 * sa7 + sa9 * qw);
-  }
-  else if (can_use_b && (!can_use_a || std::abs(sb5_inv) > std::abs(sa5_inv))) {
-    const auto sb5 = 1 / sb5_inv;
-    const auto sb6 = 1 / sb2;
-    const auto sb7 = sb3 * sb4;
-    const auto sb8 = 2 * sb7;
-    const auto sb9 = 2 * sb6;
-
-    H(0) = -sb5 * (sb0 * sb6 - sb8 * qz);
-    H(1) = -sb5 * (sb1 * sb6 - sb8 * qy);
-    H(2) = -sb5 * (-sb1 * sb7 - sb9 * qy);
-    H(3) = -sb5 * (-sb0 * sb7 - sb9 * qz);
-  }
-  else {
-    return std::unexpected("Unable to compute the output matrix of yaw angle observation.");
-  }
-
-  return H;
 }
 
 void ErrorStateKalmanFilter::setMagSoftBiasFromMatrix(const Eigen::Matrix3d& _t)

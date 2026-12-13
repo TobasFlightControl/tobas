@@ -284,9 +284,6 @@ private:
   /** Partial derivative of vector `v` rotated by `q` with respect to `q`: `d(q * v * q') / d(q)`. */
   Eigen::Matrix<double, 3, 4> quatRotationDerivative(const StateVector& _x, const Eigen::Vector3d& _a) const;
 
-  /** Output equation from quaternion to yaw. */
-  std::expected<Eigen::RowVector4d, std::string> hamiltonToYawOutputMatrix(const StateVector& _x) const;
-
   void setMagSoftBiasFromMatrix(const Eigen::Matrix3d& _t);
   void applyConstraints();
   void resetStateHistory();
