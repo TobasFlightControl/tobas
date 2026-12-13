@@ -63,15 +63,6 @@ class ErrorStateKalmanFilter
   static constexpr double kMinGravity = 9.75;               // [m/s^2]
   static constexpr double kMaxGravity = 9.85;               // [m/s^2]
 
-  // Limits on sensor uncertainty.
-  // Each sensor reading includes bias, so an extremely small variance observed at rest or in similar conditions,
-  // where the bias component is likely dominant, does not represent the real uncertainty.
-  // If a biased value is treated as certain and the covariance does not grow,
-  // observation correction may not be applied and the attitude may diverge,
-  // so lower bounds are imposed on the eigenvalues.
-  static constexpr double kMinGyroStddev = 0.01;  // [rad/s]
-  static constexpr double kMinAccStddev = 0.1;    // [m/s^2]
-
   // Miscellaneous.
   static constexpr auto kStateHistoryTimeWindow = std::chrono::milliseconds(500);
   static constexpr double kFreeFallAccelNormThresh = 0.1;  // [G]

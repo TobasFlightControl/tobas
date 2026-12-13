@@ -308,8 +308,8 @@ double ErrorStateKalmanFilter::measureIMU(
   const Eigen::Matrix3d& grav_cov,
   const ch::steady_clock::time_point& time)
 {
-  assert(eigen::isSymmetricSemiPositiveDefinite(acc_cov));
-  assert(eigen::isSymmetricSemiPositiveDefinite(gyro_cov));
+  assert(eigen::isSymmetricPositiveDefinite(acc_cov));
+  assert(eigen::isSymmetricPositiveDefinite(gyro_cov));
   assert(eigen::isSymmetricPositiveDefinite(grav_cov));
 
   // Compute the sampling time and update the timestamp.
@@ -334,10 +334,6 @@ double ErrorStateKalmanFilter::measureIMU(
   const Eigen::Matrix3d W_Rot_B = q.toRotationMatrix();
   const Eigen::Vector3d acc_grav_W = W_Rot_B * acc_B + getGravVector(x_);
 
-  // Correct IMU covariance.
-  const auto acc_cov_fixed = eigen::nearestPositiveDefinite(acc_cov, math::sqr(kMinAccStddev));
-  const auto gyro_cov_fixed = eigen::nearestPositiveDefinite(gyro_cov, math::sqr(kMinGyroStddev));
-
   // (260) Nominal-state kinematics.
   x_.segment<3>(kPosIdx) += vel_W * dt;
   if (enable_second_integral_) {
@@ -358,8 +354,8 @@ double ErrorStateKalmanFilter::measureIMU(
   P_ = F_x_ * P_.selfadjointView<Eigen::Lower>() * F_x_.transpose();  // TODO: Compute only the required parts.
 
   // (269) Second term: apply process noise.
-  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * acc_cov_fixed * W_Rot_B.transpose() * dt2;
-  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * gyro_cov_fixed * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * acc_cov * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * gyro_cov * W_Rot_B.transpose() * dt2;
   P_.diagonal().segment<3>(kDeltaAccBiasIdx).array() += math::sqr(acc_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaGyroBiasIdx).array() += math::sqr(gyro_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaMagHardBiasIdx).array() += math::sqr(mag_hard_bias_proc_noise_density_) * dt;
