@@ -21,6 +21,7 @@
   <depend>tobas_simulation_gui</depend>
 
   <exec_depend>avahi-utils</exec_depend>
+  <exec_depend>iproute2</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rmw_cyclonedds_cpp</exec_depend>

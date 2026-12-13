@@ -104,7 +104,7 @@ private:
   cmn::RemoteProjectBuilder remote_proj_builder_;
 
   void reset();
-  void initializeRos();
+  std::expected<void, QString> initializeRos();
   void deinitializeRos();
   std::expected<void, QString> connectToVehicle(const QString& _drone, const QString& _id);
   void disconnectFromVehicle();

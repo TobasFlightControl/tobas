@@ -169,9 +169,11 @@ void SimulationWidget::launchSimulation()
 
   launch_proc_ = new SimulationProcess(this);
 
-  // Use the Tobas communication domain while preserving the inherited environment.
+  // Use the vehicle domain and prevent Gazebo from inheriting the last FC's interface and peer address.
   auto environment = QProcessEnvironment::systemEnvironment();
   environment.insert("ROS_DOMAIN_ID", QString::number(comm::kDomainId));
+  environment.remove("ROS_STATIC_PEERS");
+  environment.remove("CYCLONEDDS_URI");
   launch_proc_->setProcessEnvironment(environment);
 
   // Forward child process output to the caller.

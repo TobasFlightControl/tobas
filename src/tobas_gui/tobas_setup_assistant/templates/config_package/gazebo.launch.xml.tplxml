@@ -20,9 +20,14 @@
   <arg name="pitch" default="0.0" description="Initial pitch angle in radians." />
   <arg name="yaw" default="0.0" description="Initial yaw angle in radians." />
 
-  <!-- Set environment variables -->
-  <!-- NOTE: Must be set at the top level (outside any scoped <group>) to affect all nodes/includes. -->
-  <set_env name="ROS_AUTOMATIC_DISCOVERY_RANGE" value="LOCALHOST" if="$(var localhost_only)" />
+  <!-- Keep these settings in effect for all subsequent nodes and includes. -->
+  <group if="$(var localhost_only)" scoped="false">
+    <set_env name="ROS_AUTOMATIC_DISCOVERY_RANGE" value="LOCALHOST" />
+    <set_env
+      name="CYCLONEDDS_URI"
+      value="&lt;CycloneDDS>&lt;Domain>&lt;General>&lt;Interfaces>&lt;NetworkInterface name='lo'/>&lt;/Interfaces>&lt;/General>&lt;/Domain>&lt;/CycloneDDS>"
+    />
+  </group>
 
   <!-- Set common parameters -->
   <set_parameter name="use_sim_time" value="$(var use_sim_time)" />

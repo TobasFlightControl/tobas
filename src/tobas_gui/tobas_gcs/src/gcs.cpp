@@ -3,17 +3,22 @@
 
 #include "tobas_gcs/gcs.hpp"
 
+#include <exception>
 #include <memory>
 #include <ranges>
 #include <utility>
 
 #include <QAbstractItemView>
+#include <QByteArray>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
-#include <QScopeGuard>
+#include <QProcess>
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -64,10 +69,30 @@ QString endpointText(const DiscoveredFlightController& _fc)
   return _fc.hostname + " (" + _fc.address + ") [" + config + ']';
 }
 
-rclcpp::Context::SharedPtr createRosContext(const QString& _static_peer, std::vector<std::string> _ros_args)
+std::expected<QString, QString> routeInterface(const QString& _address)
 {
-  TOBAS_CHECK(::qputenv("ROS_STATIC_PEERS", _static_peer.toUtf8()));
+  // Query the current route on each connection so Cyclone DDS follows network changes.
+  const auto error = QString("Could not determine the network interface for %1.").arg(_address);
+  QProcess route;
+  route.start("ip", { "-j", "-4", "route", "get", _address });
+  if (!route.waitForFinished()) {
+    return std::unexpected(error + '\n' + route.errorString());
+  }
+  if (route.exitStatus() != QProcess::NormalExit || route.exitCode() != 0) {
+    return std::unexpected(error + '\n' + QString::fromLocal8Bit(route.readAllStandardError()).trimmed());
+  }
 
+  // The first route in the JSON array identifies the outgoing interface in its `dev` field.
+  const auto routes = QJsonDocument::fromJson(route.readAllStandardOutput()).array();
+  const auto interface = routes.at(0).toObject().value("dev").toString();
+  if (interface.isEmpty()) {
+    return std::unexpected(error);
+  }
+  return interface;
+}
+
+rclcpp::Context::SharedPtr createRosContext(std::vector<std::string> _ros_args)
+{
   std::vector<char*> ros_argv;
   for (auto& arg : _ros_args) {
     ros_argv.push_back(arg.data());
@@ -250,12 +275,34 @@ void GroundControlStationWidget::reset()
   qt::processAllQueuedEvents();
 }
 
-void GroundControlStationWidget::initializeRos()
+std::expected<void, QString> GroundControlStationWidget::initializeRos()
 {
   qDebug() << "GroundControlStationWidget::initializeRos";
 
-  const auto context = createRosContext(currentAddress(), ros_args_);
+  // Find the interface Linux uses to reach the selected FC or local simulation.
+  const auto address = currentAddress();
+  const auto interface = routeInterface(address);
+  if (!interface) {
+    return std::unexpected(interface.error());
+  }
+
+  // Configure Cyclone DDS to advertise this interface's address in the vehicle domain.
+  cyclonedds::Data dds_data;
+  dds_data.domain_id = comm::kDomainId;
+  dds_data.interfaces.emplace_back(interface->toStdString());
+  const auto dds_uri = QByteArray::fromStdString(cyclonedds::exportText(dds_data));
+
+  // Set the interface and discovery peer before ROS initializes the context and creates the first node.
+  if (!::qputenv("CYCLONEDDS_URI", dds_uri) || !::qputenv("ROS_STATIC_PEERS", address.toUtf8())) {
+    return std::unexpected(QString("Could not set the ROS environment for %1.").arg(address));
+  }
+
+  // Use a separate ROS context for vehicle communication so the local GCS node stays in its own domain.
+  qInfo().nospace() << "Connecting to " << address << " via " << *interface << '.';
+  const auto context = createRosContext(ros_args_);
   remote_node_manager_.emplace(context, "gcs_remote_interface");
+
+  return {};
 }
 
 void GroundControlStationWidget::deinitializeRos()
@@ -617,7 +664,12 @@ void GroundControlStationWidget::onConnectButtonClicked()
   qt::WaitSpinnerWidget spinner(Qt::WindowModal, this);
   spinner.start();
 
-  initializeRos();
+  if (const auto result = initializeRos(); !result) {
+    spinner.stop();
+    disconnectFromVehicle();
+    qt::qErrorBox(this, result.error());
+    return;
+  }
 
   if (const auto result = connectToVehicle(*fc.drone, *fc.id); !result) {
     spinner.stop();
@@ -863,7 +915,12 @@ void GroundControlStationWidget::onWriteButtonClicked()
 
   // Connect to the vehicle.
   progress.setLabelText("Receiving the vehicle configuration.");
-  initializeRos();
+  if (const auto result = initializeRos(); !result) {
+    progress.close();
+    disconnectFromVehicle();
+    qt::qErrorBox(this, result.error());
+    return;
+  }
   if (const auto result = connectToVehicle(next_drone, next_id); !result) {
     progress.close();
     disconnectFromVehicle();

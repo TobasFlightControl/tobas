@@ -13,15 +13,13 @@ static constexpr char kGeneral[] = "General";
 static constexpr char kInterfaces[] = "Interfaces";
 static constexpr char kNetworkIface[] = "NetworkInterface";
 static constexpr char kRedundantNetworking[] = "RedundantNetworking";
-static constexpr char kSharedMemory[] = "SharedMemory";
-static constexpr char kEnable[] = "Enable";
-static constexpr char kLogLevel[] = "LogLevel";
 }  // namespace elem
 
 namespace attr
 {
-static constexpr char kName[] = "name";
-static constexpr char kPriority[] = "priority";
-static constexpr char kMulticast[] = "multicast";
+static constexpr char kDomainId[] = "Id";
+static constexpr char kNicName[] = "name";
+static constexpr char kNicPriority[] = "priority";
+static constexpr char kNicMulticast[] = "multicast";
 }  // namespace attr
 }  // namespace tobas::cyclonedds

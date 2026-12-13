@@ -2,7 +2,7 @@ import sys
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
 from launch_ros.actions import Node
 
@@ -19,6 +19,7 @@ def generate_launch_description():
     ld.add_action(SetEnvironmentVariable("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST"))
     ld.add_action(SetEnvironmentVariable("ROS_STATIC_PEERS", ""))
     ld.add_action(SetEnvironmentVariable("RMW_IMPLEMENTATION", "rmw_cyclonedds_cpp"))
+    ld.add_action(UnsetEnvironmentVariable("CYCLONEDDS_URI"))
 
     # Use Vulkan for Qt Quick and widget composition to avoid the black GCS window
     # observed with OpenGL on NVIDIA under XWayland. RViz still uses OpenGL.
