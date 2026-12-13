@@ -3,11 +3,6 @@
 
 #pragma once
 
-#include <expected>
-#include <optional>
-#include <string>
-#include <vector>
-
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QEvent>
@@ -15,7 +10,6 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QWidget>
-#include <rclcpp/context.hpp>
 
 #include <tobas_control_system/control_system.hpp>
 #include <tobas_fc_console/fc_console.hpp>
@@ -30,7 +24,6 @@
 #include <tobas_qt_tools/widgets/spin_box.hpp>
 #include <tobas_qt_tools/widgets/stacked_widget.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
-#include <tobas_ros2_tools/async_node_manager.hpp>
 #include <tobas_simulation_gui/simulation.hpp>
 #include <tobas_uadf/model.hpp>
 #include <tobas_uadf/parser.hpp>
@@ -40,6 +33,7 @@
 #include "./flight_controller_scanner.hpp"
 #include "./project_env.hpp"
 #include "./remote_connection.hpp"
+#include "./remote_node_manager.hpp"
 #include "./vehicle_configuration.hpp"
 
 namespace tobas::gui::gcs
@@ -97,15 +91,12 @@ private:
   bool connection_ready_ = false;
   bool endpoint_operation_in_progress_ = false;
 
-  std::vector<std::string> ros_args_;
-  std::optional<ros2::AsyncNodeManager> remote_node_manager_;
+  RemoteNodeManager remote_node_manager_;
 
   cmn::SshClientWrapper ssh_client_;
   cmn::RemoteProjectBuilder remote_proj_builder_;
 
   void reset();
-  std::expected<void, QString> initializeRos();
-  void deinitializeRos();
   std::expected<void, QString> connectToVehicle(const QString& _drone, const QString& _id);
   void disconnectFromVehicle();
   void setConnectionState(bool _connected);
