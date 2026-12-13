@@ -642,7 +642,6 @@ void ProjectGenerator::generateObserverStaticConfig()
   params["use_gnss"] = settings_->observer->useGnss();
   params["use_external_pose"] = settings_->observer->useExternalPose();
   params["adaptive_gnss_noise"] = settings_->observer->adaptiveGnssNoise();
-  params["adaptive_grav_noise"] = settings_->observer->adaptiveGravityNoise();
   params["do_acc_bias_estimation"] = settings_->observer->doAccelBiasEstimation();
   params["do_gyro_bias_estimation"] = settings_->observer->doGyroBiasEstimation();
   params["do_mag_hard_bias_estimation"] = settings_->observer->doMagHardBiasEstimation();

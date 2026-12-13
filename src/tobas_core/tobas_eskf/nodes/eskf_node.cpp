@@ -94,7 +94,6 @@ private:
   bool use_gnss_;
   bool use_ext_pose_;
   bool adaptive_gnss_noise_;
-  bool adaptive_grav_noise_;
   bool do_acc_bias_estimation_;
   bool do_gyro_bias_estimation_;
   bool do_mag_hard_bias_estimation_;
@@ -113,9 +112,6 @@ private:
   Eigen::Matrix3d fixed_gnss_pos_cov_ = Eigen::Matrix3d::Zero();  ///< [m^2]
   Eigen::Matrix3d fixed_gnss_vel_cov_ = Eigen::Matrix3d::Zero();  ///< [m^2/s^2]
   Eigen::Matrix3d fixed_grav_cov_ = Eigen::Matrix3d::Zero();      ///< [m^2/s^4]
-  double grav_stddev_min_;                                        ///< [m/s^2]
-  double grav_stddev_max_;                                        ///< [m/s^2]
-  double grav_stddev_rate_;                                       ///< [-]
 
   // Publishers
   ros2::PublisherPtr<tobas_msgs::OdometryWithCovarianceStamped> odom_pub_;
@@ -150,8 +146,6 @@ private:
   void publishMagRef(const Eigen::Vector3d& _mag_w) const;
   void publishGnssOrigin(double _lat, double _lon, double _alt) const;
   void publishFeedback(const std_msgs::msg::Header& _header) const;
-  double calcGravMeasNoiseStddev(const Eigen::Vector3d& _acc) const;
-  Eigen::Matrix3d calcGravMeasNoiseCov(const Eigen::Vector3d& _acc) const;
 
   double initAccelBiasStddev() const;
   double initGyroBiasStddev() const;
@@ -168,9 +162,6 @@ private:
   void fixedGnssPosMeasNoiseStddevCb(double _p);
   void fixedGnssVelMeasNoiseStddevCb(double _p);
   void fixedGravMeasNoiseStddevCb(double _p);
-  void adaptiveGravMeasNoiseStddevMinCb(double _p);
-  void adaptiveGravMeasNoiseStddevMaxCb(double _p);
-  void adaptiveGravMeasNoiseStddevRateCb(double _p);
   void accBiasProcNoiseDensityCb(double _p);
   void gyroBiasProcNoiseDensityCb(double _p);
   void magHardBiasProcNoiseDensityCb(double _p);
@@ -210,7 +201,6 @@ void ErrorStateKalmanFilterNode::getStaticRosParams()
   use_ext_pose_ = getBoolParam("use_external_pose");
 
   adaptive_gnss_noise_ = getBoolParam("adaptive_gnss_noise");
-  adaptive_grav_noise_ = getBoolParam("adaptive_grav_noise");
 
   do_acc_bias_estimation_ = getBoolParam("do_acc_bias_estimation");
   do_gyro_bias_estimation_ = getBoolParam("do_gyro_bias_estimation");
@@ -259,20 +249,9 @@ void ErrorStateKalmanFilterNode::registerDynamicRosParams()
       "gnss_vel_meas_noise_stddev", &self::fixedGnssVelMeasNoiseStddevCb, this, 0.1, 3, 1, 50, " m/s");
   }
 
-  if (adaptive_grav_noise_) {
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_min", &self::adaptiveGravMeasNoiseStddevMinCb, this, 0.01, 1, 0, 100, " m/s^2");
+  // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
+  addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 10, 1, 100, " g");
 
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_max", &self::adaptiveGravMeasNoiseStddevMaxCb, this, 1.0, 20, 10, 100, " m/s^2");
-
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_rate", &self::adaptiveGravMeasNoiseStddevRateCb, this, 5.0, 20, 0, 100);
-  }
-  else {
-    // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
-    addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 10, 1, 100, " g");
-  }
   if (do_acc_bias_estimation_) {
     // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_ACC_B_NOISE
     addDynamicDoubleParam(
@@ -480,36 +459,6 @@ void ErrorStateKalmanFilterNode::publishFeedback(const std_msgs::msg::Header& _h
   feedback_pub_->publish(std::move(feedback));
 }
 
-double ErrorStateKalmanFilterNode::calcGravMeasNoiseStddev(const Eigen::Vector3d& _acc) const
-{
-  // Determine the uncertainty of the gravity-direction observation from the L2 norm of acceleration.
-  // It is intuitive to consider the attitude observation from acceleration less certain as the error between
-  // the acceleration magnitude and gravitational acceleration grows,
-  // because non-gravitational acceleration is being generated.
-  // However, that error is not normally distributed and is not uniformly reliable,
-  // so there is no basis for using the error directly as the standard deviation.
-  // In practice, reducing the gravity-direction variance can make acceleration in the direction of travel
-  // look like a larger-than-actual tilt during translation.
-  // The controller then tries to recover the attitude, acceleration tracking in the translation direction lags,
-  // and position control oscillates.
-  // Since dynamic acceleration is not explicitly included in the model, its uncertainty must be determined heuristically.
-  // In practice, it should be chosen by considering the trade-off between tracking lag during motion
-  // and convergence speed while stationary.
-
-  // TODO: Consider the modeled dynamic acceleration.
-  // TODO: Consider other profiles?
-  const auto acc_norm_diff = std::abs((_acc - eskf_.getAccelBias()).norm() - eskf_.getGravity());
-  const auto grav_stddev = grav_stddev_min_ + grav_stddev_rate_ * acc_norm_diff;
-  return std::min(grav_stddev, grav_stddev_max_);
-}
-
-Eigen::Matrix3d ErrorStateKalmanFilterNode::calcGravMeasNoiseCov(const Eigen::Vector3d& _acc) const
-{
-  const auto grav_stddev = calcGravMeasNoiseStddev(_acc);
-  const auto grav_var = math::sqr(grav_stddev);
-  return Eigen::Vector3d::Constant(grav_var).asDiagonal();
-}
-
 double ErrorStateKalmanFilterNode::initAccelBiasStddev() const
 {
   return do_acc_bias_estimation_ ? 1.0 : 0.0;
@@ -600,24 +549,6 @@ void ErrorStateKalmanFilterNode::fixedGravMeasNoiseStddevCb(double _p)
   fixed_grav_cov_.diagonal().fill(grav_var);
 }
 
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevMinCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_min_ = _p;
-}
-
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevMaxCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_max_ = _p;
-}
-
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevRateCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_rate_ = _p;
-}
-
 void ErrorStateKalmanFilterNode::accBiasProcNoiseDensityCb(double _p)
 {
   assert(do_acc_bias_estimation_);
@@ -702,8 +633,7 @@ void ErrorStateKalmanFilterNode::imuRawCb(const tobas_msgs::Imu::ConstSharedPtr&
   // Measure IMU.
   const auto& acc_meas = _msg->accel.data;
   const auto& gyro_meas = _msg->gyro.data;
-  const auto grav_cov = adaptive_grav_noise_ ? calcGravMeasNoiseCov(acc_meas) : fixed_grav_cov_;
-  const auto result = eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, grav_cov, cur_time);
+  const auto result = eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, fixed_grav_cov_, cur_time);
   if (!result) {
     TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "IMU measurement failed: ", result.error());
   }
