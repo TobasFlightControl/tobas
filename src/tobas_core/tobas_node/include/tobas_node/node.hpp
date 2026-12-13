@@ -404,7 +404,7 @@ void BaseNode::addDynamicBoolParam(const std::string& _param_name, void (Obj::*_
         break;
       }
     }
-    TOBAS_INFO("Boolean parameter '", _param_name, "' has been updated to ", value, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -453,7 +453,7 @@ void BaseNode::addDynamicIntParam(
         break;
       }
     }
-    TOBAS_INFO("Integer parameter '", _param_name, "' has been updated to ", value, _prefix, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, _prefix, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -502,7 +502,7 @@ void BaseNode::addDynamicDoubleParam(
         break;
       }
     }
-    TOBAS_INFO("Double parameter '", _param_name, "' has been updated to ", value, _prefix, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, _prefix, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -538,7 +538,7 @@ void BaseNode::addDynamicStringParam(
         break;
       }
     }
-    TOBAS_INFO("String parameter '", _param_name, "' has been updated to '", value, "'.");
+    TOBAS_INFO("'", _param_name, "' has been updated to '", value, "'.");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
