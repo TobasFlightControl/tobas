@@ -10,6 +10,7 @@
 #include <eigen3/Eigen/Geometry>
 #include <eigen3/Eigen/LU>
 
+#include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_eigen_tools/geometry.hpp>
 #include <tobas_eigen_tools/linalg.hpp>
 #include <tobas_eigen_tools/operators.hpp>
@@ -146,9 +147,9 @@ public:
    * @param _gyro_cov [rad^2/s^2] Covariance of gyro measurement noise.
    * @param _grav_cov [m^2/s^4] Covariance of gravitational acceleration measurement noise.
    * @param _time [s] Current time.
-   * @return Anomaly score, or an error message if attitude correction cannot be performed.
+   * @return Gravity anomaly score, zero if the observation was skipped, or an error for an invalid time step.
    *
-   * @note During free fall, state prediction is still applied before returning an error.
+   * @note When the filtered acceleration norm is outside 0.9 to 1.1 g, only prediction is performed.
    */
   std::expected<double, std::string> measureImu(
     const Eigen::Vector3d& _acc_meas,
@@ -251,6 +252,7 @@ private:
   Eigen::Matrix<double, 3, kDeltaStateSize> H_grav_;
 
   std::chrono::steady_clock::time_point t_last_imu_;
+  dsp::LowPassFilter<Eigen::Vector3d> acc_lpf_;
   st::TimestampedBuffer<StateVector> x_history_;
   Eigen::Vector3d mag_W_ = Eigen::Vector3d::Zero();
   double baro_alt_origin_ = 0.0;
@@ -294,12 +296,10 @@ private:
    *
    * @param _acc_meas Accelerometer reading.
    * @param _grav_cov Parameter that controls the correction amount from the observation.
-   * It is mathematically treated as covariance,
-   * but it should be tuned because the generally correct value is unknown;
-   * in addition to sensor noise, the variance of the estimated attitude also affects it.
-   * @return Anomaly score, or an error message if the observation cannot be applied.
+   * @param _time Timestamp of the IMU sample.
+   * @return Gravity anomaly score.
    */
-  std::expected<double, std::string> measureGravity(
+  double measureGravity(
     const Eigen::Vector3d& _acc_meas,
     const Eigen::Matrix3d& _grav_cov,
     const std::chrono::steady_clock::time_point& _time);

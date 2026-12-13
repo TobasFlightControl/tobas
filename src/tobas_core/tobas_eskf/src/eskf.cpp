@@ -23,6 +23,9 @@ const Eigen::Diagonal3d E3(1, 1, 1);
 
 ErrorStateKalmanFilter::ErrorStateKalmanFilter() : x_history_(500ms)
 {
+  constexpr double kAccLpfCutoff = 2.0;  // [Hz]
+  acc_lpf_.setCutoffFrequency(kAccLpfCutoff);
+
   // Fill the fixed parts of the observation equations.
   H_pos_.setZero();
   H_vel_.setZero();
@@ -68,8 +71,9 @@ void ErrorStateKalmanFilter::initialize(
   double _init_grav_var,
   const ch::steady_clock::time_point& _time)
 {
-  // Set initial IMU time.
+  // Initialize IMU processing.
   t_last_imu_ = _time;
+  acc_lpf_.setValue(Eigen::Vector3d::Zero());
 
   // Fill the constant part of matrices.
   P_.setZero();
@@ -285,15 +289,13 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   assert(eigen::isSymmetricPositiveDefinite(_gyro_cov));
   assert(eigen::isSymmetricPositiveDefinite(_grav_cov));
 
-  // Compute the sampling time and update the timestamp.
+  // Only advance the prediction and filter clock for a valid IMU sample.
   const auto dt = ch::duration<double>(_time - t_last_imu_).count();  // [s]
-  const auto dt2 = math::sqr(dt);
-  t_last_imu_ = _time;
-
-  // `dt = 0` cannot be accepted because quaternion normalization depends on it.
   if (dt <= 0.0) {
     return std::unexpected(std::format("IMU time gap must be positive: {} <= 0 [sec]", dt));
   }
+  t_last_imu_ = _time;
+  const auto dt2 = math::sqr(dt);
 
   const Eigen::Vector3d acc_B = _acc_meas - getAccelBias(x_);
   const Eigen::Vector3d gyro_B = _gyro_meas - getGyroBias(x_);
@@ -341,18 +343,18 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   // Save the state history.
   x_history_.add(_time, x_);
 
-  // Gravity-direction observation: acceleration and attitude have an equality relation (= output equation),
-  // so correction is performed according to Kalman filter theory.
-  // During free fall or when acceleration is too large, the acceleration may not reflect attitude at all,
-  // so the gravity-direction observation is limited to acceleration values in this range.
-  constexpr double kFreeFallAccelNormThresh = 0.1;  // [G]
-  const auto acc_norm = _acc_meas.norm();
+  // Only correct attitude near 1 g to reduce the risk of mistaking translational acceleration for tilt.
+  // Filter the acceleration for this check to suppress vibration, but use the original sample for correction.
+  constexpr double kMinAccelNorm = 0.9;  // [g]
+  constexpr double kMaxAccelNorm = 1.1;  // [g]
   const auto gravity = getGravity(x_);
-  if (acc_norm < kFreeFallAccelNormThresh * gravity) {
-    return std::unexpected("Attitude correction cannot be performed because the aircraft is in free fall.");
+  const auto acc_norm = acc_lpf_.update(acc_B, dt).norm();
+  if (kMinAccelNorm * gravity < acc_norm && acc_norm < kMaxAccelNorm * gravity) {
+    return measureGravity(_acc_meas, _grav_cov, _time);
   }
-
-  return measureGravity(_acc_meas, _grav_cov, _time);
+  else {
+    return 0.0;
+  }
 }
 
 std::expected<double, std::string> ErrorStateKalmanFilter::measurePosition(
@@ -689,7 +691,7 @@ void ErrorStateKalmanFilter::resetStateHistory()
   x_history_.add(t_last_imu_, x_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureGravity(
+double ErrorStateKalmanFilter::measureGravity(
   const Eigen::Vector3d& _acc_meas,
   const Eigen::Matrix3d& _grav_cov,
   const ch::steady_clock::time_point& _time)

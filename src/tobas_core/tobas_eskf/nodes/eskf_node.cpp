@@ -498,7 +498,7 @@ double ErrorStateKalmanFilterNode::calcGravMeasNoiseStddev(const Eigen::Vector3d
 
   // TODO: Consider the modeled dynamic acceleration.
   // TODO: Consider other profiles?
-  const auto acc_norm_diff = std::abs(_acc.norm() - eskf_.getGravity());
+  const auto acc_norm_diff = std::abs((_acc - eskf_.getAccelBias()).norm() - eskf_.getGravity());
   const auto grav_stddev = grav_stddev_min_ + grav_stddev_rate_ * acc_norm_diff;
   return std::min(grav_stddev, grav_stddev_max_);
 }
