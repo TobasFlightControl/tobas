@@ -516,7 +516,7 @@ double ErrorStateKalmanFilter::measureMagneticField3d(
   const Eigen::Vector3d delta = mag_meas - mag_pred;
 
   // Observation equation (memo: 3-20).
-  H_mag_.block<3, 3>(0, kDeltaThetaIdx) = T * eigen::skew(2 * mag_B);
+  H_mag_.block<3, 3>(0, kDeltaThetaIdx) = T * eigen::skew(mag_B);
   H_mag_.block<3, 6>(0, kDeltaMagSoftBiasIdx) << mx, my, mz, 0, 0, 0, 0, mx, 0, my, mz, 0, 0, 0, mx, 0, my, mz;
 
   // Update the posterior estimate.
@@ -714,14 +714,6 @@ double ErrorStateKalmanFilter::measureGravity(
   const Eigen::Matrix3d& grav_cov,
   const ch::steady_clock::time_point& time)
 {
-  // Observation equation:
-  //    a_t = a_b - R^T g (g = [0, 0, -9.8xxxx])
-  // Jacobian:
-  //    pda_t/pdq = -2 [R^T g]x
-  //    pda_t/pda_b = E_3
-  //    pda_t/pdg = -R^T (the sign is inverted to estimate only positive gravitational acceleration,
-  //    and only the second column is used).
-
   const auto& x = x_history_.closestAfterValue(time);
 
   const Eigen::Matrix3d R_B_W = getDCM(x).transpose();
@@ -729,7 +721,7 @@ double ErrorStateKalmanFilter::measureGravity(
   const Eigen::Vector3d acc_ref = getAccelBias(x) - grav_B;  // Acceleration expected without dynamic acceleration.
   const Eigen::Vector3d delta = acc_meas - acc_ref;
 
-  H_grav_.block<3, 3>(0, kDeltaThetaIdx) = -eigen::skew(2 * grav_B);
+  H_grav_.block<3, 3>(0, kDeltaThetaIdx) = -eigen::skew(grav_B);
   H_grav_.col(kDeltaGravIdx) = R_B_W.col(2);
   return correct(delta, grav_cov, H_grav_);
 }
