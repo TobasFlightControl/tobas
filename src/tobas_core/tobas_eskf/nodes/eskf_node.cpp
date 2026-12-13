@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <cmath>
+
 #include <tf2_ros/transform_broadcaster.hpp>
 
 #include <tobas_algorithm/core.hpp>
@@ -141,9 +143,9 @@ private:
   void registerDynamicRosParams();
   void registerRosInterfaces();
 
-  void setMagneticFieldRef(const Eigen::Vector3d& _mag_w);
+  void setMagneticFieldRef(const Eigen::Vector3d& _mag_W);
   void fillOdometryMsg(tobas_msgs::OdometryWithCovarianceStamped& _odom) const;
-  void publishMagRef(const Eigen::Vector3d& _mag_w) const;
+  void publishMagRef(const Eigen::Vector3d& _mag_W) const;
   void publishGnssOrigin(double _lat, double _lon, double _alt) const;
   void publishFeedback(const std_msgs::msg::Header& _header) const;
 
@@ -315,10 +317,10 @@ void ErrorStateKalmanFilterNode::registerRosInterfaces()
   set_gnss_origin_ss_ = createService<SetOriginSrv>(service::kSetGnssOrigin, &self::setGnssOriginCb, this);
 }
 
-void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag_w)
+void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag_W)
 {
   // Set the geomagnetic reference value.
-  eskf_.setMagneticFieldRef(_mag_w);
+  eskf_.setMagneticFieldRef(_mag_W);
 
   // Initialize magnetometer bias.
   const auto mag_hard_bias_var = math::sqr(initMagHardBiasStddev());
@@ -341,7 +343,7 @@ void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag
     const auto& my = mag_G.y();
 
     // Compute yaw from the new reference.
-    const auto yaw_ref = std::atan2(_mag_w.y(), _mag_w.x());
+    const auto yaw_ref = std::atan2(_mag_W.y(), _mag_W.x());
     const auto new_yaw = algo::wrapPi(yaw_ref - std::atan2(my, mx));
 
     // Compute the quaternion corrected only in yaw.
@@ -358,9 +360,9 @@ void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag
   }
 
   // Publish the geomagnetic reference value.
-  publishMagRef(_mag_w);
+  publishMagRef(_mag_W);
 
-  TOBAS_INFO("The reference magnetic field has been set to ", _mag_w.transpose(), ".");
+  TOBAS_INFO("The reference magnetic field has been set to ", _mag_W.transpose(), ".");
   mag_ref_set_ = true;
 }
 
@@ -401,12 +403,12 @@ void ErrorStateKalmanFilterNode::fillOdometryMsg(tobas_msgs::OdometryWithCovaria
   _odom.odom.odom.accel.angular = imu_filt_->dgyro;
 }
 
-void ErrorStateKalmanFilterNode::publishMagRef(const Eigen::Vector3d& _mag_w) const
+void ErrorStateKalmanFilterNode::publishMagRef(const Eigen::Vector3d& _mag_W) const
 {
   auto msg = std::make_unique<tobas_msgs::MagneticField>();
 
   msg->header.stamp = now();
-  msg->mag = _mag_w;
+  msg->mag = _mag_W;
 
   mag_ref_pub_->publish(std::move(msg));
 }
@@ -632,10 +634,7 @@ void ErrorStateKalmanFilterNode::imuRawCb(const tobas_msgs::Imu::ConstSharedPtr&
   // Measure IMU.
   const auto& acc_meas = _msg->accel.data;
   const auto& gyro_meas = _msg->gyro.data;
-  const auto result = eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, fixed_grav_cov_, cur_time);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "IMU measurement failed: ", result.error());
-  }
+  eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, fixed_grav_cov_, cur_time);
 
   // Do not publish any messages if filtered IMU message is not ready.
   if (!imu_filt_) {
@@ -730,10 +729,11 @@ void ErrorStateKalmanFilterNode::magCb(const tobas_msgs::MagneticField::ConstSha
 
   // Update all three axes when estimating bias; otherwise update yaw only.
   const auto use_3d = (do_mag_hard_bias_estimation_ || do_mag_soft_bias_estimation_);
-  const auto result = use_3d ? eskf_.measureMagneticField3d(mag_meas, fixed_mag_cov_, stamp) :
-                               eskf_.measureMagneticFieldHead(mag_meas, fixed_head_var_, stamp);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "Magnetic field measurement failed: ", result.error());
+  if (use_3d) {
+    eskf_.measureMagneticField3d(mag_meas, fixed_mag_cov_, stamp);
+  }
+  else {
+    eskf_.measureMagneticFieldHead(mag_meas, fixed_head_var_, stamp);
   }
 }
 
@@ -757,10 +757,7 @@ void ErrorStateKalmanFilterNode::baroCb(const tobas_msgs::msg::FluidPressure::Co
   }
 
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measureAirPressure(_msg->pressure, fixed_baro_alt_var_, stamp);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "Air pressure measurement failed: ", result.error());
-  }
+  eskf_.measureAirPressure(_msg->pressure, fixed_baro_alt_var_, stamp);
 }
 
 void ErrorStateKalmanFilterNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _msg)
@@ -826,11 +823,7 @@ void ErrorStateKalmanFilterNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& 
   const Eigen::Vector3d imu2gnss = gnss_offset_ - imu_offset_;
   const auto& gyro_meas = imu_filt_->gyro.data;
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measurePosVel(pos_meas_, vel_meas, gnss_cov_, imu2gnss, gyro_meas, stamp);
-  gnss_anomaly_score_ = result.value_or(NAN);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "GNSS measurement failed: ", result.error());
-  }
+  gnss_anomaly_score_ = eskf_.measurePosVel(pos_meas_, vel_meas, gnss_cov_, imu2gnss, gyro_meas, stamp);
 }
 
 void ErrorStateKalmanFilterNode::externalPoseCb(const tobas_kdl_msgs::FrameWithCovarianceStamped::ConstSharedPtr& _msg)
@@ -848,10 +841,7 @@ void ErrorStateKalmanFilterNode::externalPoseCb(const tobas_kdl_msgs::FrameWithC
   rot.getQuaternion(quat.x(), quat.y(), quat.z(), quat.w());
 
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measurePose(pos.data, quat, cov, Eigen::Vector3d::Zero(), stamp);  // TODO: offset
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "External pose measurement failed: ", result.error());
-  }
+  eskf_.measurePose(pos.data, quat, cov, Eigen::Vector3d::Zero(), stamp);  // TODO: offset
 }
 
 void ErrorStateKalmanFilterNode::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _msg)

@@ -5,7 +5,6 @@
 
 #include <cassert>
 #include <cmath>
-#include <format>
 
 #include <tobas_algorithm/core.hpp>
 #include <tobas_math/core.hpp>
@@ -266,10 +265,10 @@ void ErrorStateKalmanFilter::setGravProcNoiseDensity(double _value)
   grav_proc_noise_density_ = _value;
 }
 
-void ErrorStateKalmanFilter::setMagneticFieldRef(const Eigen::Vector3d& _mag_w)
+void ErrorStateKalmanFilter::setMagneticFieldRef(const Eigen::Vector3d& _mag_W)
 {
-  assert(_mag_w.norm() > 0.0);
-  mag_W_ = _mag_w.normalized();
+  assert(_mag_W.norm() > 0.0);
+  mag_W_ = _mag_W.normalized();
 }
 
 void ErrorStateKalmanFilter::setAirPressureOrigin(double _pres)
@@ -277,7 +276,7 @@ void ErrorStateKalmanFilter::setAirPressureOrigin(double _pres)
   baro_alt_origin_ = st::pressureToAltitude(_pres);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
+double ErrorStateKalmanFilter::measureImu(
   const Eigen::Vector3d& _acc_meas,
   const Eigen::Vector3d& _gyro_meas,
   const Eigen::Matrix3d& _acc_cov,
@@ -292,7 +291,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   // Only advance the prediction and filter clock for a valid IMU sample.
   const auto dt = ch::duration<double>(_time - t_last_imu_).count();  // [s]
   if (dt <= 0.0) {
-    return std::unexpected(std::format("IMU time gap must be positive: {} <= 0 [sec]", dt));
+    return NAN;
   }
   t_last_imu_ = _time;
   const auto dt2 = math::sqr(dt);
@@ -357,7 +356,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   }
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePosition(
+double ErrorStateKalmanFilter::measurePosition(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Matrix3d& _pos_cov,
   const Eigen::Vector3d& _offset,
@@ -375,7 +374,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePosition(
   return correct(delta, _pos_cov, H_pos_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureVelocity(
+double ErrorStateKalmanFilter::measureVelocity(
   const Eigen::Vector3d& _vel_meas,
   const Eigen::Matrix3d& _vel_cov,
   const Eigen::Vector3d& _offset,
@@ -400,7 +399,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureVelocity(
   return correct(delta, _vel_cov, H_vel_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePosVel(
+double ErrorStateKalmanFilter::measurePosVel(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Vector3d& _vel_meas,
   const Eigen::Matrix6d& _cov,
@@ -430,7 +429,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePosVel(
   return correct(delta, _cov, H_pv_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureQuaternion(
+double ErrorStateKalmanFilter::measureQuaternion(
   const Eigen::Quaterniond& _q_meas,
   const Eigen::Matrix3d& _theta_cov,
   const ch::steady_clock::time_point& _time)
@@ -443,7 +442,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureQuaternion(
   return correct(delta, _theta_cov, H_theta_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePose(
+double ErrorStateKalmanFilter::measurePose(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Quaterniond& _q_meas,
   const Eigen::Matrix6d& _cov,
@@ -465,21 +464,23 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePose(
   return correct(delta, _cov, H_pose_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticField3d(
+double ErrorStateKalmanFilter::measureMagneticField3d(
   const Eigen::Vector3d& _mag_meas,
   const Eigen::Matrix3d& _mag_cov,
   const ch::steady_clock::time_point& _time)
 {
-  if (mag_W_.norm() == 0.0) {
-    return std::unexpected("Reference magnetic field is not set.");
-  }
-
   const auto& x = x_history_.closestAfterValue(_time);
 
-  const Eigen::Vector3d mag_B = getQuaternion(x).inverse() * mag_W_;
   const Eigen::Vector3d m_b = getMagHardBias(x);
   const Eigen::Matrix3d T = getMagSoftBias(x);
 
+  if (!mag_W_) {
+    const Eigen::Vector3d mag_meas_B = T.partialPivLu().solve(_mag_meas - m_b);
+    setMagneticFieldRef(getQuaternion(x) * mag_meas_B);
+    return 0.0;
+  }
+
+  const Eigen::Vector3d mag_B = getQuaternion(x).inverse() * *mag_W_;
   const auto& mx = mag_B.x();
   const auto& my = mag_B.y();
   const auto& mz = mag_B.z();
@@ -496,21 +497,22 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticField3
   return correct(delta, _mag_cov, H_mag_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticFieldHead(
+double ErrorStateKalmanFilter::measureMagneticFieldHead(
   const Eigen::Vector3d& _mag_meas,
   double _yaw_var,
   const ch::steady_clock::time_point& _time)
 {
-  if (mag_W_.norm() == 0.0) {
-    return std::unexpected("Reference magnetic field is not set.");
-  }
-
   const auto& x = x_history_.closestAfterValue(_time);
 
   const Eigen::Matrix3d R_W_B = getDCM(x);
   const Eigen::Vector3d mag_meas_W = R_W_B * _mag_meas;
 
-  const auto azimuth_ref = std::atan2(mag_W_.y(), mag_W_.x());
+  if (!mag_W_) {
+    setMagneticFieldRef(mag_meas_W);
+    return 0.0;
+  }
+
+  const auto azimuth_ref = std::atan2(mag_W_->y(), mag_W_->x());
   const auto azimuth_meas = std::atan2(mag_meas_W.y(), mag_meas_W.x());
   const auto delta = algo::wrapPi(azimuth_ref - azimuth_meas);
 
@@ -520,7 +522,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticFieldH
   return correct(Eigen::Scalard(delta), Eigen::Scalard(_yaw_var), H_yaw_);
 }
 
-std::expected<double, std::string>
+double
 ErrorStateKalmanFilter::measureAirPressure(double _pres, double _alt_var, const ch::steady_clock::time_point& _time)
 {
   const auto& x = x_history_.closestAfterValue(_time);
