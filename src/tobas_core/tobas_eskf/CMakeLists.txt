@@ -6,6 +6,7 @@ tobas_default_build_type()
 
 set(AMENT_DEPENDENCIES
     tf2_ros
+    tobas_dsp
     tobas_eigen_tools
     tobas_geographic
     tobas_kdl_conversions
@@ -26,6 +27,7 @@ tobas_add_static_library(
   SOURCE_GLOBS src/*.cpp
   LINK_LIBRARIES
     tf2_ros::tf2_ros
+    tobas_dsp::tobas_dsp
     tobas_eigen_tools::tobas_eigen_tools
     tobas_geographic::tobas_geographic
     tobas_kdl_conversions::tobas_kdl_conversions

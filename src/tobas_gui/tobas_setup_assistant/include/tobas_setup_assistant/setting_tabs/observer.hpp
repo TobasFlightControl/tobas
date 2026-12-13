@@ -32,7 +32,6 @@ public:
   bool useGnss() const;
   bool useExternalPose() const;
   bool adaptiveGnssNoise() const;
-  bool adaptiveGravityNoise() const;
   bool doAccelBiasEstimation() const;
   bool doGyroBiasEstimation() const;
   bool doMagHardBiasEstimation() const;
@@ -46,7 +45,6 @@ private:
   QCheckBox* use_gnss_;
   QCheckBox* use_ext_pose_;
   QCheckBox* adaptive_gnss_noise_;
-  QCheckBox* adaptive_grav_noise_;
   QCheckBox* do_acc_bias_estimation_;
   QCheckBox* do_gyro_bias_estimation_;
   QCheckBox* do_mag_hard_bias_estimation_;

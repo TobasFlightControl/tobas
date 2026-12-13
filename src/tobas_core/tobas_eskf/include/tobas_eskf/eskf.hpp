@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include <expected>
-#include <string>
+#include <optional>
 
 #include <eigen3/Eigen/Core>
 #include <eigen3/Eigen/Geometry>
 #include <eigen3/Eigen/LU>
 
+#include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_eigen_tools/geometry.hpp>
 #include <tobas_eigen_tools/linalg.hpp>
 #include <tobas_eigen_tools/operators.hpp>
@@ -110,7 +110,7 @@ public:
   void setBaroAltBiasProcNoiseDensity(double _value);  // [m/s/√Hz]
   void setGravProcNoiseDensity(double _value);         // [m/s^3/√Hz]
 
-  void setMagneticFieldRef(const Eigen::Vector3d& _mag_w);
+  void setMagneticFieldRef(const Eigen::Vector3d& _mag_W);
   void setAirPressureOrigin(double _pres);
 
   // Direct value getters
@@ -146,11 +146,11 @@ public:
    * @param _gyro_cov [rad^2/s^2] Covariance of gyro measurement noise.
    * @param _grav_cov [m^2/s^4] Covariance of gravitational acceleration measurement noise.
    * @param _time [s] Current time.
-   * @return Anomaly score, or an error message if attitude correction cannot be performed.
+   * @return Gravity anomaly score, zero if gravity correction was skipped, or NaN for a nonpositive time step.
    *
-   * @note During free fall, state prediction is still applied before returning an error.
+   * @note When the filtered acceleration norm is outside 0.9 to 1.1 g, only prediction is performed.
    */
-  std::expected<double, std::string> measureImu(
+  double measureImu(
     const Eigen::Vector3d& _acc_meas,
     const Eigen::Vector3d& _gyro_meas,
     const Eigen::Matrix3d& _acc_cov,
@@ -164,9 +164,9 @@ public:
    * @param _pos_meas Position observation expressed in the world coordinate system.
    * @param _pos_cov Covariance of position measurement noise.
    * @param _offset Offset of the observation frame from the IMU frame, expressed in the IMU frame.
-   * @return Anomaly score, or an error message if the observation cannot be applied.
+   * @return Anomaly score.
    */
-  std::expected<double, std::string> measurePosition(
+  double measurePosition(
     const Eigen::Vector3d& _pos_meas,
     const Eigen::Matrix3d& _pos_cov,
     const Eigen::Vector3d& _offset,
@@ -179,16 +179,16 @@ public:
    * @param _vel_cov Covariance of velocity measurement noise.
    * @param _offset Offset of the observation frame from the IMU frame, expressed in the IMU frame.
    * @param _gyro_meas Gyro sensor reading.
-   * @return Anomaly score, or an error message if the observation cannot be applied.
+   * @return Anomaly score.
    */
-  std::expected<double, std::string> measureVelocity(
+  double measureVelocity(
     const Eigen::Vector3d& _vel_meas,
     const Eigen::Matrix3d& _vel_cov,
     const Eigen::Vector3d& _offset,
     const Eigen::Vector3d& _gyro_meas,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string> measurePosVel(
+  double measurePosVel(
     const Eigen::Vector3d& _pos_meas,
     const Eigen::Vector3d& _vel_meas,
     const Eigen::Matrix6d& _cov,
@@ -196,30 +196,29 @@ public:
     const Eigen::Vector3d& _gyro_meas,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string> measureQuaternion(
+  double measureQuaternion(
     const Eigen::Quaterniond& _q_meas,
     const Eigen::Matrix3d& _theta_cov,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string> measurePose(
+  double measurePose(
     const Eigen::Vector3d& _pos_meas,
     const Eigen::Quaterniond& _q_meas,
     const Eigen::Matrix6d& _cov,
     const Eigen::Vector3d& _offset,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string> measureMagneticField3d(
+  double measureMagneticField3d(
     const Eigen::Vector3d& _mag_meas,
     const Eigen::Matrix3d& _mag_cov,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string> measureMagneticFieldHead(
+  double measureMagneticFieldHead(
     const Eigen::Vector3d& _mag_meas,
     double _yaw_var,
     const std::chrono::steady_clock::time_point& _time);
 
-  std::expected<double, std::string>
-  measureAirPressure(double _pres, double _alt_var, const std::chrono::steady_clock::time_point& _time);
+  double measureAirPressure(double _pres, double _alt_var, const std::chrono::steady_clock::time_point& _time);
 
 private:
   // Configuration
@@ -251,8 +250,9 @@ private:
   Eigen::Matrix<double, 3, kDeltaStateSize> H_grav_;
 
   std::chrono::steady_clock::time_point t_last_imu_;
+  dsp::LowPassFilter<Eigen::Vector3d> acc_lpf_;
   st::TimestampedBuffer<StateVector> x_history_;
-  Eigen::Vector3d mag_W_ = Eigen::Vector3d::Zero();
+  std::optional<Eigen::Vector3d> mag_W_;
   double baro_alt_origin_ = 0.0;
 
   // Direct value getters
@@ -282,9 +282,6 @@ private:
   /** Partial derivative of vector `v` rotated by `q` with respect to `q`: `d(q * v * q') / d(q)`. */
   Eigen::Matrix<double, 3, 4> quatRotationDerivative(const StateVector& _x, const Eigen::Vector3d& _a) const;
 
-  /** Output equation from quaternion to yaw. */
-  std::expected<Eigen::RowVector4d, std::string> hamiltonToYawOutputMatrix(const StateVector& _x) const;
-
   void setMagSoftBiasFromMatrix(const Eigen::Matrix3d& _t);
   void applyConstraints();
   void resetStateHistory();
@@ -294,12 +291,13 @@ private:
    *
    * @param _acc_meas Accelerometer reading.
    * @param _grav_cov Parameter that controls the correction amount from the observation.
-   * It is mathematically treated as covariance,
-   * but it should be tuned because the generally correct value is unknown;
-   * in addition to sensor noise, the variance of the estimated attitude also affects it.
-   * @return Anomaly score, or an error message if the observation cannot be applied.
+   * @param _time Timestamp of the IMU sample.
+   * @return Gravity anomaly score.
+   *
+   * @note Avoid this observation when possible because the assumption of zero translational acceleration does not hold
+   * in general. Prefer using position and velocity measurements to correct the attitude estimate.
    */
-  std::expected<double, std::string> measureGravity(
+  double measureGravity(
     const Eigen::Vector3d& _acc_meas,
     const Eigen::Matrix3d& _grav_cov,
     const std::chrono::steady_clock::time_point& _time);

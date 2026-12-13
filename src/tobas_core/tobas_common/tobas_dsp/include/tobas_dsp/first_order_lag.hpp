@@ -17,7 +17,7 @@ class FirstOrderLag : public BaseFilter<T>
 public:
   explicit FirstOrderLag();
 
-  void update(const T& _u, double _dt) override;
+  const T& update(const T& _u, double _dt) override;
 
   inline const T& getValue() const override;
   inline void setValue(const T& _x) override;
@@ -36,16 +36,18 @@ FirstOrderLag<T>::FirstOrderLag()
 }
 
 template <typename T>
-void FirstOrderLag<T>::update(const T& _u, double _dt)
+const T& FirstOrderLag<T>::update(const T& _u, double _dt)
 {
   assert(std::isfinite(_dt) && _dt >= 0.0);
   if (_dt == 0.0) {
-    return;
+    return x_;
   }
 
   // `expm1` preserves accuracy when the update interval is small relative to the time constant.
   const auto gain = -std::expm1(-_dt / tau_);
   x_ += gain * (_u - x_);
+
+  return x_;
 }
 
 template <typename T>

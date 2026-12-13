@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <cmath>
+
 #include <tf2_ros/transform_broadcaster.hpp>
 
 #include <tobas_algorithm/core.hpp>
@@ -94,7 +96,6 @@ private:
   bool use_gnss_;
   bool use_ext_pose_;
   bool adaptive_gnss_noise_;
-  bool adaptive_grav_noise_;
   bool do_acc_bias_estimation_;
   bool do_gyro_bias_estimation_;
   bool do_mag_hard_bias_estimation_;
@@ -113,9 +114,6 @@ private:
   Eigen::Matrix3d fixed_gnss_pos_cov_ = Eigen::Matrix3d::Zero();  ///< [m^2]
   Eigen::Matrix3d fixed_gnss_vel_cov_ = Eigen::Matrix3d::Zero();  ///< [m^2/s^2]
   Eigen::Matrix3d fixed_grav_cov_ = Eigen::Matrix3d::Zero();      ///< [m^2/s^4]
-  double grav_stddev_min_;                                        ///< [m/s^2]
-  double grav_stddev_max_;                                        ///< [m/s^2]
-  double grav_stddev_rate_;                                       ///< [-]
 
   // Publishers
   ros2::PublisherPtr<tobas_msgs::OdometryWithCovarianceStamped> odom_pub_;
@@ -145,13 +143,11 @@ private:
   void registerDynamicRosParams();
   void registerRosInterfaces();
 
-  void setMagneticFieldRef(const Eigen::Vector3d& _mag_w);
+  void setMagneticFieldRef(const Eigen::Vector3d& _mag_W);
   void fillOdometryMsg(tobas_msgs::OdometryWithCovarianceStamped& _odom) const;
-  void publishMagRef(const Eigen::Vector3d& _mag_w) const;
+  void publishMagRef(const Eigen::Vector3d& _mag_W) const;
   void publishGnssOrigin(double _lat, double _lon, double _alt) const;
   void publishFeedback(const std_msgs::msg::Header& _header) const;
-  double calcGravMeasNoiseStddev(const Eigen::Vector3d& _acc) const;
-  Eigen::Matrix3d calcGravMeasNoiseCov(const Eigen::Vector3d& _acc) const;
 
   double initAccelBiasStddev() const;
   double initGyroBiasStddev() const;
@@ -168,9 +164,6 @@ private:
   void fixedGnssPosMeasNoiseStddevCb(double _p);
   void fixedGnssVelMeasNoiseStddevCb(double _p);
   void fixedGravMeasNoiseStddevCb(double _p);
-  void adaptiveGravMeasNoiseStddevMinCb(double _p);
-  void adaptiveGravMeasNoiseStddevMaxCb(double _p);
-  void adaptiveGravMeasNoiseStddevRateCb(double _p);
   void accBiasProcNoiseDensityCb(double _p);
   void gyroBiasProcNoiseDensityCb(double _p);
   void magHardBiasProcNoiseDensityCb(double _p);
@@ -210,7 +203,6 @@ void ErrorStateKalmanFilterNode::getStaticRosParams()
   use_ext_pose_ = getBoolParam("use_external_pose");
 
   adaptive_gnss_noise_ = getBoolParam("adaptive_gnss_noise");
-  adaptive_grav_noise_ = getBoolParam("adaptive_grav_noise");
 
   do_acc_bias_estimation_ = getBoolParam("do_acc_bias_estimation");
   do_gyro_bias_estimation_ = getBoolParam("do_gyro_bias_estimation");
@@ -259,20 +251,10 @@ void ErrorStateKalmanFilterNode::registerDynamicRosParams()
       "gnss_vel_meas_noise_stddev", &self::fixedGnssVelMeasNoiseStddevCb, this, 0.1, 3, 1, 50, " m/s");
   }
 
-  if (adaptive_grav_noise_) {
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_min", &self::adaptiveGravMeasNoiseStddevMinCb, this, 0.01, 1, 0, 100, " m/s^2");
+  // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
+  addDynamicDoubleParam(
+    "grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 3, 1, 100, " g");  // 1G -> 0.3G
 
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_max", &self::adaptiveGravMeasNoiseStddevMaxCb, this, 1.0, 20, 10, 100, " m/s^2");
-
-    addDynamicDoubleParam(
-      "grav_meas_noise_stddev_rate", &self::adaptiveGravMeasNoiseStddevRateCb, this, 5.0, 20, 0, 100);
-  }
-  else {
-    // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
-    addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 10, 1, 100, " g");
-  }
   if (do_acc_bias_estimation_) {
     // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_ACC_B_NOISE
     addDynamicDoubleParam(
@@ -335,10 +317,10 @@ void ErrorStateKalmanFilterNode::registerRosInterfaces()
   set_gnss_origin_ss_ = createService<SetOriginSrv>(service::kSetGnssOrigin, &self::setGnssOriginCb, this);
 }
 
-void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag_w)
+void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag_W)
 {
   // Set the geomagnetic reference value.
-  eskf_.setMagneticFieldRef(_mag_w);
+  eskf_.setMagneticFieldRef(_mag_W);
 
   // Initialize magnetometer bias.
   const auto mag_hard_bias_var = math::sqr(initMagHardBiasStddev());
@@ -361,7 +343,7 @@ void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag
     const auto& my = mag_G.y();
 
     // Compute yaw from the new reference.
-    const auto yaw_ref = std::atan2(_mag_w.y(), _mag_w.x());
+    const auto yaw_ref = std::atan2(_mag_W.y(), _mag_W.x());
     const auto new_yaw = algo::wrapPi(yaw_ref - std::atan2(my, mx));
 
     // Compute the quaternion corrected only in yaw.
@@ -378,9 +360,9 @@ void ErrorStateKalmanFilterNode::setMagneticFieldRef(const Eigen::Vector3d& _mag
   }
 
   // Publish the geomagnetic reference value.
-  publishMagRef(_mag_w);
+  publishMagRef(_mag_W);
 
-  TOBAS_INFO("The reference magnetic field has been set to ", _mag_w.transpose(), ".");
+  TOBAS_INFO("The reference magnetic field has been set to ", _mag_W.transpose(), ".");
   mag_ref_set_ = true;
 }
 
@@ -421,12 +403,12 @@ void ErrorStateKalmanFilterNode::fillOdometryMsg(tobas_msgs::OdometryWithCovaria
   _odom.odom.odom.accel.angular = imu_filt_->dgyro;
 }
 
-void ErrorStateKalmanFilterNode::publishMagRef(const Eigen::Vector3d& _mag_w) const
+void ErrorStateKalmanFilterNode::publishMagRef(const Eigen::Vector3d& _mag_W) const
 {
   auto msg = std::make_unique<tobas_msgs::MagneticField>();
 
   msg->header.stamp = now();
-  msg->mag = _mag_w;
+  msg->mag = _mag_W;
 
   mag_ref_pub_->publish(std::move(msg));
 }
@@ -478,36 +460,6 @@ void ErrorStateKalmanFilterNode::publishFeedback(const std_msgs::msg::Header& _h
 
   // Publish
   feedback_pub_->publish(std::move(feedback));
-}
-
-double ErrorStateKalmanFilterNode::calcGravMeasNoiseStddev(const Eigen::Vector3d& _acc) const
-{
-  // Determine the uncertainty of the gravity-direction observation from the L2 norm of acceleration.
-  // It is intuitive to consider the attitude observation from acceleration less certain as the error between
-  // the acceleration magnitude and gravitational acceleration grows,
-  // because non-gravitational acceleration is being generated.
-  // However, that error is not normally distributed and is not uniformly reliable,
-  // so there is no basis for using the error directly as the standard deviation.
-  // In practice, reducing the gravity-direction variance can make acceleration in the direction of travel
-  // look like a larger-than-actual tilt during translation.
-  // The controller then tries to recover the attitude, acceleration tracking in the translation direction lags,
-  // and position control oscillates.
-  // Since dynamic acceleration is not explicitly included in the model, its uncertainty must be determined heuristically.
-  // In practice, it should be chosen by considering the trade-off between tracking lag during motion
-  // and convergence speed while stationary.
-
-  // TODO: Consider the modeled dynamic acceleration.
-  // TODO: Consider other profiles?
-  const auto acc_norm_diff = std::abs(_acc.norm() - eskf_.getGravity());
-  const auto grav_stddev = grav_stddev_min_ + grav_stddev_rate_ * acc_norm_diff;
-  return std::min(grav_stddev, grav_stddev_max_);
-}
-
-Eigen::Matrix3d ErrorStateKalmanFilterNode::calcGravMeasNoiseCov(const Eigen::Vector3d& _acc) const
-{
-  const auto grav_stddev = calcGravMeasNoiseStddev(_acc);
-  const auto grav_var = math::sqr(grav_stddev);
-  return Eigen::Vector3d::Constant(grav_var).asDiagonal();
 }
 
 double ErrorStateKalmanFilterNode::initAccelBiasStddev() const
@@ -593,29 +545,9 @@ void ErrorStateKalmanFilterNode::fixedGnssVelMeasNoiseStddevCb(double _p)
 
 void ErrorStateKalmanFilterNode::fixedGravMeasNoiseStddevCb(double _p)
 {
-  assert(!adaptive_grav_noise_);
-
   const auto grav_stddev = _p * st::kGravity;  // [m/s^2]
   const auto grav_var = math::sqr(grav_stddev);
   fixed_grav_cov_.diagonal().fill(grav_var);
-}
-
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevMinCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_min_ = _p;
-}
-
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevMaxCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_max_ = _p;
-}
-
-void ErrorStateKalmanFilterNode::adaptiveGravMeasNoiseStddevRateCb(double _p)
-{
-  assert(adaptive_grav_noise_);
-  grav_stddev_rate_ = _p;
 }
 
 void ErrorStateKalmanFilterNode::accBiasProcNoiseDensityCb(double _p)
@@ -702,11 +634,7 @@ void ErrorStateKalmanFilterNode::imuRawCb(const tobas_msgs::Imu::ConstSharedPtr&
   // Measure IMU.
   const auto& acc_meas = _msg->accel.data;
   const auto& gyro_meas = _msg->gyro.data;
-  const auto grav_cov = adaptive_grav_noise_ ? calcGravMeasNoiseCov(acc_meas) : fixed_grav_cov_;
-  const auto result = eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, grav_cov, cur_time);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "IMU measurement failed: ", result.error());
-  }
+  eskf_.measureImu(acc_meas, gyro_meas, fixed_acc_cov_, fixed_gyro_cov_, fixed_grav_cov_, cur_time);
 
   // Do not publish any messages if filtered IMU message is not ready.
   if (!imu_filt_) {
@@ -801,10 +729,11 @@ void ErrorStateKalmanFilterNode::magCb(const tobas_msgs::MagneticField::ConstSha
 
   // Update all three axes when estimating bias; otherwise update yaw only.
   const auto use_3d = (do_mag_hard_bias_estimation_ || do_mag_soft_bias_estimation_);
-  const auto result = use_3d ? eskf_.measureMagneticField3d(mag_meas, fixed_mag_cov_, stamp) :
-                               eskf_.measureMagneticFieldHead(mag_meas, fixed_head_var_, stamp);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "Magnetic field measurement failed: ", result.error());
+  if (use_3d) {
+    eskf_.measureMagneticField3d(mag_meas, fixed_mag_cov_, stamp);
+  }
+  else {
+    eskf_.measureMagneticFieldHead(mag_meas, fixed_head_var_, stamp);
   }
 }
 
@@ -828,10 +757,7 @@ void ErrorStateKalmanFilterNode::baroCb(const tobas_msgs::msg::FluidPressure::Co
   }
 
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measureAirPressure(_msg->pressure, fixed_baro_alt_var_, stamp);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "Air pressure measurement failed: ", result.error());
-  }
+  eskf_.measureAirPressure(_msg->pressure, fixed_baro_alt_var_, stamp);
 }
 
 void ErrorStateKalmanFilterNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _msg)
@@ -897,11 +823,7 @@ void ErrorStateKalmanFilterNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& 
   const Eigen::Vector3d imu2gnss = gnss_offset_ - imu_offset_;
   const auto& gyro_meas = imu_filt_->gyro.data;
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measurePosVel(pos_meas_, vel_meas, gnss_cov_, imu2gnss, gyro_meas, stamp);
-  gnss_anomaly_score_ = result.value_or(NAN);
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "GNSS measurement failed: ", result.error());
-  }
+  gnss_anomaly_score_ = eskf_.measurePosVel(pos_meas_, vel_meas, gnss_cov_, imu2gnss, gyro_meas, stamp);
 }
 
 void ErrorStateKalmanFilterNode::externalPoseCb(const tobas_kdl_msgs::FrameWithCovarianceStamped::ConstSharedPtr& _msg)
@@ -919,10 +841,7 @@ void ErrorStateKalmanFilterNode::externalPoseCb(const tobas_kdl_msgs::FrameWithC
   rot.getQuaternion(quat.x(), quat.y(), quat.z(), quat.w());
 
   const auto stamp = ros2::chronoFromRosTime(_msg->header.stamp);
-  const auto result = eskf_.measurePose(pos.data, quat, cov, Eigen::Vector3d::Zero(), stamp);  // TODO: offset
-  if (!result) {
-    TOBAS_ERROR_THROTTLE(kTypicalErrorPeriod, "External pose measurement failed: ", result.error());
-  }
+  eskf_.measurePose(pos.data, quat, cov, Eigen::Vector3d::Zero(), stamp);  // TODO: offset
 }
 
 void ErrorStateKalmanFilterNode::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _msg)

@@ -4,11 +4,10 @@
 #include "tobas_eskf/eskf.hpp"
 
 #include <cassert>
-#include <format>
+#include <cmath>
 
 #include <tobas_algorithm/core.hpp>
 #include <tobas_math/core.hpp>
-#include <tobas_std_tools/geometry.hpp>
 #include <tobas_std_tools/standard_atmosphere.hpp>
 
 using namespace std::chrono_literals;
@@ -23,6 +22,9 @@ const Eigen::Diagonal3d E3(1, 1, 1);
 
 ErrorStateKalmanFilter::ErrorStateKalmanFilter() : x_history_(500ms)
 {
+  constexpr double kAccLpfCutoff = 2.0;  // [Hz]
+  acc_lpf_.setCutoffFrequency(kAccLpfCutoff);
+
   // Fill the fixed parts of the observation equations.
   H_pos_.setZero();
   H_vel_.setZero();
@@ -68,8 +70,9 @@ void ErrorStateKalmanFilter::initialize(
   double _init_grav_var,
   const ch::steady_clock::time_point& _time)
 {
-  // Set initial IMU time.
+  // Initialize IMU processing.
   t_last_imu_ = _time;
+  acc_lpf_.setValue(Eigen::Vector3d::Zero());
 
   // Fill the constant part of matrices.
   P_.setZero();
@@ -262,10 +265,10 @@ void ErrorStateKalmanFilter::setGravProcNoiseDensity(double _value)
   grav_proc_noise_density_ = _value;
 }
 
-void ErrorStateKalmanFilter::setMagneticFieldRef(const Eigen::Vector3d& _mag_w)
+void ErrorStateKalmanFilter::setMagneticFieldRef(const Eigen::Vector3d& _mag_W)
 {
-  assert(_mag_w.norm() > 0.0);
-  mag_W_ = _mag_w.normalized();
+  assert(_mag_W.norm() > 0.0);
+  mag_W_ = _mag_W.normalized();
 }
 
 void ErrorStateKalmanFilter::setAirPressureOrigin(double _pres)
@@ -273,7 +276,7 @@ void ErrorStateKalmanFilter::setAirPressureOrigin(double _pres)
   baro_alt_origin_ = st::pressureToAltitude(_pres);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
+double ErrorStateKalmanFilter::measureImu(
   const Eigen::Vector3d& _acc_meas,
   const Eigen::Vector3d& _gyro_meas,
   const Eigen::Matrix3d& _acc_cov,
@@ -281,19 +284,17 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   const Eigen::Matrix3d& _grav_cov,
   const ch::steady_clock::time_point& _time)
 {
-  assert(eigen::isSymmetricSemiPositiveDefinite(_acc_cov));
-  assert(eigen::isSymmetricSemiPositiveDefinite(_gyro_cov));
+  assert(eigen::isSymmetricPositiveDefinite(_acc_cov));
+  assert(eigen::isSymmetricPositiveDefinite(_gyro_cov));
   assert(eigen::isSymmetricPositiveDefinite(_grav_cov));
 
-  // Compute the sampling time and update the timestamp.
+  // Only advance the prediction and filter clock for a valid IMU sample.
   const auto dt = ch::duration<double>(_time - t_last_imu_).count();  // [s]
-  const auto dt2 = math::sqr(dt);
-  t_last_imu_ = _time;
-
-  // `dt = 0` cannot be accepted because quaternion normalization depends on it.
   if (dt <= 0.0) {
-    return std::unexpected(std::format("IMU time gap must be positive: {} <= 0 [sec]", dt));
+    return NAN;
   }
+  t_last_imu_ = _time;
+  const auto dt2 = math::sqr(dt);
 
   const Eigen::Vector3d acc_B = _acc_meas - getAccelBias(x_);
   const Eigen::Vector3d gyro_B = _gyro_meas - getGyroBias(x_);
@@ -305,17 +306,6 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   const Eigen::Quaterniond q = getQuaternion(x_);
   const Eigen::Matrix3d W_Rot_B = q.toRotationMatrix();
   const Eigen::Vector3d acc_grav_W = W_Rot_B * acc_B + getGravVector(x_);
-
-  // Correct IMU covariance.
-  // Each sensor reading includes bias, so an extremely small variance observed at rest or in similar conditions,
-  // where the bias component is likely dominant, does not represent the real uncertainty.
-  // If a biased value is treated as certain and the covariance does not grow,
-  // observation correction may not be applied and the attitude may diverge,
-  // so lower bounds are imposed on the eigenvalues.
-  constexpr double kMinAccStddev = 0.1;    // [m/s^2]
-  constexpr double kMinGyroStddev = 0.01;  // [rad/s]
-  const auto acc_cov_fixed = eigen::nearestPositiveDefinite(_acc_cov, math::sqr(kMinAccStddev));
-  const auto gyro_cov_fixed = eigen::nearestPositiveDefinite(_gyro_cov, math::sqr(kMinGyroStddev));
 
   // (260) Nominal-state kinematics.
   x_.segment<3>(kPosIdx) += vel_W * dt;
@@ -337,8 +327,8 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   P_ = F_x_ * P_.selfadjointView<Eigen::Lower>() * F_x_.transpose();  // TODO: Compute only the required parts.
 
   // (269) Second term: apply process noise.
-  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * acc_cov_fixed * W_Rot_B.transpose() * dt2;
-  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * gyro_cov_fixed * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaVelIdx, kDeltaVelIdx) += W_Rot_B * _acc_cov * W_Rot_B.transpose() * dt2;
+  P_.block<3, 3>(kDeltaThetaIdx, kDeltaThetaIdx) += W_Rot_B * _gyro_cov * W_Rot_B.transpose() * dt2;
   P_.diagonal().segment<3>(kDeltaAccBiasIdx).array() += math::sqr(acc_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaGyroBiasIdx).array() += math::sqr(gyro_bias_proc_noise_density_) * dt;
   P_.diagonal().segment<3>(kDeltaMagHardBiasIdx).array() += math::sqr(mag_hard_bias_proc_noise_density_) * dt;
@@ -352,21 +342,21 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureImu(
   // Save the state history.
   x_history_.add(_time, x_);
 
-  // Gravity-direction observation: acceleration and attitude have an equality relation (= output equation),
-  // so correction is performed according to Kalman filter theory.
-  // During free fall or when acceleration is too large, the acceleration may not reflect attitude at all,
-  // so the gravity-direction observation is limited to acceleration values in this range.
-  constexpr double kFreeFallAccelNormThresh = 0.1;  // [G]
-  const auto acc_norm = _acc_meas.norm();
+  // Only correct attitude near 1 g to reduce the risk of mistaking translational acceleration for tilt.
+  // Filter the acceleration for this check to suppress vibration, but use the original sample for correction.
+  constexpr double kMinAccelNorm = 0.9;  // [g]
+  constexpr double kMaxAccelNorm = 1.1;  // [g]
   const auto gravity = getGravity(x_);
-  if (acc_norm < kFreeFallAccelNormThresh * gravity) {
-    return std::unexpected("Attitude correction cannot be performed because the aircraft is in free fall.");
+  const auto acc_norm = acc_lpf_.update(acc_B, dt).norm();
+  if (kMinAccelNorm * gravity < acc_norm && acc_norm < kMaxAccelNorm * gravity) {
+    return measureGravity(_acc_meas, _grav_cov, _time);
   }
-
-  return measureGravity(_acc_meas, _grav_cov, _time);
+  else {
+    return 0.0;
+  }
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePosition(
+double ErrorStateKalmanFilter::measurePosition(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Matrix3d& _pos_cov,
   const Eigen::Vector3d& _offset,
@@ -384,7 +374,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePosition(
   return correct(delta, _pos_cov, H_pos_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureVelocity(
+double ErrorStateKalmanFilter::measureVelocity(
   const Eigen::Vector3d& _vel_meas,
   const Eigen::Matrix3d& _vel_cov,
   const Eigen::Vector3d& _offset,
@@ -409,7 +399,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureVelocity(
   return correct(delta, _vel_cov, H_vel_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePosVel(
+double ErrorStateKalmanFilter::measurePosVel(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Vector3d& _vel_meas,
   const Eigen::Matrix6d& _cov,
@@ -439,7 +429,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePosVel(
   return correct(delta, _cov, H_pv_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureQuaternion(
+double ErrorStateKalmanFilter::measureQuaternion(
   const Eigen::Quaterniond& _q_meas,
   const Eigen::Matrix3d& _theta_cov,
   const ch::steady_clock::time_point& _time)
@@ -452,7 +442,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureQuaternion(
   return correct(delta, _theta_cov, H_theta_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measurePose(
+double ErrorStateKalmanFilter::measurePose(
   const Eigen::Vector3d& _pos_meas,
   const Eigen::Quaterniond& _q_meas,
   const Eigen::Matrix6d& _cov,
@@ -474,21 +464,23 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measurePose(
   return correct(delta, _cov, H_pose_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticField3d(
+double ErrorStateKalmanFilter::measureMagneticField3d(
   const Eigen::Vector3d& _mag_meas,
   const Eigen::Matrix3d& _mag_cov,
   const ch::steady_clock::time_point& _time)
 {
-  if (mag_W_.norm() == 0.0) {
-    return std::unexpected("Reference magnetic field is not set.");
-  }
-
   const auto& x = x_history_.closestAfterValue(_time);
 
-  const Eigen::Vector3d mag_B = getQuaternion(x).inverse() * mag_W_;
   const Eigen::Vector3d m_b = getMagHardBias(x);
   const Eigen::Matrix3d T = getMagSoftBias(x);
 
+  if (!mag_W_) {
+    const Eigen::Vector3d mag_meas_B = T.partialPivLu().solve(_mag_meas - m_b);
+    setMagneticFieldRef(getQuaternion(x) * mag_meas_B);
+    return 0.0;
+  }
+
+  const Eigen::Vector3d mag_B = getQuaternion(x).inverse() * *mag_W_;
   const auto& mx = mag_B.x();
   const auto& my = mag_B.y();
   const auto& mz = mag_B.z();
@@ -498,52 +490,39 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticField3
   const Eigen::Vector3d delta = _mag_meas - mag_pred;
 
   // Observation equation (memo: 3-20).
-  H_mag_.block<3, 3>(0, kDeltaThetaIdx) = T * eigen::skew(2 * mag_B);
+  H_mag_.block<3, 3>(0, kDeltaThetaIdx) = T * eigen::skew(mag_B);
   H_mag_.block<3, 6>(0, kDeltaMagSoftBiasIdx) << mx, my, mz, 0, 0, 0, 0, mx, 0, my, mz, 0, 0, 0, mx, 0, my, mz;
 
   // Update the posterior estimate.
   return correct(delta, _mag_cov, H_mag_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureMagneticFieldHead(
+double ErrorStateKalmanFilter::measureMagneticFieldHead(
   const Eigen::Vector3d& _mag_meas,
   double _yaw_var,
   const ch::steady_clock::time_point& _time)
 {
-  if (mag_W_.norm() == 0.0) {
-    return std::unexpected("Reference magnetic field is not set.");
-  }
-
   const auto& x = x_history_.closestAfterValue(_time);
 
-  // Get Euler angles.
-  const auto R_W_B = getQuaternion(x);
-  const auto [roll_pred, pitch_pred, yaw_pred] = st::eulerFromQuaternion(R_W_B.x(), R_W_B.y(), R_W_B.z(), R_W_B.w());
+  const Eigen::Matrix3d R_W_B = getDCM(x);
+  const Eigen::Vector3d mag_meas_W = R_W_B * _mag_meas;
 
-  // Move the geomagnetic field to ground coordinate system `G`,
-  // whose yaw alone matches the body and whose XY axes are parallel to the ground.
-  const Eigen::AngleAxisd R_W_G(yaw_pred, Eigen::Vector3d::UnitZ());
-  const auto mag_G = R_W_G.inverse() * (R_W_B * _mag_meas);  // Reduce computation by evaluating from the back.
-  const auto mx = mag_G.x();
-  const auto my = mag_G.y();
-
-  // Compute yaw error.
-  const auto yaw_ref = std::atan2(mag_W_.y(), mag_W_.x());
-  const auto yaw_meas = yaw_ref - std::atan2(my, mx);
-  const auto delta = algo::wrapPi(yaw_meas - yaw_pred);
-
-  // Update the output equation.
-  const auto H = hamiltonToYawOutputMatrix(x);
-  if (!H) {
-    return std::unexpected(H.error());
+  if (!mag_W_) {
+    setMagneticFieldRef(mag_meas_W);
+    return 0.0;
   }
-  H_yaw_.block<1, 3>(0, kDeltaThetaIdx) = *H * getQ_dtheta(x);
 
-  // Update the posterior estimate.
+  const auto azimuth_ref = std::atan2(mag_W_->y(), mag_W_->x());
+  const auto azimuth_meas = std::atan2(mag_meas_W.y(), mag_meas_W.x());
+  const auto delta = algo::wrapPi(azimuth_ref - azimuth_meas);
+
+  // Model heading error as the component of the body-frame rotation error along world vertical.
+  H_yaw_.block<1, 3>(0, kDeltaThetaIdx) = R_W_B.row(2);
+
   return correct(Eigen::Scalard(delta), Eigen::Scalard(_yaw_var), H_yaw_);
 }
 
-std::expected<double, std::string>
+double
 ErrorStateKalmanFilter::measureAirPressure(double _pres, double _alt_var, const ch::steady_clock::time_point& _time)
 {
   const auto& x = x_history_.closestAfterValue(_time);
@@ -577,76 +556,6 @@ ErrorStateKalmanFilter::quatRotationDerivative(const StateVector& _x, const Eige
   res.block<3, 3>(0, 1) = 2 * (_a.dot(v) * E3 + v * _a.transpose() - _a * v.transpose() - w * eigen::skew(_a));
 
   return res;
-}
-
-std::expected<Eigen::RowVector4d, std::string>
-ErrorStateKalmanFilter::hamiltonToYawOutputMatrix(const StateVector& _x) const
-{
-  // Ref: [Ekf::fuseYaw321](https://github.com/PX4/PX4-ECL/blob/46dd05a9159817035dab6acebc33f8a3da69d3a7/EKF/mag_fusion.cpp#L420)
-
-  constexpr double kEpsilon = 1e-6;
-
-  const auto ham = getHamilton(_x);
-  const auto& qw = ham(0);
-  const auto& qx = ham(1);
-  const auto& qy = ham(2);
-  const auto& qz = ham(3);
-
-  // Choose A or B computational paths to avoid singularity in derivation at +-90 degrees yaw.
-  bool can_use_a = false;
-  const auto sa0 = 2 * qz;
-  const auto sa1 = 2 * qy;
-  const auto sa2 = sa0 * qw + sa1 * qx;
-  const auto sa3 = math::sqr(qw) + math::sqr(qx) - math::sqr(qy) - math::sqr(qz);
-  double sa4, sa5_inv;
-  if (math::sqr(sa3) > kEpsilon) {
-    sa4 = 1 / math::sqr(sa3);
-    sa5_inv = math::sqr(sa2) * sa4 + 1;
-    can_use_a = std::abs(sa5_inv) > kEpsilon;
-  }
-  bool can_use_b = false;
-  const auto sb0 = 2 * qw;
-  const auto sb1 = 2 * qx;
-  const auto sb2 = sb0 * qz + sb1 * qy;
-  const auto sb4 = math::sqr(qw) + math::sqr(qx) - math::sqr(qy) - math::sqr(qz);
-  double sb3, sb5_inv;
-  if (math::sqr(sb2) > kEpsilon) {
-    sb3 = 1 / math::sqr(sb2);
-    sb5_inv = sb3 * math::sqr(sb4) + 1;
-    can_use_b = std::abs(sb5_inv) > kEpsilon;
-  }
-
-  // Compute output matrix.
-  Eigen::RowVector4d H;
-  if (can_use_a && (!can_use_b || std::abs(sa5_inv) >= std::abs(sb5_inv))) {
-    const auto sa5 = 1 / sa5_inv;
-    const auto sa6 = 1 / sa3;
-    const auto sa7 = sa2 * sa4;
-    const auto sa8 = 2 * sa7;
-    const auto sa9 = 2 * sa6;
-
-    H(0) = sa5 * (sa0 * sa6 - sa8 * qw);
-    H(1) = sa5 * (sa1 * sa6 - sa8 * qx);
-    H(2) = sa5 * (sa1 * sa7 + sa9 * qx);
-    H(3) = sa5 * (sa0 * sa7 + sa9 * qw);
-  }
-  else if (can_use_b && (!can_use_a || std::abs(sb5_inv) > std::abs(sa5_inv))) {
-    const auto sb5 = 1 / sb5_inv;
-    const auto sb6 = 1 / sb2;
-    const auto sb7 = sb3 * sb4;
-    const auto sb8 = 2 * sb7;
-    const auto sb9 = 2 * sb6;
-
-    H(0) = -sb5 * (sb0 * sb6 - sb8 * qz);
-    H(1) = -sb5 * (sb1 * sb6 - sb8 * qy);
-    H(2) = -sb5 * (-sb1 * sb7 - sb9 * qy);
-    H(3) = -sb5 * (-sb0 * sb7 - sb9 * qz);
-  }
-  else {
-    return std::unexpected("Unable to compute the output matrix of yaw angle observation.");
-  }
-
-  return H;
 }
 
 void ErrorStateKalmanFilter::setMagSoftBiasFromMatrix(const Eigen::Matrix3d& _t)
@@ -700,19 +609,11 @@ void ErrorStateKalmanFilter::resetStateHistory()
   x_history_.add(t_last_imu_, x_);
 }
 
-std::expected<double, std::string> ErrorStateKalmanFilter::measureGravity(
+double ErrorStateKalmanFilter::measureGravity(
   const Eigen::Vector3d& _acc_meas,
   const Eigen::Matrix3d& _grav_cov,
   const ch::steady_clock::time_point& _time)
 {
-  // Observation equation:
-  //    a_t = a_b - R^T g (g = [0, 0, -9.8xxxx])
-  // Jacobian:
-  //    pda_t/pdq = -2 [R^T g]x
-  //    pda_t/pda_b = E_3
-  //    pda_t/pdg = -R^T (the sign is inverted to estimate only positive gravitational acceleration,
-  //    and only the second column is used).
-
   const auto& x = x_history_.closestAfterValue(_time);
 
   const Eigen::Matrix3d R_B_W = getDCM(x).transpose();
@@ -720,7 +621,7 @@ std::expected<double, std::string> ErrorStateKalmanFilter::measureGravity(
   const Eigen::Vector3d acc_ref = getAccelBias(x) - grav_B;  // Acceleration expected without dynamic acceleration.
   const Eigen::Vector3d delta = _acc_meas - acc_ref;
 
-  H_grav_.block<3, 3>(0, kDeltaThetaIdx) = -eigen::skew(2 * grav_B);
+  H_grav_.block<3, 3>(0, kDeltaThetaIdx) = -eigen::skew(grav_B);
   H_grav_.col(kDeltaGravIdx) = R_B_W.col(2);
   return correct(delta, _grav_cov, H_grav_);
 }
