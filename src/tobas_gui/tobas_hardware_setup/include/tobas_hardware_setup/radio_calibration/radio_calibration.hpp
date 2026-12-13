@@ -20,14 +20,14 @@
 
 namespace tobas::gui::hws
 {
-class RCInputCalibrationWidget : public BaseWidget
+class RadioCalibrationWidget : public BaseWidget
 {
   Q_OBJECT
 
-  using self = RCInputCalibrationWidget;
+  using self = RadioCalibrationWidget;
 
 public:
-  explicit RCInputCalibrationWidget(const rqt::RosQtBridge& _bridge, const Drone& _drone);
+  explicit RadioCalibrationWidget(const rqt::RosQtBridge& _bridge, const Drone& _drone);
 
   const char* title() const override;
   void reset() override;

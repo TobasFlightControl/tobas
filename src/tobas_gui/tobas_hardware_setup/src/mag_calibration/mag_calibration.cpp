@@ -42,7 +42,7 @@ MagCalibrationWidget::MagCalibrationWidget(const rqt::RosQtBridge& _bridge)
 
 const char* MagCalibrationWidget::title() const
 {
-  return "Calibrate Magnetometer";
+  return "Magnetometer Calibration";
 }
 
 void MagCalibrationWidget::reset()

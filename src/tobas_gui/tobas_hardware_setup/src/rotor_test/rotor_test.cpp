@@ -89,7 +89,7 @@ RotorTestWidget::RotorTestWidget(const rqt::RosQtBridge& _bridge, const Drone& _
 
 const char* RotorTestWidget::title() const
 {
-  return "Test Propulsion Rotors";
+  return "Propulsion Rotor Test";
 }
 
 void RotorTestWidget::reset()

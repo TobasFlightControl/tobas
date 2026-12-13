@@ -42,7 +42,7 @@ AccelCalibrationWidget::AccelCalibrationWidget(const rqt::RosQtBridge& _bridge) 
 
 const char* AccelCalibrationWidget::title() const
 {
-  return "Calibrate Accelerometer";
+  return "Accelerometer Calibration";
 }
 
 void AccelCalibrationWidget::reset()

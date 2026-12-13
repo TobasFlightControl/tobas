@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
-#include "tobas_hardware_setup/rcin_calibration/rcin_calibration.hpp"
+#include "tobas_hardware_setup/radio_calibration/radio_calibration.hpp"
 
 #include <QDebug>
 #include <QGridLayout>
@@ -24,8 +24,7 @@ namespace
 constexpr char kNotRegisteredText[] = "Not Registered";
 }  // namespace
 
-RCInputCalibrationWidget::RCInputCalibrationWidget(const rqt::RosQtBridge& _bridge, const Drone& _drone)
-  : drone_(_drone)
+RadioCalibrationWidget::RadioCalibrationWidget(const rqt::RosQtBridge& _bridge, const Drone& _drone) : drone_(_drone)
 {
   const auto instruction = new qt::DescriptionWidget(
     "1. Click 'Start' to begin displaying S.BUS data in the view.\n"
@@ -139,12 +138,12 @@ RCInputCalibrationWidget::RCInputCalibrationWidget(const rqt::RosQtBridge& _brid
   connect(&_bridge, &rqt::RosQtBridge::armingReceived, this, &self::armingCb, Qt::QueuedConnection);
 }
 
-const char* RCInputCalibrationWidget::title() const
+const char* RadioCalibrationWidget::title() const
 {
-  return "Calibrate RC Input";
+  return "Radio Calibration";
 }
 
-void RCInputCalibrationWidget::reset()
+void RadioCalibrationWidget::reset()
 {
   constexpr char kOnText[] = "ON";
   constexpr char kOffText[] = "OFF";
@@ -187,7 +186,7 @@ void RCInputCalibrationWidget::reset()
   }
 }
 
-void RCInputCalibrationWidget::updateInternalDataStructures()
+void RadioCalibrationWidget::updateInternalDataStructures()
 {
   for (size_t i = 0; i < numOfGpswChannels(); ++i) {
     gpsw_labels_.at(i)->setText(QString("GPSw%1 (CH%2)").arg(i + 1).arg(kRcChannelGpsw + i + 1));
@@ -199,7 +198,7 @@ void RCInputCalibrationWidget::updateInternalDataStructures()
   }
 }
 
-void RCInputCalibrationWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool)
+void RadioCalibrationWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _node, const std::string& _ns, bool)
 {
   const auto set_params_srv = path::join(_ns, kRemoteIfaceNS, real::handler::rcin::kSetParamSrv);
   set_params_sc_.emplace(std::move(_node), set_params_srv);
@@ -207,14 +206,14 @@ void RCInputCalibrationWidget::initializeRosInterfaces(rclcpp::Node::SharedPtr _
   ros_initialized_ = true;
 }
 
-void RCInputCalibrationWidget::clearRosInterfaces()
+void RadioCalibrationWidget::clearRosInterfaces()
 {
   set_params_sc_.reset();
 
   ros_initialized_ = false;
 }
 
-size_t RCInputCalibrationWidget::numOfGpswChannels() const
+size_t RadioCalibrationWidget::numOfGpswChannels() const
 {
   if (drone_.num_sbus_channels < kMinSbusChannels) {
     qWarning().nospace() << "The number of S.BUS channels cannot be lower than " << kMinSbusChannels << ".";
@@ -228,7 +227,7 @@ size_t RCInputCalibrationWidget::numOfGpswChannels() const
   return drone_.num_sbus_channels - kMinSbusChannels;
 }
 
-bool RCInputCalibrationWidget::setParams()
+bool RadioCalibrationWidget::setParams()
 {
   const auto req = std::make_shared<tobas_real_msgs::srv::SetRcInputParams::Request>();
 
@@ -278,9 +277,9 @@ bool RCInputCalibrationWidget::setParams()
   return true;
 }
 
-void RCInputCalibrationWidget::onStartButtonClicked()
+void RadioCalibrationWidget::onStartButtonClicked()
 {
-  qDebug() << "RCInputCalibrationWidget::onStartButtonClicked";
+  qDebug() << "RadioCalibrationWidget::onStartButtonClicked";
 
   // Confirm that the vehicle is not armed.
   if (!arming_) {
@@ -306,17 +305,17 @@ void RCInputCalibrationWidget::onStartButtonClicked()
   qt::qInfoBox(this, "Radio calibration started.");
 }
 
-void RCInputCalibrationWidget::onCancelButtonClicked()
+void RadioCalibrationWidget::onCancelButtonClicked()
 {
-  qDebug() << "RCInputCalibrationWidget::onCancelButtonClicked";
+  qDebug() << "RadioCalibrationWidget::onCancelButtonClicked";
 
   qt::qInfoBox(this, "Radio calibration was canceled.");
   reset();
 }
 
-void RCInputCalibrationWidget::onFinishButtonClicked()
+void RadioCalibrationWidget::onFinishButtonClicked()
 {
-  qDebug() << "RCInputCalibrationWidget::onFinishButtonClicked";
+  qDebug() << "RadioCalibrationWidget::onFinishButtonClicked";
 
   // Each S.BUS channel value is at least 1000 and at most 2000,
   // so using 1000 as the threshold prevents the human error of moving a three-position switch through only two positions.
@@ -380,7 +379,7 @@ void RCInputCalibrationWidget::onFinishButtonClicked()
   qt::qInfoBox(this, "Radio calibration finished successfully.");
 }
 
-void RCInputCalibrationWidget::sbusCb(const tobas_msgs::msg::Sbus::ConstSharedPtr& _sbus)
+void RadioCalibrationWidget::sbusCb(const tobas_msgs::msg::Sbus::ConstSharedPtr& _sbus)
 {
   if (_sbus->frame_lost) {
     return;
@@ -415,7 +414,7 @@ void RCInputCalibrationWidget::sbusCb(const tobas_msgs::msg::Sbus::ConstSharedPt
   }
 }
 
-void RCInputCalibrationWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
+void RadioCalibrationWidget::armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming)
 {
   if (running_ && _arming->data) {
     reset();

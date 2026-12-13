@@ -56,7 +56,7 @@ JointTestWidget::JointTestWidget(const rqt::RosQtBridge& _bridge, const kdl::Tre
 
 const char* JointTestWidget::title() const
 {
-  return "Test Servo Joints";
+  return "Servo Joint Test";
 }
 
 void JointTestWidget::reset()
