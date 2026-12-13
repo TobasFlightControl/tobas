@@ -295,6 +295,9 @@ private:
    * @param _grav_cov Parameter that controls the correction amount from the observation.
    * @param _time Timestamp of the IMU sample.
    * @return Gravity anomaly score.
+   *
+   * @note Avoid this observation when possible because the assumption of zero translational acceleration does not hold
+   * in general. Prefer using position and velocity measurements to correct the attitude estimate.
    */
   double measureGravity(
     const Eigen::Vector3d& _acc_meas,

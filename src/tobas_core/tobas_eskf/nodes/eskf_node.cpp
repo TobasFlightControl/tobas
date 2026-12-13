@@ -250,7 +250,8 @@ void ErrorStateKalmanFilterNode::registerDynamicRosParams()
   }
 
   // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_GRAV_NOISE
-  addDynamicDoubleParam("grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 10, 1, 100, " g");
+  addDynamicDoubleParam(
+    "grav_meas_noise_stddev", &self::fixedGravMeasNoiseStddevCb, this, 0.1, 3, 1, 100, " g");  // 1G -> 0.3G
 
   if (do_acc_bias_estimation_) {
     // Ref: https://docs.px4.io/main/en/advanced_config/parameter_reference.html#EKF2_ACC_B_NOISE
