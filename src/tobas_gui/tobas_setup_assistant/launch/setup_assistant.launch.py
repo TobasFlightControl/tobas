@@ -1,7 +1,7 @@
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
 from launch_ros.actions import Node
 
@@ -14,8 +14,9 @@ def generate_launch_description():
     ld = LaunchDescription()
 
     # Set localhost only.
-    set_discovery_range = SetEnvironmentVariable("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
-    ld.add_action(set_discovery_range)
+    ld.add_action(SetEnvironmentVariable("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST"))
+    ld.add_action(SetEnvironmentVariable("ROS_STATIC_PEERS", ""))
+    ld.add_action(UnsetEnvironmentVariable("CYCLONEDDS_URI"))
 
     # Add ament prefix path.
     new_ament_prefix_path = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
