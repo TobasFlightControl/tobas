@@ -542,8 +542,6 @@ void ErrorStateKalmanFilterNode::fixedGnssVelMeasNoiseStddevCb(double _p)
 
 void ErrorStateKalmanFilterNode::fixedGravMeasNoiseStddevCb(double _p)
 {
-  assert(!adaptive_grav_noise_);
-
   const auto grav_stddev = _p * st::kGravity;  // [m/s^2]
   const auto grav_var = math::sqr(grav_stddev);
   fixed_grav_cov_.diagonal().fill(grav_var);
