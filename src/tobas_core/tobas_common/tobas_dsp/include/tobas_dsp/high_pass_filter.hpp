@@ -19,7 +19,7 @@ class HighPassFilter : public BaseFilter<T>
 public:
   explicit HighPassFilter();
 
-  void update(const T& _u, double _dt) override;
+  const T& update(const T& _u, double _dt) override;
 
   inline const T& getValue() const override;
   inline void setValue(const T& _x) override;
@@ -38,7 +38,7 @@ HighPassFilter<T>::HighPassFilter()
 }
 
 template <typename T>
-void HighPassFilter<T>::update(const T& _u, double _dt)
+const T& HighPassFilter<T>::update(const T& _u, double _dt)
 {
   assert(_dt >= 0.0);
 
@@ -47,6 +47,8 @@ void HighPassFilter<T>::update(const T& _u, double _dt)
 
   y_ = _dt < tau ? ((tau - _dt) * y_ + tau * (_u - prev_u_)) / (tau + _dt) : _u;
   prev_u_ = _u;
+
+  return y_;
 }
 
 template <typename T>
