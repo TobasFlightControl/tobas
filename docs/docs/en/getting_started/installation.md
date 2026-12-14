@@ -31,7 +31,7 @@ $ sudo apt install ros-jazzy-tobas
 
 ### **Procedure**
 
-Download the <a href=https://drive.google.com/file/d/1z0_PBSmW7GaoakMl81ZoP50CtI2rSmT-/view target="_blank">Tobas image file</a>
+Download the <a href=https://drive.google.com/file/d/1HcD5ZamvTMV9RJmWbggOrO4BCw6VM5pW/view target="_blank">Tobas image file</a>
 before proceeding.
 
 Install an image flashing tool. For example, you can use:
