@@ -2,8 +2,8 @@
 Changelog for package tobas_eskf
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.16.11 (2026-12-14)
+--------------------
 * fix: Correct gravity and magnetic field Jacobians
   The ESKF uses a rotation vector for the attitude error. Remove the
   factor of two used for the vector part of an error quaternion.

@@ -2,8 +2,8 @@
 Changelog for package tobas_fc1xx_ros
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.16.11 (2026-12-14)
+--------------------
 * fix: Convert GNSS covariances from NED to ENU
   Transform position and velocity covariances in FC1xx and FC2xx drivers
   so ESKF measurement noise matches the ENU measurements. Swap the
