@@ -9,7 +9,6 @@
 #include <eigen3/Eigen/Geometry>
 #include <eigen3/Eigen/LU>
 
-#include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_eigen_tools/geometry.hpp>
 #include <tobas_eigen_tools/linalg.hpp>
 #include <tobas_eigen_tools/operators.hpp>
@@ -148,7 +147,7 @@ public:
    * @param _time [s] Current time.
    * @return Gravity anomaly score, zero if gravity correction was skipped, or NaN for a nonpositive time step.
    *
-   * @note When the filtered acceleration norm is outside 0.9 to 1.1 g, only prediction is performed.
+   * @note Only prediction is performed when the bias-corrected acceleration norm is below 0.1 g.
    */
   double measureImu(
     const Eigen::Vector3d& _acc_meas,
@@ -250,7 +249,6 @@ private:
   Eigen::Matrix<double, 3, kDeltaStateSize> H_grav_;
 
   std::chrono::steady_clock::time_point t_last_imu_;
-  dsp::LowPassFilter<Eigen::Vector3d> acc_lpf_;
   st::TimestampedBuffer<StateVector> x_history_;
   std::optional<Eigen::Vector3d> mag_W_;
   double baro_alt_origin_ = 0.0;

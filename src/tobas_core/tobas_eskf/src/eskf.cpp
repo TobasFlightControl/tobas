@@ -22,9 +22,6 @@ const Eigen::Diagonal3d E3(1, 1, 1);
 
 ErrorStateKalmanFilter::ErrorStateKalmanFilter() : x_history_(500ms)
 {
-  constexpr double kAccLpfCutoff = 2.0;  // [Hz]
-  acc_lpf_.setCutoffFrequency(kAccLpfCutoff);
-
   // Fill the fixed parts of the observation equations.
   H_pos_.setZero();
   H_vel_.setZero();
@@ -72,7 +69,6 @@ void ErrorStateKalmanFilter::initialize(
 {
   // Initialize IMU processing.
   t_last_imu_ = _time;
-  acc_lpf_.setValue(Eigen::Vector3d::Zero());
 
   // Fill the constant part of matrices.
   P_.setZero();
@@ -342,18 +338,13 @@ double ErrorStateKalmanFilter::measureImu(
   // Save the state history.
   x_history_.add(_time, x_);
 
-  // Only correct attitude near 1 g to reduce the risk of mistaking translational acceleration for tilt.
-  // Filter the acceleration for this check to suppress vibration, but use the original sample for correction.
-  constexpr double kMinAccelNorm = 0.9;  // [g]
-  constexpr double kMaxAccelNorm = 1.1;  // [g]
-  const auto gravity = getGravity(x_);
-  const auto acc_norm = acc_lpf_.update(acc_B, dt).norm();
-  if (kMinAccelNorm * gravity < acc_norm && acc_norm < kMaxAccelNorm * gravity) {
-    return measureGravity(_acc_meas, _grav_cov, _time);
-  }
-  else {
+  // The accelerometer provides no gravity direction in free fall.
+  constexpr double kFreeFallAccelNormThresh = 0.1;  // [g]
+  if (acc_B.norm() < kFreeFallAccelNormThresh * getGravity(x_)) {
     return 0.0;
   }
+
+  return measureGravity(_acc_meas, _grav_cov, _time);
 }
 
 double ErrorStateKalmanFilter::measurePosition(

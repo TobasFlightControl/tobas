@@ -11,7 +11,6 @@
   <depend>tf2_ros</depend>
 
   <depend>tobas_debug_msgs_adapter</depend>
-  <depend>tobas_dsp</depend>
   <depend>tobas_eigen_tools</depend>
   <depend>tobas_geographic</depend>
   <depend>tobas_kdl_conversions</depend>
