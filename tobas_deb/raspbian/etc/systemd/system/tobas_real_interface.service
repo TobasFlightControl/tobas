@@ -1,6 +1,7 @@
 [Unit]
 Description=Tobas Interface Process
-After=network.target
+Requires=systemd-networkd.service
+After=systemd-networkd.service
 PartOf=tobas_real.target
 
 [Service]

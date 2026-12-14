@@ -2,6 +2,11 @@
 Changelog for package tobas_ssh_server
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* fix: Return SCP results on transfer errors
+* Contributors: Masayoshi Dohi
+
 2.16.10 (2026-11-21)
 --------------------
 

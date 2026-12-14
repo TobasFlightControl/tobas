@@ -2,6 +2,9 @@
 Changelog for package tobas_urdf_builder_plugin
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.16.10 (2026-11-21)
 --------------------
 * Merge branch 'feature/refine-gui-layout' into jazzy

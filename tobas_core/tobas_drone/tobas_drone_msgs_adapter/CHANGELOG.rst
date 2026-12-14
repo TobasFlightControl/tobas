@@ -2,6 +2,9 @@
 Changelog for package tobas_drone_msgs_adapter
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.16.10 (2026-11-21)
 --------------------
 

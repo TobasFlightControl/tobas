@@ -2,6 +2,18 @@
 Changelog for package tobas_eskf
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* fix: Correct gravity and magnetic field Jacobians
+  The ESKF uses a rotation vector for the attitude error. Remove the
+  factor of two used for the vector part of an error quaternion.
+  (cherry picked from commit 3ad306a1c9d6b5077ec71d0c9c7a3638a19d2d40)
+* change: Remove IMU covariance floors in the ESKF
+  Use the supplied accelerometer and gyroscope covariances directly and
+  require both matrices to be positive definite.
+  (cherry picked from commit 6496ca034b35fb189e02c108c00f1e12438ad7c0)
+* Contributors: Masayoshi Dohi
+
 2.16.10 (2026-11-21)
 --------------------
 

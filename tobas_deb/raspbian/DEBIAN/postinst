@@ -1,15 +1,18 @@
 #!/bin/bash
 
+# Enable IP configuration at boot before removing the previous network manager.
+# Do not start networkd here while NetworkManager may still own the interfaces.
+sudo systemctl enable systemd-networkd.service
+
+# Remove unnecessary packages
+sudo apt purge -y netplan.io network-manager
+
 # Reload system daemons
 sudo systemctl daemon-reload
 
 # Apply udev rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger
-
-# Enable "wait" service to make sure that services start after the network is up
-# https://www.freedesktop.org/wiki/Software/systemd/NetworkTarget/
-sudo systemctl enable systemd-networkd-wait-online.service
 
 # Enable SSH server
 sudo systemctl enable ssh.service
@@ -18,15 +21,13 @@ sudo systemctl enable ssh.service
 # https://www.mikan-tech.net/entry/raspi-wifi-ap-sta
 sudo systemctl unmask hostapd.service
 sudo systemctl enable hostapd.service
+sudo systemctl enable dnsmasq.service
+sudo systemctl enable systemd-resolved.service
 
 # Setting up a routed wireless access point
 # https://www.mikan-tech.net/entry/raspi-ap-sta-router
 sudo iptables -t nat -A POSTROUTING -s 192.168.249.0/24 ! -d 192.168.249.0/24 -j MASQUERADE
 sudo netfilter-persistent save
 
-# Use WPA Supplicant instead of NetworkManager
-sudo systemctl disable NetworkManager.service
+# Use WPA Supplicant for Wi-Fi client connections
 sudo systemctl enable wpa_supplicant-nl80211@wlan0.service
-
-# Enable Tobas services
-sudo systemctl enable tobas_network_wait_online.service

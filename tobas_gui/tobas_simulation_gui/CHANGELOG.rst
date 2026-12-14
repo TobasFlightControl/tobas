@@ -2,6 +2,9 @@
 Changelog for package tobas_simulation_gui
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.16.10 (2026-11-21)
 --------------------
 * Merge branch 'feature/refine-gui-layout' into jazzy

@@ -2,6 +2,9 @@
 Changelog for package tobas_gazebo_conversions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.16.10 (2026-11-21)
 --------------------
 

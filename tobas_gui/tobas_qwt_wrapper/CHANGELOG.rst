@@ -2,6 +2,9 @@
 Changelog for package tobas_qwt_wrapper
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.16.10 (2026-11-21)
 --------------------
 * modify: Backport adaptive GUI layouts to Jazzy
