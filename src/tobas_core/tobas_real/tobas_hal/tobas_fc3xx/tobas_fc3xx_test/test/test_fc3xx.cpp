@@ -7,7 +7,7 @@
 #include <tobas_ic_drivers/stmicro/iis2mdc.hpp>
 #include <tobas_ic_drivers/stmicro/ilps22qs.hpp>
 #include <tobas_ic_drivers/ublox/gnss_receiver.hpp>
-#include <tobas_ic_drivers/ublox/ubx_transport_spi.hpp>
+#include <tobas_ic_drivers/ublox/ubx_transport_uart.hpp>
 #include <tobas_ic_drivers/ublox/ubx_types.hpp>
 #include <tobas_mcu_driver/tobas_t2/pwm_batt_imu.hpp>
 #include <tobas_sbus_driver/sbus.hpp>
@@ -24,7 +24,7 @@ bool testBattImu()
 {
   t2::PwmBattImu driver;
 
-  if (!driver.initialize("/dev/spidev0.1")) {
+  if (!driver.initialize("/dev/spidev1.1")) {
     std::cerr << "Failed to initialize ADC.\n";
     return EXIT_FAILURE;
   }
@@ -158,7 +158,7 @@ bool testBarometer()
 
 bool testGnssReceiver()
 {
-  ublox::GnssReceiver gnss(std::make_unique<ublox::UbxTransportSpi>("/dev/spidev1.0"));
+  ublox::GnssReceiver gnss(std::make_unique<ublox::UbxTransportUart>("/dev/ttyAMA1"));
 
   if (!gnss.initialize()) {
     std::cerr << "Failed to initialize GNSS driver.\n";
