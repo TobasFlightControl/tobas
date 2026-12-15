@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Tobas, Inc.
+
+#include <tobas_hal_common/ilps22qs_driver_node.hpp>
+
+namespace tobas::fc3xx
+{
+class BaroDriverNode : public hal::ILPS22QSDriverNode
+{
+  using super = hal::ILPS22QSDriverNode;
+
+public:
+  explicit BaroDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions())
+    : super("fc3xx_baro_driver", "/dev/i2c-1", _options)
+  {
+  }
+};
+}  // namespace tobas::fc3xx
+
+RCLCPP_COMPONENTS_REGISTER_NODE(tobas::fc3xx::BaroDriverNode)
