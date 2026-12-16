@@ -1,23 +1,29 @@
 # ROS API
 
-全ての API を網羅してはおらず，主要なものについてのみ記載しています．
-詳しくは実行時に`$ ros2 topic list`等でご確認ください．
-`remote_interface`名前空間内の API を使うと，外部端末から FC と通信することもできます．
+Tobas が提供する主要なトピック，サービス，アクションを説明します．
+利用できる API は機体の構成や起動するノードによって異なります．
+実行時に`ros2 topic list`，`ros2 service list`，`ros2 action list`で確認してください．
+外部端末から FC と通信する場合は，`remote_interface`名前空間で公開されている API を使用します．
 
 ## **トピック**
 
-<!-- tobas_constants/ros_interfaces.hppの内容 -->
-<!-- tobas_gazebo_common/constants.hppの内容 -->
+<!-- tobas_constants/ros_interface.hpp，tobas_gazebo_common/constants.hpp を参照． -->
+
+外部で測定した位置・姿勢を状態推定器に入力する場合は [`external_pose`](#external_pose-tobas_kdl_msgsframewithcovariancestamped)，
+機体に目標位置や姿勢を指令する場合は [Command](#command) を参照してください．
 
 ---
 
 ### **Common**
 
-実機，シミュレーション両方で使用できるトピックです．
+実機とシミュレーションの両方で使用できるトピックです．
 
 #### battery (tobas_msgs/Battery)
 
-バッテリーの状態．
+バッテリーの端子電圧 [V] を`voltage`，電流 [A] を`current`に格納して配信します．
+同じメッセージの電圧と電流を掛け合わせると，測定時点の電力 [W] を求められます．
+Gazebo では測定ノイズを加えた値を配信します．
+真値との比較には`gazebo/ground_truth/battery`を使用します．
 
 ```txt
 std_msgs/Header header
@@ -31,7 +37,10 @@ float64 current  # [A]
 
 #### engine_state (tobas_msgs/EngineState)
 
-エンジンの状態．
+エンジンの回転速度 [rad/s]，燃料残量 [L]，油温 [degC] を配信します．
+`speed`を毎分の回転数 [rpm] に換算するには，`speed`に 60 を掛けて 2π で割ります．
+`fuel_quantity`は燃料の体積，`oil_temperature`はエンジンオイルの温度を表します．
+Gazebo のエンジンモデルでは，燃料残量と油温は`NaN`になります．
 
 ```txt
 std_msgs/Header header
@@ -46,7 +55,9 @@ float64 oil_temperature  # [degC]
 
 #### cpu (tobas_msgs/Cpu)
 
-CPU の状態．
+FC の CPU の動作周波数 [Hz]，温度 [degC]，負荷を配信します．
+`load`は CPU が処理に費やした時間の割合で，例えば`0.75`は使用率 75% を表します．
+実機では`temperature`と`load`にローパスフィルタを適用してから配信します．
 
 ```txt
 std_msgs/Header header
@@ -61,7 +72,10 @@ float64 load         # [-]
 
 #### sbus (tobas_msgs/Sbus)
 
-RC レシーバから取得した生の S.BUS メッセージ．
+RC レシーバから受信した S.BUS のチャンネル値と受信状態を配信します．
+`periods[0]`から`periods[15]`が CH1 から CH16 に対応し，`ch17`と`ch18`はオン・オフを表します．
+`frame_lost`はフレームの欠落，`failsafe`はレシーバのフェイルセーフ状態を示します．
+送信機の操作を操縦用の値に変換した結果は，`rc_input`で確認できます．
 
 ```txt
 std_msgs/Header header
@@ -78,7 +92,11 @@ bool failsafe
 
 #### rc_input (tobas_msgs/RCInput)
 
-S.BUS を変換し，扱いやすくしたメッセージ．
+RC 入力を操縦用の値に変換して配信します．
+`ok`が`true`のとき，`roll`，`pitch`，`throttle`，`yaw`にはそれぞれ −1 から 1 の範囲に変換した操作量が入ります．
+`mode`と`sub_mode`は飛行モード，`enable`は手動操縦の有効・無効，`kill`はキルスイッチ，`gpsw`は汎用スイッチの状態を表します．
+S.BUS のフレームが欠落すると，`ok`が`false`になります．
+`ok`が`false`のときは，操作量やスイッチの値を使用しないでください．
 
 ```txt
 std_msgs/Header header
@@ -101,7 +119,9 @@ bool[8] gpsw      # CH9-16: General Purpose Switch
 
 #### imu_raw (tobas_msgs/Imu)
 
-フィルタリング前の IMU．
+IMU の測定値をフィルタリング前に機体座標系で配信します．
+`accel`は加速度 [m/s^2]，`gyro`は角速度 [rad/s]，`dgyro`は角速度の時間変化から求めた角加速度 [rad/s^2] です．
+状態推定器は`accel`と`gyro`を使って機体の状態を更新します．
 
 ```txt
 std_msgs/Header header
@@ -125,7 +145,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
 
 #### imu_filtered (tobas_msgs/Imu)
 
-フィルタリング後の IMU．
+フィルタリング後の加速度，角速度，角加速度を`imu_raw`と同じ形式で配信します．
+例えば，ロータの振動による影響を調べるには，`header.stamp`を基準に`imu_raw`と時刻を合わせて，同じ軸の`accel`や`gyro`を比較します．
+状態推定器は`dgyro`を`odom`の角加速度に使用します．
 
 ```txt
 std_msgs/Header header
@@ -149,7 +171,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
 
 #### magnetic_field (tobas_msgs/MagneticField)
 
-3 軸の地磁気．
+磁気センサで測定した 3 軸の磁場ベクトルを配信します．
+`mag.x`，`mag.y`，`mag.z`は機体座標系の各軸に沿った無次元の成分です．
+実機では，キャリブレーションで求めたハードアイアンとソフトアイアンの補正を適用した値を配信します．
 
 ```txt
 std_msgs/Header header
@@ -165,7 +189,9 @@ tobas_kdl_msgs/Vector mag  # [-]
 
 #### air_pressure (tobas_msgs/FluidPressure)
 
-大気圧．
+気圧センサで測定した大気圧 [Pa] を`pressure`に格納して配信します．
+気圧を hPa で表示するには，`pressure`を 100 で割ります．
+気圧センサを使用する設定では，状態推定器は初期化時の平均気圧を高度の基準にします．
 
 ```txt
 std_msgs/Header header
@@ -178,7 +204,13 @@ float64 pressure  # [Pa]
 
 #### gnss (tobas_msgs/Gnss)
 
-GNSS から取得した位置と速度．
+GNSS による位置・速度の測定値と測位状態を配信します．
+`fix_type`は測位種別，`num_satellites_used`は測位に使用した衛星数です．
+状態推定器は`fix_type`が`FIX_3D`のときに GNSS の測定値を使用します．
+
+`latitude`と`longitude`は緯度・経度 [deg]，`height_wgs84`は WGS 84 楕円体からの高さ [m]，`height_msl`は平均海面からの高さ [m] です．
+`ground_speed`は ENU 座標系での対地速度 [m/s] で，`x`，`y`，`z`はそれぞれ東，北，上向きの成分です．
+`position_covariance`と`velocity_covariance`には，位置と速度の測定誤差の共分散行列が入ります．
 
 ```txt
 std_msgs/Header header
@@ -218,7 +250,9 @@ uint8 num_satellites_used  # Satellites used in the navigation solution
 
 #### rotor_states (tobas_msgs/RotorStateArray)
 
-各ロータの状態．
+各ロータの回転速度 [rad/s]，推力 [N]，通信状態を`states`にまとめて配信します．
+確認したいロータのリンク名と`link_name`が一致する要素を参照します．
+`status`が`NO_ERROR`なら正常で，`COMMUNICATION_FAILURE`なら通信に失敗しています．
 
 ```txt
 std_msgs/Header header
@@ -237,7 +271,15 @@ tobas_msgs/RotorState[] states
 
 #### joint_states_2 (tobas_msgs/JointStateArray)
 
-可動ジョイントの状態．
+可動ジョイントの状態を`states`にまとめて配信します．
+各要素の`name`でジョイントを識別し，`position`，`velocity`，`effort`で状態を確認します．
+
+| ジョイント | `position` | `velocity`     | `effort`     |
+| ---------- | ---------- | -------------- | ------------ |
+| 回転       | 角度 [rad] | 角速度 [rad/s] | トルク [N·m] |
+| 直動       | 変位 [m]   | 速度 [m/s]     | 力 [N]       |
+
+実機で PWM 駆動のジョイントに位置を指令した場合は，`position`に位置指令値が入り，`velocity`と`effort`は`NaN`になります．
 
 ```txt
 std_msgs/Header header
@@ -254,7 +296,12 @@ tobas_msgs/JointState[] states
 
 #### odom (tobas_msgs/OdometryWithCovarianceStamped)
 
-状態推定器によって推定された，起動位置に対する位置，速度，加速度．
+状態推定器が推定した機体の位置・姿勢，並進速度・角速度，並進加速度・角加速度を配信します．
+`odom.odom.frame.trans`はグローバル座標系での機体原点の位置 [m]，`odom.odom.frame.rot.data`は機体座標系からグローバル座標系への回転行列です．
+`odom.odom.twist`と`odom.odom.accel`は機体座標系で表し，`linear`に並進成分，`angular`に回転成分が入ります．
+
+位置，姿勢，並進速度，角速度の推定誤差には，それぞれ 3 × 3 の共分散行列が対応します．
+各行列の`data[0]`，`data[4]`，`data[8]`は，それぞれ X，Y，Z 軸の成分の分散です．
 
 ```txt
 std_msgs/Header header
@@ -301,8 +348,11 @@ tobas_msgs/OdometryWithCovariance odom
 
 #### trajectory_setpoint (tobas_msgs/OdometryStamped)
 
-制御器の現在の設定値．
-制御されていない値（例: 姿勢制御モードにおける位置速度）には NaN が入る．
+制御器が現在追従している位置・姿勢，速度，加速度の目標値を配信します．
+`odom.frame`はグローバル座標系，`odom.twist`と`odom.accel`は機体座標系で表します．
+位置の追従誤差を調べるには，このトピックの`odom.frame.trans`と`odom`トピックの`odom.odom.frame.trans`を同じ時刻で比較します．
+制御対象外の成分には`NaN`が入ります．
+例えば，姿勢とスロットルを指令しているときは，目標位置と目標並進速度が`NaN`になります．
 
 ```txt
 std_msgs/Header header
@@ -338,9 +388,44 @@ tobas_msgs/Odometry odom
 			float64 z
 ```
 
+#### external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+
+モーションキャプチャなどで測定した機体の位置・姿勢を状態推定器に入力します．
+外部端末からは`remote_interface/external_pose`に配信します．
+
+Setup Assistant の`State Estimator`で`Use GNSS`を無効にし，`Use External Pose`を有効にします．
+外部計測システムの方位を基準にする場合は，コンパス（`Use Magnetometer`）も無効にすることを推奨します．
+GNSS が無効な場合，状態推定器は初期姿勢のヨー角を 0 として地磁気の基準を設定します．
+この方位基準が外部計測システムの方位基準と異なると，コンパスと`external_pose`によるヨー角の補正が競合します．
+
+`header.stamp`には測定時刻を設定します．
+`frame.frame.trans`にはグローバル座標系での IMU の位置 [m] を，`frame.frame.rot.data`には機体座標系からグローバル座標系への回転行列を設定します．
+`frame.covariance.data`には位置誤差 [m] の 3 成分，姿勢誤差 [rad] の 3 成分の順で構成した 6 × 6 の共分散行列を設定します．
+回転行列と共分散行列の要素は行優先で格納します．
+
+```txt
+std_msgs/Header header
+	builtin_interfaces/Time stamp
+		int32 sec
+		uint32 nanosec
+	string frame_id
+tobas_kdl_msgs/FrameWithCovariance frame
+	tobas_kdl_msgs/Frame frame
+		tobas_kdl_msgs/Vector trans
+			float64 x
+			float64 y
+			float64 z
+		tobas_kdl_msgs/Rotation rot
+			float64[9] data
+	tobas_eigen_msgs/Matrix6d covariance
+		float64[36] data
+```
+
 #### arming (tobas_msgs/Arming)
 
-全てのロータがアームされているか否か．
+ロータの現在のアーム状態を配信します．
+`data`が`true`ならアーム状態，`false`ならディスアーム状態です．
+`set_arm`で状態の変更を要求した後や，自動ディスアームが働いたときに，このトピックで現在の状態を確認できます．
 
 ```txt
 std_msgs/Header header
@@ -353,10 +438,33 @@ bool data
 
 ### **Command**
 
-ユーザは FC 内部からこれらのトピックを発行することでドローンを操作することができます．
-受け付けるコマンドは機体フレームの型と飛行モードによって決まるため，ROS 2 の CLI でご確認ください．
+FC 内部から指令トピックに目標値を配信すると，機体の動きを制御できます．
+機体の制御器が購読するトピックは，Setup Assistant の機体タイプによって異なります．
+利用できる指令は飛行モードにも依存します．
+実行時には`ros2 topic info`で対象トピックの購読状況を確認できます．
+次の表ではトピック名の先頭の`command/`を省略しています．
+例えば，平面ロータ配置の機体に位置とヨー角を指令する場合は，`command/pos_vel_acc_yaw`を使用します．
+
+| 機体タイプ                                           | 指令対象   | トピック                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planar Multicopter                                   | 並進と回転 | [`rate_throttle`](#commandrate_throttle-tobas_command_msgsratethrottle)，[`angle_throttle`](#commandangle_throttle-tobas_command_msgsanglethrottle)，[`accel_yaw`](#commandaccel_yaw-tobas_command_msgsaccelyaw)，[`pos_vel_acc_yaw`](#commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw)                                                                           |
+| Y Axis Tilt Multicopter                              | 並進と回転 | [`rate_throttle_vector`](#commandrate_throttle_vector-tobas_command_msgsratethrottlevector)，[`angle_throttle_vector`](#commandangle_throttle_vector-tobas_command_msgsanglethrottlevector)，[`accel_pitch_yaw`](#commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw)，[`pos_vel_acc_pitch_yaw`](#commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw) |
+| Non-Planar Multicopter，Random Axis Tilt Multicopter | 並進       | [`accel`](#commandaccel-tobas_command_msgsaccel)，[`pos_vel_acc`](#commandpos_vel_acc-tobas_command_msgsposvelacc)                                                                                                                                                                                                                                                      |
+| Non-Planar Multicopter，Random Axis Tilt Multicopter | 回転       | [`rate`](#commandrate-tobas_command_msgsrate)，[`angle`](#commandangle-tobas_command_msgsangle)                                                                                                                                                                                                                                                                         |
+| Fixed Wing                                           | 速度と姿勢 | [`speed_roll_delta_pitch`](#commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch)                                                                                                                                                                                                                                                                        |
+
+並進と回転を独立に制御する機体では，それぞれの行から 1 つずつ選んで組み合わせます．
+
+`priority`を持つ指令では，`priority.data`に優先度を指定します．
+優先度は通常指令の`NORMAL`，防御的な指令の`DEFENSIVE`，手動指令の`MANUAL`の順に高くなります．
+制御器は，直前に受け付けた指令と同じか，それより高い優先度の指令を受け付けます．
+最後に指令を受け付けてから 500 ms を超えると，より低い優先度の指令も受け付けます．
 
 #### command/rate (tobas_command_msgs/Rate)
+
+機体座標系の各軸まわりの目標角速度 [rad/s] を指令します．
+`rate.x`，`rate.y`，`rate.z`はそれぞれ X，Y，Z 軸まわりの角速度です．
+この指令を受け付けると，制御器は姿勢角の追従を終了し，指定した角速度に追従します．
 
 ```txt
 std_msgs/Header header
@@ -378,6 +486,10 @@ tobas_kdl_msgs/Vector rate  # Target angular velocity expressed in the local fra
 
 #### command/rate_throttle (tobas_command_msgs/RateThrottle)
 
+機体座標系の目標角速度 [rad/s] とスロットルを同時に指令します．
+`rate`に 3 軸まわりの角速度を，`throttle`に最大推力に対する目標推力の比率を 0 から 1 の範囲で指定します．
+例えば，`rate`の全成分を`0`にすると，各軸まわりの回転を止めることが目標になります．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -398,6 +510,11 @@ float64 throttle            # Target throttle [0, 1]
 ```
 
 #### command/rate_throttle_vector (tobas_command_msgs/RateThrottleVector)
+
+Y 軸チルト機で，機体の目標角速度と推力の大きさ・方向を同時に指令します．
+`rate`に機体座標系の目標角速度 [rad/s] を，`throttle`に 0 から 1 の値を指定します．
+`thrust_angle`は機体の Z 軸正方向を基準とした推力の角度 [rad] です．
+機体の X 軸正方向に推力を傾ける向きを正とします．
 
 ```txt
 std_msgs/Header header
@@ -421,6 +538,10 @@ float64 thrust_angle        # Target thrust angle [rad]
 
 #### command/angle (tobas_command_msgs/Angle)
 
+グローバル座標系に対する目標姿勢をオイラー角 [rad] で指令します．
+`angle.roll`，`angle.pitch`，`angle.yaw`にそれぞれ目標ロール角，ピッチ角，ヨー角を指定します．
+例えば，並進軌道に沿って移動しながら機体の姿勢を一定に保つには，`command/pos_vel_acc`と組み合わせて使います．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -440,6 +561,10 @@ tobas_kdl_msgs/Euler angle  # Target euler angles expressed in the global frame 
 ```
 
 #### command/angle_throttle (tobas_command_msgs/AngleThrottle)
+
+グローバル座標系に対する目標姿勢とスロットルを同時に指令します．
+`angle`にロール・ピッチ・ヨー [rad] を，`throttle`に最大推力に対する目標推力の比率を 0 から 1 の範囲で指定します．
+ロール角またはピッチ角の絶対値が π/2 [rad] を超えると，制御器はこの指令を受け付けません．
 
 ```txt
 std_msgs/Header header
@@ -461,6 +586,11 @@ float64 throttle            # Target throttle [0, 1]
 ```
 
 #### command/angle_throttle_vector (tobas_command_msgs/AngleThrottleVector)
+
+Y 軸チルト機で，目標姿勢と推力の大きさ・方向を同時に指令します．
+`angle`にグローバル座標系に対するロール・ピッチ・ヨー [rad] を，`throttle`に 0 から 1 の値を指定します．
+`thrust_angle`には機体の Z 軸正方向から X 軸正方向に向かう角度 [rad] を指定します．
+例えば，`angle`と`throttle`を一定にしたまま`thrust_angle`を変えると，機体に対する目標推力の向きだけを変えられます．
 
 ```txt
 std_msgs/Header header
@@ -484,6 +614,10 @@ float64 thrust_angle        # Target thrust angle [rad]
 
 #### command/accel (tobas_command_msgs/Accel)
 
+グローバル座標系での目標並進加速度 [m/s^2] を`accel.x`，`accel.y`，`accel.z`に指定します．
+この指令を受け付けると，制御器は位置・速度の追従を終了し，指定した加速度を使用します．
+機体の回転は`command/angle`または`command/rate`で別途指令します．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -503,6 +637,10 @@ tobas_kdl_msgs/Vector accel  # Target linear acceleration expressed in the globa
 ```
 
 #### command/accel_yaw (tobas_command_msgs/AccelYaw)
+
+グローバル座標系での目標並進加速度 [m/s^2] を`accel`に，目標ヨー角 [rad] を`yaw`に指定します．
+制御器は指定された加速度を実現するために，目標ロール角，ピッチ角，推力を計算します．
+機体の向きを保ったまま加速方向を変える場合は，`yaw`を一定にして`accel`を変更します．
 
 ```txt
 std_msgs/Header header
@@ -524,6 +662,10 @@ float64 yaw                  # Target yaw angle [rad]
 ```
 
 #### command/accel_pitch_yaw (tobas_command_msgs/AccelPitchYaw)
+
+グローバル座標系での目標並進加速度 [m/s^2] と目標ピッチ角・ヨー角 [rad] を指令します．
+`accel`に各軸方向の加速度を，`pitch`と`yaw`にそれぞれの目標角度を指定します．
+Y 軸チルト機の制御器が，これらの値から目標ロール角と機体の X，Z 軸方向の推力を計算します．
 
 ```txt
 std_msgs/Header header
@@ -547,6 +689,11 @@ float64 yaw                  # Target yaw angle [rad]
 
 #### command/pos_vel_acc (tobas_command_msgs/PosVelAcc)
 
+グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] をまとめて指令します．
+軌道に追従させる場合は，同じ時刻の軌道上の位置を`pos`に，そのときの速度を`vel`に，加速度を`acc`に指定します．
+制御器は位置と速度の偏差に応じて`acc`を補正します．
+機体の回転は`command/angle`または`command/rate`で別途指令します．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -567,7 +714,7 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
 	float64 x
 	float64 y
 	float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
 	float64 x
 	float64 y
 	float64 z
@@ -575,6 +722,10 @@ tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global 
 
 #### command/pos_vel_acc_yaw (tobas_command_msgs/PosVelAccYaw)
 
+グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] と目標ヨー角 [rad] を指令します．
+`pos`，`vel`，`acc`に並進軌道の目標値を，`yaw`に機体の向きを指定します．
+例えば，一点にとどまって機体の向きを変える場合は，`pos`を固定し，`vel`と`acc`の各成分を`0`にして`yaw`を変化させます．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -595,7 +746,7 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
 	float64 x
 	float64 y
 	float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
 	float64 x
 	float64 y
 	float64 z
@@ -604,6 +755,10 @@ float64 yaw                # Target yaw angle [rad]
 
 #### command/pos_vel_acc_pitch_yaw (tobas_command_msgs/PosVelAccPitchYaw)
 
+グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] と目標ピッチ角・ヨー角 [rad] を指令します．
+`pos`，`vel`，`acc`に並進軌道の目標値を，`pitch`と`yaw`に目標角度を指定します．
+例えば，Y 軸チルト機で機首の傾きと向きを保ちながら移動する場合は，`pitch`と`yaw`を一定にして並進軌道を更新します．
+
 ```txt
 std_msgs/Header header
 	builtin_interfaces/Time stamp
@@ -624,7 +779,7 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
 	float64 x
 	float64 y
 	float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
 	float64 x
 	float64 y
 	float64 z
@@ -633,6 +788,10 @@ float64 yaw                # Target yaw angle [rad]
 ```
 
 #### command/speed_roll_delta_pitch (tobas_command_msgs/SpeedRollDeltaPitch)
+
+固定翼機の目標速度 [m/s]，ロール角 [rad]，トリム姿勢からのピッチ角の差分 [rad] を指令します．
+`speed`には目標速度を，`roll`には目標ロール角を指定します．
+`delta_pitch`はトリム時のピッチ角を基準とするため，`0`を指定するとトリム時のピッチ角が目標になります．
 
 ```txt
 std_msgs/Header header
@@ -653,7 +812,12 @@ float64 delta_pitch  # [rad]
 
 #### command/joint_positions (tobas_msgs/JointCommandArray)
 
-ジョイントに対する位置指令．
+ジョイントの制御方式に応じて，`command/joint_positions`，`command/joint_velocities`，`command/joint_efforts`を使い分けます．
+実機の標準ジョイントドライバは位置指令にのみ対応しています．
+
+位置制御を行うジョイントの目標位置を指令します．
+`commands`の各要素の`name`にジョイント名を，`data`に回転ジョイントの角度 [rad] または直動ジョイントの変位 [m] を指定します．
+複数のジョイントに同時に指令する場合は，ジョイントごとに要素を追加します．
 
 ```txt
 std_msgs/Header header
@@ -668,7 +832,9 @@ tobas_msgs/JointCommand[] commands
 
 #### command/joint_velocities (tobas_msgs/JointCommandArray)
 
-ジョイントに対する速度指令．
+Gazebo で速度制御を行うジョイントの目標速度を指令します．
+`commands`の各要素の`name`にジョイント名を，`data`に回転ジョイントの角速度 [rad/s] または直動ジョイントの速度 [m/s] を指定します．
+例えば，回転ジョイントを正方向に毎秒 1 回転させる場合は，`data`に 2π [rad/s] を指定します．
 
 ```txt
 std_msgs/Header header
@@ -683,7 +849,9 @@ tobas_msgs/JointCommand[] commands
 
 #### command/joint_efforts (tobas_msgs/JointCommandArray)
 
-ジョイントに対する力指令．
+Gazebo でジョイントに加えるトルクまたは力を指令します．
+`commands`の各要素の`name`にジョイント名を，`data`に回転ジョイントのトルク [N·m] または直動ジョイントの力 [N] を指定します．
+指令に対するジョイントの動きは，`joint_states_2`の同じ`name`を持つ要素の`position`や`velocity`で確認できます．
 
 ```txt
 std_msgs/Header header
@@ -698,11 +866,13 @@ tobas_msgs/JointCommand[] commands
 
 ### **Gazebo**
 
-Gazeboシミュレーション時にのみ使用されるトピックです．
+Gazebo でのシミュレーション時にのみ使用できるトピックです．
 
 #### gazebo/ground_truth/battery (tobas_msgs/Battery)
 
-バッテリーの状態の真値．
+Gazebo のバッテリーモデルが計算した端子電圧 [V] と電流 [A] の真値を配信します．
+`current`は各ロータが消費する電流の合計で，`voltage`は内部抵抗による電圧降下を考慮した値です．
+`battery`と比較すると，測定ノイズが電圧や電流に与える影響を確認できます．
 
 ```txt
 std_msgs/Header header
@@ -716,7 +886,10 @@ float64 current  # [A]
 
 #### gazebo/ground_truth/odom (tobas_msgs/OdometryWithCovarianceStamped)
 
-起動位置に対する位置，速度，加速度の真値．
+Gazebo 上の機体の位置・姿勢，並進速度・角速度，並進加速度・角加速度の真値を配信します．
+位置・姿勢は Gazebo のワールド座標系，速度・加速度は機体座標系で表します．
+各共分散行列の要素はすべて`0`です．
+状態推定器の誤差を調べるには，`odom`と時刻や座標系の原点を合わせて，同じフィールドの値を比較します．
 
 ```txt
 std_msgs/Header header
@@ -763,7 +936,9 @@ tobas_msgs/OdometryWithCovariance odom
 
 #### gazebo/ground_truth/wind (tobas_msgs/Wind)
 
-グローバル座標系における風速の真値．
+Gazebo の風モデルが生成した風速ベクトルの真値を配信します．
+`vel.x`，`vel.y`，`vel.z`はグローバル座標系の各軸方向の風速 [m/s] です．
+平均風に突風と乱流の成分が加わるため，瞬間的な風速は`gazebo/get_wind_parameters`で取得した平均風速と異なる場合があります．
 
 ```txt
 std_msgs/Header header
@@ -779,15 +954,21 @@ tobas_kdl_msgs/Vector vel  # [m/s]
 
 ## **サービス**
 
+各サービスの定義では，`---`の上にリクエスト，下にレスポンスのフィールドを示します．
+
 ---
 
 ### **Common**
 
-実機，シミュレーション両方で使用できるサービスです．
+実機とシミュレーションの両方で使用できるサービスです．
 
 #### set_arm (tobas_msgs/SetArm)
 
-全てのロータのアーム状態を変更する．
+全ロータのアーム状態の変更を要求します．
+リクエストの`arming`に`true`を指定するとアーム，`false`を指定するとディスアームを要求します．
+機体の健全性に関する情報をまだ受信していない場合や，アーム前のチェックに失敗した場合は，アーム要求が拒否されます．
+レスポンスの`success`で処理の成否を，失敗時は`message`で理由を確認できます．
+変更後の状態は`arming`トピックで確認できます．
 
 ```txt
 bool arming
@@ -798,11 +979,14 @@ string message
 
 ### **Gazebo**
 
-Gazeboシミュレーション時にのみ使用されるサービスです．
+Gazebo でのシミュレーション時にのみ使用できるサービスです．
 
 #### gazebo/charge_battery (std_srvs/Empty)
 
-バッテリーをフルチャージする．
+Gazebo のバッテリーの残量を満充電時の容量に戻します．
+リクエストとレスポンスにフィールドはありません．
+呼び出し後の端子電圧は`gazebo/ground_truth/battery`の`voltage`で確認できます．
+電流が流れている場合は，満充電でも内部抵抗による電圧降下が生じます．
 
 ```txt
 ---
@@ -810,7 +994,10 @@ Gazeboシミュレーション時にのみ使用されるサービスです．
 
 #### gazebo/get_wind_parameters (tobas_gazebo_msgs/GetWindParams)
 
-シミュレーション中の風を生成するパラメータを取得する．
+Gazebo の風モデルの現在の設定を取得します．
+`params.mean_speed`は平均風速 [m/s]，`params.direction`は風が吹いていく方向 [rad] です．
+風向はワールド座標系の X 軸正方向を`0`とし，Y 軸正方向を π/2 [rad] とします．
+`gust_speed_factor`は平均風速に対する突風の最大増分の倍率，`gust_duration`は突風の継続時間 [s]，`gust_interval`は突風が終わってから次の突風が始まるまでの時間 [s] です．
 
 ```txt
 ---
@@ -824,7 +1011,11 @@ tobas_gazebo_msgs/WindParams params
 
 #### gazebo/set_wind_parameters (tobas_gazebo_msgs/SetWindParams)
 
-シミュレーション中の風を生成するパラメータを設定する．
+Gazebo の風モデルの平均風速，風向，突風の設定を変更します．
+`params.mean_speed`には 0 以上の風速 [m/s] を，`params.direction`には風が吹いていく方向 [rad] を指定します．
+例えば，平均風速が 4 m/s で`gust_speed_factor`が`0.5`の場合，突風による風速の増分は最大 2 m/s です．
+`gust_speed_factor`，`gust_duration`，`gust_interval`のうち，0 以下の値を指定した項目は変更されません．
+レスポンスの`params`で各項目に反映された値を確認してください．
 
 ```txt
 tobas_gazebo_msgs/WindParams params
@@ -845,7 +1036,9 @@ tobas_gazebo_msgs/WindParams params
 
 #### gazebo/get_tether_parameters (tobas_gazebo_msgs/GetTetherParams)
 
-テザーステーションに関するパラメータを取得する．
+Gazebo のテザーステーションの設定を取得します．
+`params.tension`はケーブルの長さが上限以内のときに加える張力 [N]，`params.maximum_length`はケーブルの最大長 [m] です．
+最大長を超えると，ケーブルの伸びと伸びる速さに応じて張力が変化します．
 
 ```txt
 ---
@@ -856,7 +1049,10 @@ tobas_gazebo_msgs/TetherParams params
 
 #### gazebo/set_tether_parameters (tobas_gazebo_msgs/SetTetherParams)
 
-テザーステーションに関するパラメータを設定する．
+Gazebo のテザーステーションの張力とケーブルの最大長を変更します．
+`params.tension`には 0 以上の張力 [N] を，`params.maximum_length`には 0 より大きい長さ [m] を指定します．
+張力が有効で最大長が無効な場合は，張力だけが更新され，`success`は`false`になります．
+変更に失敗した場合も，レスポンスの`params`で両方の値を確認してください．
 
 ```txt
 tobas_gazebo_msgs/TetherParams params
@@ -871,7 +1067,13 @@ tobas_gazebo_msgs/TetherParams params
 
 #### gazebo/attach_suspended_load (tobas_gazebo_msgs/AttachSuspendedLoad)
 
-吊り下げ荷物を取り付ける．
+Gazebo 上に直方体の荷物を生成し，ケーブルで機体から吊り下げます．
+`attachment_point`に機体座標系でのケーブルの取り付け位置 [m] を指定します．
+`load_sx`，`load_sy`，`load_sz`には荷物座標系の X，Y，Z 軸方向の寸法 [m] を，`load_mass`には荷物の質量 [kg] を指定します．
+
+ケーブルの長さ [m] は`cable_length`，ヤング率 [Pa] は`cable_young_modulus`，断面積 [m^2] は`cable_cross_sectional_area`に指定します．
+荷物の各寸法と質量，ケーブルの各パラメータは正の値にしてください．
+すでに荷物を吊り下げている場合は，`gazebo/detach_suspended_load`で取り外してから新しい荷物を取り付けます．
 
 ```txt
 geometry_msgs/Vector3 attachment_point  # [m] Attachment point on the aircraft wrt. the local frame
@@ -892,7 +1094,11 @@ string message
 
 #### gazebo/detach_suspended_load (tobas_gazebo_msgs/DetachSuspendedLoad)
 
-吊り下げ荷物を取り外す．
+Gazebo 上で吊り下げ荷物と機体の接続を解除します．
+リクエストに指定するフィールドはありません．
+成功すると，ケーブルの表示が消え，機体と荷物の間にケーブルの張力が作用しなくなります．
+取り外した荷物はシミュレーション内に残ります．
+失敗した場合は，レスポンスの`message`で理由を確認できます．
 
 ```txt
 ---
@@ -902,7 +1108,10 @@ string message
 
 #### gazebo/break_rotor/${rotor_link_name} (std_srvs/Trigger)
 
-モータを強制的に停止する．
+Gazebo 上で指定した電動ロータの故障を再現し，モータへのスロットル指令をゼロにします．
+`${rotor_link_name}`を対象ロータのリンク名に置き換えて呼び出します．
+リンク名は`rotor_states`の各要素の`link_name`で確認できます．
+すでに故障している場合も`success`は`true`になり，`message`で呼び出し前の状態を確認できます．
 
 ```txt
 ---
@@ -912,16 +1121,38 @@ string message # informational, e.g. for error messages
 
 ## **アクション**
 
+各アクションの定義では，`---`で区切ってゴール，結果，フィードバックの順にフィールドを示します．
+
 ---
 
 ### **Common**
 
-実機，シミュレーション両方で使用できるアクションです．
+実機とシミュレーションの両方で使用できるアクションです．
 
 #### execute_mission (tobas_mission_msgs/ExecuteMission)
 
-一連のミッションを実行する．
-各コマンドの具体的な内容は`tobas_mission_items`を参照．
+`mission.items`に指定したミッション項目を先頭から順番に実行します．
+各項目の`type`に離陸，ウェイポイント，着陸などの種類を指定します．
+`data`には，その種類に対応するパラメータをバイト列に変換して格納します．
+項目の種類とパラメータの定義は`tobas_mission_items`を参照してください．
+
+通常のミッションではゴールの`priority.data`に`NORMAL`を，防御的なミッションでは`DEFENSIVE`を指定します．
+手動操縦が有効な場合や，実行中のミッションより優先度が低い場合は，新しいゴールが拒否されます．
+
+実行中の項目はフィードバックの`current_command_index`で，最後に処理した項目は結果の`last_command_index`で確認できます．
+どちらも`mission.items`の先頭を`0`とするインデックスです．
+連続するウェイポイントをまとめて実行する場合，フィードバックにはその区間の先頭，結果にはその区間の末尾のインデックスが入ります．
+
+実行後は，まずアクションの終了状態で成功，キャンセル，中断を区別します．
+中断された場合は，`error_code.data`と`error_message`で理由を確認できます．
+
+| `error_code.data`    | 意味                                                                 |
+| -------------------- | -------------------------------------------------------------------- |
+| `NO_ERROR`           | エラーはありません．                                                 |
+| `MISSION_SUPERSEDED` | 新しいミッションに切り替わりました．                                 |
+| `MANUAL_OVERRIDE`    | 手動操縦に切り替わりました．                                         |
+| `ACCEPTANCE_TIMEOUT` | 制限時間内にウェイポイントや離陸高度の到達条件を満たせませんでした． |
+| `OTHER_ERROR`        | その他のエラーが発生しました．                                       |
 
 ```txt
 # Goal
@@ -952,5 +1183,3 @@ uint32 last_command_index
 # Feedback
 uint32 current_command_index
 ```
-
-<!-- TODO: ミッションコマンドの詳細 -->
