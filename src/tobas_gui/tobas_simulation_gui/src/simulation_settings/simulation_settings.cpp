@@ -29,6 +29,9 @@ SimulationSettingsWidget::SimulationSettingsWidget()
   pose_ = new PoseWidget();
   scroll_rows->addWidget(pose_);
 
+  propulsion_ = new PropulsionWidget();
+  scroll_rows->addWidget(propulsion_);
+
   sbus_ = new SbusWidget();
   scroll_rows->addWidget(sbus_);
 
@@ -71,6 +74,11 @@ double SimulationSettingsWidget::pitch() const
 double SimulationSettingsWidget::yaw() const
 {
   return pose_->yaw();
+}
+
+double SimulationSettingsWidget::thrustScaleFactor() const
+{
+  return propulsion_->thrustScaleFactor();
 }
 
 fs::path SimulationSettingsWidget::sbusDevicePath() const

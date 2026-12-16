@@ -4,6 +4,7 @@
   <arg name="localhost_only" default="true" />
   <arg name="use_sim_time" default="true" />
   <arg name="user_debug" default="false" />
+  <arg name="thrust_scale_factor" default="1.0" />
   <arg name="world_path" default="$(find-pkg-share tobas_gazebo_sim)/worlds/empty.world" />
   <arg name="headless" default="false" />
   <arg name="verbose" default="3" />
@@ -34,7 +35,10 @@
 
   <!-- Parse drone.xacro -->
   <arg name="xacro_path" default="$(find-pkg-share {{ config_pkg_name }})/urdf/drone.xacro" />
-  <arg name="urdf_text" default="$(command 'xacro $(var xacro_path) DEBUG:=$(var user_debug) ID:=$(var id)')" />
+  <arg
+    name="urdf_text"
+    default="$(command 'xacro $(var xacro_path) DEBUG:=$(var user_debug) ID:=$(var id) THRUST_SCALE_FACTOR:=$(var thrust_scale_factor)')"
+  />
 
   <!-- Launch a Gazebo world -->
   <include file="$(find-pkg-share tobas_gazebo_sim)/launch/gazebo.launch.xml">

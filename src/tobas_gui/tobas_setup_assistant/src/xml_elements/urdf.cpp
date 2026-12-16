@@ -225,6 +225,7 @@ void addElectricPropulsionSystemPlugin(
   plugin->InsertNewChildElement("motorConstant")->SetText(toString(_motor_const).c_str());
   plugin->InsertNewChildElement("momentConstant")->SetText(toString(_moment_const).c_str());
   plugin->InsertNewChildElement("dragConstant")->SetText(toString(_drag_const).c_str());
+  plugin->InsertNewChildElement("thrustScaleFactor")->SetText("$(arg THRUST_SCALE_FACTOR)");
   plugin->InsertNewChildElement("turningDirection")->SetText(textFromEnum(_direction).c_str());
   plugin->InsertNewChildElement("maxContinuousCurrent")->SetText(toString(_max_cont_current).c_str());
 }

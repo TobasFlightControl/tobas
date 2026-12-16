@@ -5,6 +5,7 @@
 
 #include "./debug.hpp"
 #include "./pose.hpp"
+#include "./propulsion.hpp"
 #include "./sbus.hpp"
 #include "./world/world.hpp"
 
@@ -26,6 +27,8 @@ public:
   double pitch() const;  // [rad]
   double yaw() const;    // [rad]
 
+  double thrustScaleFactor() const;
+
   std::filesystem::path sbusDevicePath() const;
 
   bool userDebug() const;
@@ -33,6 +36,7 @@ public:
 private:
   WorldWidget* world_;
   PoseWidget* pose_;
+  PropulsionWidget* propulsion_;
   SbusWidget* sbus_;
   DebugWidget* debug_;
 };

@@ -91,18 +91,19 @@ private:
   std::string link_name_;
   struct Param
   {
-    double kv;                  ///< [rad/s/V]
-    double resistance;          ///< [Ω]
-    size_t num_blades;          ///< [-]
-    double motor_const;         ///< [N/(rad/s)^2]
-    double moment_const;        ///< [m]
-    double drag_const;          ///< [N*s^2/rad/m]
-    int direction;              ///< Turning direction: 1(CCW) or -1(CW)
-    double max_cont_current;    ///< [A] Continuous ESC current rating.
-    double thermal_time_const;  ///< [s] ESC heating and cooling time constant.
-    size_t publish_state_rate;  ///< [Hz]
-    double vib_force_coef;      ///< [-]
-    double vib_force_var_rate;  ///< [-]
+    double kv;                   ///< [rad/s/V]
+    double resistance;           ///< [Ω]
+    size_t num_blades;           ///< [-]
+    double motor_const;          ///< [N/(rad/s)^2]
+    double moment_const;         ///< [m]
+    double drag_const;           ///< [N*s^2/rad/m]
+    double thrust_scale_factor;  ///< [-] Ratio of applied thrust to nominal thrust.
+    int direction;               ///< Turning direction: 1(CCW) or -1(CW)
+    double max_cont_current;     ///< [A] Continuous ESC current rating.
+    double thermal_time_const;   ///< [s] ESC heating and cooling time constant.
+    size_t publish_state_rate;   ///< [Hz]
+    double vib_force_coef;       ///< [-]
+    double vib_force_var_rate;   ///< [-]
     bool apply_horizontal_force;
     bool apply_inertial_moment;
     bool apply_coriolis_moment;
@@ -267,8 +268,9 @@ void GazeboElectricPropulsionSystemPlugin::PreUpdate(
   }
 
   // Estimate motor current from the aerodynamic load torque.
-  const auto thrust = param_.motor_const * math::sqr(vel_);
-  const auto torque = param_.moment_const * thrust;
+  const auto nominal_thrust = param_.motor_const * math::sqr(vel_);
+  const auto effective_thrust = param_.thrust_scale_factor * nominal_thrust;
+  const auto torque = param_.moment_const * nominal_thrust;
   const auto kt = 1.0 / param_.kv;
   const auto current = torque / kt;
   if (current > param_.max_cont_current) {
@@ -315,7 +317,7 @@ void GazeboElectricPropulsionSystemPlugin::PreUpdate(
   }
 
   // Aerodynamic force: Thrust force
-  const auto thrust_force_W = thrust * axis_W;
+  const auto thrust_force_W = effective_thrust * axis_W;
   link_.AddWorldWrench(_ecm, thrust_force_W, gz::math::Vector3d::Zero);
 
   // Aerodynamic force: H-force
@@ -336,7 +338,7 @@ void GazeboElectricPropulsionSystemPlugin::PreUpdate(
     state_msg_obs->link_name = link_name_;
     if (is_intact_) {
       state_msg_obs->speed = param_.direction * vel_;
-      state_msg_obs->thrust = thrust;
+      state_msg_obs->thrust = nominal_thrust;
       state_msg_obs->status = tobas_msgs::msg::RotorState::NO_ERROR;
     }
     else {
@@ -353,7 +355,7 @@ void GazeboElectricPropulsionSystemPlugin::PreUpdate(
   ros2::timeChronoToMsg(_info.simTime, state_msg_gt->header.stamp);
   state_msg_gt->rotation_speed = param_.direction * vel_;
   state_msg_gt->current = current;
-  state_msg_gt->vibration_force = param_.vib_force_coef * thrust * std::sin(pos_) * rice_(rnd_gen_);
+  state_msg_gt->vibration_force = param_.vib_force_coef * nominal_thrust * std::sin(pos_) * rice_(rnd_gen_);
   state_gt_pub_->publish(std::move(state_msg_gt));
 
   // Publish the debug information. Moments are the applied corrections, excluding Gazebo's physical reaction.
@@ -385,6 +387,7 @@ void GazeboElectricPropulsionSystemPlugin::getSdfParams(const sdf::ElementConstP
   param_.motor_const = getSdfParam<double>(_sdf, "motorConstant", kPositive);
   param_.moment_const = getSdfParam<double>(_sdf, "momentConstant", kPositive);
   param_.drag_const = getSdfParam<double>(_sdf, "dragConstant", kNonNegative);
+  param_.thrust_scale_factor = getSdfParam<double>(_sdf, "thrustScaleFactor", 1.0, kPositive);
 
   if (!getTurningDirection(_sdf, param_.direction)) {
     TOBAS_EXIT("Failed to get turning direction.");

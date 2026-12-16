@@ -130,6 +130,7 @@ std::map<QString, QString> SimulationWidget::makeGazeboLaunchArguments() const
 {
   std::map<QString, QString> args{
     { "user_debug", qt::boolToText(sim_settings_->userDebug()) },
+    { "thrust_scale_factor", QString::number(sim_settings_->thrustScaleFactor()) },
     { "id", "id" + QString::number(kDroneId) },
     { "x", QString::number(sim_settings_->x()) },
     { "y", QString::number(sim_settings_->y()) },
