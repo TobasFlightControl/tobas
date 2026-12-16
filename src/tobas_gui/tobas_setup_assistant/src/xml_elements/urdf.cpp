@@ -6,6 +6,7 @@
 #include <format>
 #include <ranges>
 #include <type_traits>
+#include <utility>
 
 #include <tobas_constants/frame.hpp>
 
@@ -88,6 +89,48 @@ addGazeboPlugin(tinyxml2::XMLElement* _robot, const std::string& _filename, cons
   return plugin;
 }
 }  // namespace
+
+void addXacroArguments(tinyxml2::XMLElement* _robot)
+{
+  // All launch files pass the vehicle ID. Only Gazebo overrides the simulation settings.
+  constexpr std::pair<const char*, const char*> kArguments[] = {
+    { "ID", "id0" },
+    { "DEBUG", "false" },
+    { "MASS_SCALE_FACTOR", "1.0" },
+    { "THRUST_SCALE_FACTOR", "1.0" },
+  };
+
+  // `InsertFirstChild` prepends each argument before the links, so iterate in reverse to preserve declaration order.
+  for (const auto& [name, default_value] : std::views::reverse(kArguments)) {
+    const auto arg = _robot->GetDocument()->NewElement("xacro:arg");
+    arg->SetAttribute("name", name);
+    arg->SetAttribute("default", default_value);
+    _robot->InsertFirstChild(arg);
+  }
+}
+
+void applyMassScaleFactor(tinyxml2::XMLElement* _robot)
+{
+  // Wrap the nominal value in a xacro expression so Gazebo can set the scale factor at launch.
+  const auto scale_attribute = [](tinyxml2::XMLElement* _elem, const char* _name)
+  {
+    const auto expr = std::string("${") + _elem->Attribute(_name) + " * $(arg MASS_SCALE_FACTOR)}";
+    _elem->SetAttribute(_name, expr.c_str());
+  };
+
+  // A uniform change in density scales each link's mass and inertia tensor equally while preserving its center of mass.
+  for (auto link = _robot->FirstChildElement("link"); link; link = link->NextSiblingElement("link")) {
+    const auto inertial = link->FirstChildElement("inertial");
+    if (!inertial) {
+      continue;
+    }
+    scale_attribute(inertial->FirstChildElement("mass"), "value");
+    const auto inertia = inertial->FirstChildElement("inertia");
+    for (const auto name : { "ixx", "ixy", "ixz", "iyy", "iyz", "izz" }) {
+      scale_attribute(inertia, name);
+    }
+  }
+}
 
 void addBatteryPlugin(
   tinyxml2::XMLElement* _robot,

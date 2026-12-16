@@ -923,14 +923,14 @@ void ProjectGenerator::addXmlElements(tinyxml2::XMLElement* _robot)
 
   const auto drone = createDrone();
 
-  // Get rotor link names.
   std::vector<std::string> rotor_link_names;
   for (const auto& [link_name, _] : drone.prop->rotors) {
     rotor_link_names.push_back(link_name);
   }
 
-  // XML namespace
   _robot->SetAttribute("xmlns:xacro", "http://ros.org/wiki/xacro");
+  xml::addXacroArguments(_robot);
+  xml::applyMassScaleFactor(_robot);
 
   // IMU plugin
   xml::addImuPlugin(

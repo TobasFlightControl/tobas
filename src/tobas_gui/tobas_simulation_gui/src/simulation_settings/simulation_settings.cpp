@@ -29,14 +29,14 @@ SimulationSettingsWidget::SimulationSettingsWidget()
   pose_ = new PoseWidget();
   scroll_rows->addWidget(pose_);
 
-  propulsion_ = new PropulsionWidget();
-  scroll_rows->addWidget(propulsion_);
-
   sbus_ = new SbusWidget();
   scroll_rows->addWidget(sbus_);
 
   debug_ = new DebugWidget();
   scroll_rows->addWidget(debug_);
+
+  model_error_ = new ModelErrorWidget();
+  scroll_rows->addWidget(model_error_);
 
   scroll_rows->addStretch(1);
 }
@@ -76,11 +76,6 @@ double SimulationSettingsWidget::yaw() const
   return pose_->yaw();
 }
 
-double SimulationSettingsWidget::thrustScaleFactor() const
-{
-  return propulsion_->thrustScaleFactor();
-}
-
 fs::path SimulationSettingsWidget::sbusDevicePath() const
 {
   return sbus_->devicePath();
@@ -89,5 +84,15 @@ fs::path SimulationSettingsWidget::sbusDevicePath() const
 bool SimulationSettingsWidget::userDebug() const
 {
   return debug_->userDebug();
+}
+
+double SimulationSettingsWidget::massScaleFactor() const
+{
+  return model_error_->massScaleFactor();
+}
+
+double SimulationSettingsWidget::thrustScaleFactor() const
+{
+  return model_error_->thrustScaleFactor();
 }
 }  // namespace tobas::gui::sim

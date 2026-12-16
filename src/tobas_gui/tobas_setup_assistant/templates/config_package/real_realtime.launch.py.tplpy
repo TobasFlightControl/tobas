@@ -41,7 +41,7 @@ def generate_launch_description():
 
     # Parse URDF
     xacro_path = PathJoinSubstitution([config_pkg_share, "urdf", "drone.xacro"])
-    urdf_text = Command([FindExecutable(name="xacro"), " ", xacro_path, " DEBUG:=false ID:=", id])
+    urdf_text = Command([FindExecutable(name="xacro"), " ", xacro_path, " ID:=", id])
 
     # Launch Tobas core software
     # To ensure stable registration of components, the component managers are launched first.

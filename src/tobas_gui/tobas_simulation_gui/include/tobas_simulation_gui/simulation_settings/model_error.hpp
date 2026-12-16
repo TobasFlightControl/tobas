@@ -9,16 +9,18 @@
 
 namespace tobas::gui::sim
 {
-class PropulsionWidget : public QWidget
+class ModelErrorWidget : public QWidget
 {
   Q_OBJECT
 
 public:
-  explicit PropulsionWidget();
+  explicit ModelErrorWidget();
 
+  double massScaleFactor() const;
   double thrustScaleFactor() const;
 
 private:
+  qt::DoubleSpinBox* mass_scale_factor_;
   qt::DoubleSpinBox* thrust_scale_factor_;
 };
 }  // namespace tobas::gui::sim
