@@ -3,8 +3,11 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QButtonGroup>
 #include <QRadioButton>
+#include <QString>
 
 #include <tobas_qt_tools/layouts/form_layout.hpp>
 
@@ -21,7 +24,7 @@ class WorldWidget : public QWidget
 public:
   explicit WorldWidget();
 
-  std::filesystem::path worldPath() const;
+  std::optional<QString> worldPath() const;
 
 private:
   QVector<QRadioButton*> buttons_;
@@ -32,7 +35,6 @@ private:
   void updateEnabled();
 
   int rowCount() const;
-  int findCurrentRow() const;
 
 private Q_SLOTS:
   void onButtonGroupIdClicked();

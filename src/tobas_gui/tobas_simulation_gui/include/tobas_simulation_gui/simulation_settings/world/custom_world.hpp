@@ -3,9 +3,12 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QString>
 
 #include "./base.hpp"
 
@@ -20,7 +23,7 @@ class CustomWorldWidget : public BaseWorldWidget
 public:
   explicit CustomWorldWidget();
 
-  std::filesystem::path worldPath() const override;
+  std::optional<QString> worldPath() const override;
 
 private:
   QSettings settings_store_;

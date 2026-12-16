@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include <optional>
+
+#include <QString>
+
 #include "./debug.hpp"
 #include "./model_error.hpp"
 #include "./pose.hpp"
@@ -18,7 +22,7 @@ class SimulationSettingsWidget : public QWidget
 public:
   explicit SimulationSettingsWidget();
 
-  std::filesystem::path worldPath() const;
+  std::optional<QString> worldPath() const;
 
   double x() const;      // [m]
   double y() const;      // [m]
@@ -27,7 +31,7 @@ public:
   double pitch() const;  // [rad]
   double yaw() const;    // [rad]
 
-  std::filesystem::path sbusDevicePath() const;
+  std::optional<QString> sbusDevicePath() const;
 
   bool userDebug() const;
 

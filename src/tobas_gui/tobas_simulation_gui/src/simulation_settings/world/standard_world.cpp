@@ -3,6 +3,8 @@
 
 #include "tobas_simulation_gui/simulation_settings/world/standard_world.hpp"
 
+#include <filesystem>
+
 #include <QHBoxLayout>
 #include <ament_index_cpp/get_package_share_path.hpp>
 
@@ -10,15 +12,6 @@ namespace fs = std::filesystem;
 
 namespace tobas::gui::sim
 {
-namespace
-{
-fs::path worldDirectoryPath()
-{
-  const auto pkg_path = ament_index_cpp::get_package_share_path("tobas_gazebo_sim");
-  return pkg_path / "worlds";
-}
-}  // namespace
-
 WorldWidget_Standard::WorldWidget_Standard()
 {
   setToolTip("Select a bundled Gazebo world for the simulation.");
@@ -30,10 +23,11 @@ WorldWidget_Standard::WorldWidget_Standard()
   cols->addWidget(combo_box_);
 
   // Add world names.
-  for (const auto& entry : fs::recursive_directory_iterator(worldDirectoryPath())) {
+  const auto pkg_path = ament_index_cpp::get_package_share_path("tobas_gazebo_sim");
+  for (const auto& entry : fs::recursive_directory_iterator(pkg_path / "worlds")) {
     if (entry.is_regular_file() && entry.path().extension() == ".world") {
-      const auto world_name = entry.path().stem().string();
-      combo_box_->addItem(QString::fromStdString(world_name));
+      const auto world_name = QString::fromStdString(entry.path().stem().string());
+      combo_box_->addItem(world_name, QString::fromStdString(entry.path().string()));
     }
   }
 
@@ -41,9 +35,12 @@ WorldWidget_Standard::WorldWidget_Standard()
   combo_box_->setCurrentText("null_island");
 }
 
-fs::path WorldWidget_Standard::worldPath() const
+std::optional<QString> WorldWidget_Standard::worldPath() const
 {
-  const auto world_name = combo_box_->currentText().toStdString();
-  return (worldDirectoryPath() / world_name).replace_extension(".world");
+  const auto world_path = combo_box_->currentData().toString();
+  if (world_path.isEmpty()) {
+    return std::nullopt;
+  }
+  return world_path;
 }
 }  // namespace tobas::gui::sim

@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include <filesystem>
+#include <optional>
 
+#include <QString>
 #include <QWidget>
 
 namespace tobas::gui::sim
@@ -14,6 +15,6 @@ class BaseWorldWidget : public QWidget
   Q_OBJECT
 
 public:
-  virtual std::filesystem::path worldPath() const = 0;
+  virtual std::optional<QString> worldPath() const = 0;
 };
 }  // namespace tobas::gui::sim

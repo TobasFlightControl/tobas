@@ -9,8 +9,6 @@
 #include <tobas_qt_tools/util.hpp>
 #include <tobas_qt_tools/widgets/label.hpp>
 
-namespace fs = std::filesystem;
-
 namespace tobas::gui::sim
 {
 SimulationSettingsWidget::SimulationSettingsWidget()
@@ -41,7 +39,7 @@ SimulationSettingsWidget::SimulationSettingsWidget()
   scroll_rows->addStretch(1);
 }
 
-fs::path SimulationSettingsWidget::worldPath() const
+std::optional<QString> SimulationSettingsWidget::worldPath() const
 {
   return world_->worldPath();
 }
@@ -76,7 +74,7 @@ double SimulationSettingsWidget::yaw() const
   return pose_->yaw();
 }
 
-fs::path SimulationSettingsWidget::sbusDevicePath() const
+std::optional<QString> SimulationSettingsWidget::sbusDevicePath() const
 {
   return sbus_->devicePath();
 }

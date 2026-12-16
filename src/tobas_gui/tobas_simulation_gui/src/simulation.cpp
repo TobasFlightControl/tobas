@@ -141,14 +141,12 @@ std::map<QString, QString> SimulationWidget::makeGazeboLaunchArguments() const
     { "yaw", QString::number(sim_settings_->yaw()) },
   };
 
-  const auto world_path = sim_settings_->worldPath();
-  if (!world_path.empty()) {
-    args["world_path"] = QString::fromStdString(world_path);
+  if (const auto world_path = sim_settings_->worldPath()) {
+    args["world_path"] = *world_path;
   }
 
-  const auto sbus_device = sim_settings_->sbusDevicePath();
-  if (!sbus_device.empty()) {
-    args["sbus_device"] = QString::fromStdString(sbus_device);
+  if (const auto sbus_device = sim_settings_->sbusDevicePath()) {
+    args["sbus_device"] = *sbus_device;
   }
 
   return args;

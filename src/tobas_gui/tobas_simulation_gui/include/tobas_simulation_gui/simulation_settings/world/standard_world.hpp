@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include <optional>
+
+#include <QString>
+
 #include <tobas_qt_tools/widgets/combo_box.hpp>
 
 #include "./base.hpp"
@@ -16,7 +20,7 @@ class WorldWidget_Standard : public BaseWorldWidget
 public:
   explicit WorldWidget_Standard();
 
-  std::filesystem::path worldPath() const override;
+  std::optional<QString> worldPath() const override;
 
 private:
   qt::ComboBox* combo_box_;
