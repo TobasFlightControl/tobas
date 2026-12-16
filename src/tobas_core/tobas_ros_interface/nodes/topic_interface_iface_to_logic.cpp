@@ -55,25 +55,25 @@ private:
 TopicInterfaceIfaceToLogicNode::TopicInterfaceIfaceToLogicNode(const rclcpp::NodeOptions& _options)
   : super("topic_interface_iface_to_logic", nodeOptions_Default(_options))
 {
-  addTopic<tobas_kdl_msgs::msg::FrameWithCovarianceStamped>(topic::kExternalPose, topic::kExternalPose);
   addTopic<tobas_kdl_msgs::msg::AccelStamped>(topic::kAdditionalAccel, topic::kAdditionalAccel);
-  addTopic<tobas_msgs::msg::RotorSpeedArray>(topic::kRotorSpeedsCmd, topic::kRotorSpeedsCmd);
+  addTopic<tobas_kdl_msgs::msg::FrameWithCovarianceStamped>(topic::kExternalPose, topic::kExternalPose);
   addTopic<tobas_msgs::msg::IcePropulsionSystemCommand>(topic::kIcePropulsionSystemCmd, topic::kIcePropulsionSystemCmd);
   addTopic<tobas_msgs::msg::PwmArray>(topic::kPwmCmd, topic::kPwmCmd);
-  addTopic<tobas_command_msgs::msg::Rate>(topic::kRateCmd, topic::kRateCmd);
-  addTopic<tobas_command_msgs::msg::RateThrottle>(topic::kRateThrotCmd, topic::kRateThrotCmd);
+  addTopic<tobas_msgs::msg::RotorSpeedArray>(topic::kRotorSpeedsCmd, topic::kRotorSpeedsCmd);
+  addTopic<tobas_command_msgs::msg::Accel>(topic::kAccelCmd, topic::kAccelCmd);
+  addTopic<tobas_command_msgs::msg::AccelPitchYaw>(topic::kAccelPitchYawCmd, topic::kAccelPitchYawCmd);
+  addTopic<tobas_command_msgs::msg::AccelYaw>(topic::kAccelYawCmd, topic::kAccelYawCmd);
   addTopic<tobas_command_msgs::msg::Angle>(topic::kAngleCmd, topic::kAngleCmd);
   addTopic<tobas_command_msgs::msg::AngleThrottle>(topic::kAngleThrotCmd, topic::kAngleThrotCmd);
-  addTopic<tobas_command_msgs::msg::Accel>(topic::kAccelCmd, topic::kAccelCmd);
-  addTopic<tobas_command_msgs::msg::AccelYaw>(topic::kAccelYawCmd, topic::kAccelYawCmd);
-  addTopic<tobas_command_msgs::msg::AccelPitchYaw>(topic::kAccelPitchYawCmd, topic::kAccelPitchYawCmd);
   addTopic<tobas_command_msgs::msg::PosVelAcc>(topic::kPosVelAccCmd, topic::kPosVelAccCmd);
-  addTopic<tobas_command_msgs::msg::PosVelAccYaw>(topic::kPosVelAccYawCmd, topic::kPosVelAccYawCmd);
   addTopic<tobas_command_msgs::msg::PosVelAccPitchYaw>(topic::kPosVelAccPitchYawCmd, topic::kPosVelAccPitchYawCmd);
+  addTopic<tobas_command_msgs::msg::PosVelAccYaw>(topic::kPosVelAccYawCmd, topic::kPosVelAccYawCmd);
+  addTopic<tobas_command_msgs::msg::Rate>(topic::kRateCmd, topic::kRateCmd);
+  addTopic<tobas_command_msgs::msg::RateThrottle>(topic::kRateThrotCmd, topic::kRateThrotCmd);
   addTopic<tobas_command_msgs::msg::SpeedRollDeltaPitch>(topic::kSpeedRollDpitchCmd, topic::kSpeedRollDpitchCmd);
+  addTopic<tobas_msgs::msg::JointCommandArray>(topic::kJointEffCmd, topic::kJointEffCmd);
   addTopic<tobas_msgs::msg::JointCommandArray>(topic::kJointPosCmd, topic::kJointPosCmd);
   addTopic<tobas_msgs::msg::JointCommandArray>(topic::kJointVelCmd, topic::kJointVelCmd);
-  addTopic<tobas_msgs::msg::JointCommandArray>(topic::kJointEffCmd, topic::kJointEffCmd);
 }
 
 template <typename MsgType>

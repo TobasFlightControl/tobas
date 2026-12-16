@@ -62,29 +62,29 @@ TopicInterfaceLogicToIfaceNode::TopicInterfaceLogicToIfaceNode(const rclcpp::Nod
   const ros2::qos::LatchedStateQoS latch_qos;
   const ros2::qos::ReliableStreamQoS reliable_qos;
 
-  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, reliable_qos);
   addTopic<tobas_drone_msgs::msg::Drone>(topic::kDrone, topic::kDrone, latch_qos);
   addTopic<tobas_kdl_msgs::msg::Tree>(topic::kKdlTree, topic::kKdlTree, latch_qos);
-  addTopic<tobas_msgs::msg::Battery>(addThrotNS(topic::kBattery), topic::kBattery);
-  addTopic<tobas_msgs::msg::EngineState>(addThrotNS(topic::kEngineState), topic::kEngineState);
-  addTopic<tobas_msgs::msg::Cpu>(topic::kCpu, topic::kCpu);
-  addTopic<tobas_msgs::msg::Sbus>(addThrotNS(topic::kSbus), topic::kSbus);
-  addTopic<tobas_msgs::msg::RCInput>(addThrotNS(topic::kRcInput), topic::kRcInput);
-  addTopic<tobas_msgs::msg::Imu>(addThrotNS(topic::kImuFilt), topic::kImuFilt);
-  addTopic<tobas_msgs::msg::MagneticField>(addThrotNS(topic::kMagneticField), topic::kMagneticField);
   addTopic<tobas_msgs::msg::FluidPressure>(addThrotNS(topic::kAirPressure), topic::kAirPressure);
+  addTopic<tobas_msgs::msg::Battery>(addThrotNS(topic::kBattery), topic::kBattery);
+  addTopic<tobas_msgs::msg::Cpu>(topic::kCpu, topic::kCpu);
+  addTopic<tobas_msgs::msg::EngineState>(addThrotNS(topic::kEngineState), topic::kEngineState);
   addTopic<tobas_msgs::msg::Gnss>(topic::kGnss, topic::kGnss);
-  addTopic<tobas_msgs::msg::RotorStateArray>(addThrotNS(topic::kRotorStates), topic::kRotorStates);
-  addTopic<tobas_msgs::msg::RotorLivelinessArray>(topic::kRotorLiv, topic::kRotorLiv);
+  addTopic<tobas_msgs::msg::Imu>(addThrotNS(topic::kImuFilt), topic::kImuFilt);
   addTopic<tobas_msgs::msg::JointStateArray>(addThrotNS(topic::kJointStates), topic::kJointStates);
-  addTopic<tobas_msgs::msg::OdometryWithCovarianceStamped>(addThrotNS(topic::kOdometry), topic::kOdometry);
+  addTopic<tobas_msgs::msg::MagneticField>(addThrotNS(topic::kMagneticField), topic::kMagneticField);
+  addTopic<tobas_msgs::msg::RCInput>(addThrotNS(topic::kRcInput), topic::kRcInput);
+  addTopic<tobas_msgs::msg::RotorStateArray>(addThrotNS(topic::kRotorStates), topic::kRotorStates);
+  addTopic<tobas_msgs::msg::Sbus>(addThrotNS(topic::kSbus), topic::kSbus);
   addTopic<tobas_msgs::msg::Arming>(topic::kArming, topic::kArming);
+  addTopic<tobas_msgs::msg::OdometryWithCovarianceStamped>(addThrotNS(topic::kOdometry), topic::kOdometry);
+  addTopic<tobas_msgs::msg::RosbagState>(topic::kRosbagState, topic::kRosbagState);
+  addTopic<tobas_msgs::msg::Message>(topic::kMessage, topic::kMessage, reliable_qos);
+  addTopic<tobas_msgs::msg::RotorLivelinessArray>(topic::kRotorLiv, topic::kRotorLiv);
   addTopic<tobas_msgs::msg::VehicleHealth>(topic::kVehicleHealth, topic::kVehicleHealth);
+  addTopic<tobas_msgs::msg::Heartbeat>(topic::kHeartbeat, topic::kHeartbeat);
   addTopic<tobas_msgs::msg::Imu>(addThrotNS(real::topic::kImuRaw), real::topic::kImuRaw);
   addTopic<tobas_msgs::msg::MagneticField>(addThrotNS(real::topic::kMagneticField), real::topic::kMagneticField);
   addTopic<tobas_real_msgs::msg::RtcmStatus>(real::topic::kRtcmStatus, real::topic::kRtcmStatus, reliable_qos);
-  addTopic<tobas_msgs::msg::RosbagState>(topic::kRosbagState, topic::kRosbagState);
-  addTopic<tobas_msgs::msg::Heartbeat>(topic::kHeartbeat, topic::kHeartbeat);
 }
 
 template <typename MsgType>

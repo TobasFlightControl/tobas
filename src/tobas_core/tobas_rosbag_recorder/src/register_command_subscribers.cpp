@@ -13,12 +13,12 @@ namespace tobas
 {
 void RosbagRecorderNode::registerCommandSubscribers()
 {
-  addStandardMsgSub<tobas_msgs::msg::RotorThrustArray>(topic::kRotorThrustsCmd);
-  addStandardMsgSub<tobas_msgs::msg::RotorSpeedArray>(topic::kRotorSpeedsCmd);
   addStandardMsgSub<tobas_msgs::msg::IcePropulsionSystemCommand>(topic::kIcePropulsionSystemCmd);
   addStandardMsgSub<tobas_msgs::msg::PwmArray>(topic::kPwmCmd);
+  addStandardMsgSub<tobas_msgs::msg::RotorSpeedArray>(topic::kRotorSpeedsCmd);
+  addStandardMsgSub<tobas_msgs::msg::RotorThrustArray>(topic::kRotorThrustsCmd);
+  addStandardMsgSub<tobas_msgs::msg::JointCommandArray>(topic::kJointEffCmd);
   addStandardMsgSub<tobas_msgs::msg::JointCommandArray>(topic::kJointPosCmd);
   addStandardMsgSub<tobas_msgs::msg::JointCommandArray>(topic::kJointVelCmd);
-  addStandardMsgSub<tobas_msgs::msg::JointCommandArray>(topic::kJointEffCmd);
 }
 }  // namespace tobas
