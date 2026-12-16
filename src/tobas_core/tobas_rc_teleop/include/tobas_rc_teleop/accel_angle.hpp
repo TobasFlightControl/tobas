@@ -34,10 +34,11 @@ private:
   double tar_yaw_;
 
   // ROS parameters
-  double max_hor_acc_;    ///< [m/s]
-  double max_ver_acc_;    ///< [m/s]
-  double max_attitude_;   ///< [rad]
-  double max_head_rate_;  ///< [rad/s]
+  double max_hor_acc_;       ///< [m/s^2]
+  double max_ver_acc_up_;    ///< [m/s^2]
+  double max_ver_acc_down_;  ///< [m/s^2]
+  double max_attitude_;      ///< [rad]
+  double max_head_rate_;     ///< [rad/s]
   double hor_acc_expo_;
   double ver_acc_expo_;
   double atti_expo_;
@@ -52,7 +53,8 @@ private:
 
   void maxHorizontalAccelCb(double _p);
   void maxHorizontalJerkCb(double _p);
-  void maxVerticalAccelCb(double _p);
+  void maxVerticalAccelUpCb(double _p);
+  void maxVerticalAccelDownCb(double _p);
   void maxAttitudeCb(double _p);
   void maxAttitudeRateCb(double _p);
   void maxHeadingRateCb(double _p);

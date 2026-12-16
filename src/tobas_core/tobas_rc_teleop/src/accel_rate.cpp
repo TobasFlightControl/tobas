@@ -37,7 +37,9 @@ void AccelRateController::initialize(BaseNode* _node, FlightMode _mode)
   _node->addDynamicDoubleParam(
     addMode("max_horizontal_accel", _mode), &self::maxHorizontalAccelCb, this, 0.5, 10, 1, 20, " m/s^2");
   _node->addDynamicDoubleParam(
-    addMode("max_vertical_accel", _mode), &self::maxVerticalAccelCb, this, 0.5, 16, 1, 20, " m/s^2");
+    addMode("max_vertical_accel_up", _mode), &self::maxVerticalAccelUpCb, this, 1.0, 10, 1, 40, " m/s^2");
+  _node->addDynamicDoubleParam(
+    addMode("max_vertical_accel_down", _mode), &self::maxVerticalAccelDownCb, this, 0.5, 20, 1, 20, " m/s^2");
   _node->addDynamicDoubleParam(
     addMode("max_attitude_rate", _mode), &self::maxAttitudeRateCb, this, 45.0, 8, 1, 16, " dps");
   _node->addDynamicDoubleParam(
@@ -75,7 +77,7 @@ void AccelRateController::update(const tobas_msgs::RCInput& _rcin, const tobas_m
   }
 
   // Vertical acceleration
-  tar_acc_G_.z(expoRemap(_rcin.throttle, ver_acc_expo_, -max_ver_acc_, max_ver_acc_));
+  tar_acc_G_.z(expoRemap(_rcin.throttle, ver_acc_expo_, -max_ver_acc_down_, max_ver_acc_up_));
 
   // Heading rate
   tar_gyro_B_.z(expoRemap(_rcin.yaw, head_expo_, -max_head_rate_, max_head_rate_));
@@ -114,9 +116,14 @@ void AccelRateController::maxHorizontalAccelCb(double _p)
   max_hor_acc_ = _p;
 }
 
-void AccelRateController::maxVerticalAccelCb(double _p)
+void AccelRateController::maxVerticalAccelUpCb(double _p)
 {
-  max_ver_acc_ = _p;
+  max_ver_acc_up_ = _p;
+}
+
+void AccelRateController::maxVerticalAccelDownCb(double _p)
+{
+  max_ver_acc_down_ = _p;
 }
 
 void AccelRateController::maxAttitudeRateCb(double _p)
