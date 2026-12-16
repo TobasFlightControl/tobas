@@ -85,9 +85,11 @@ void ExportThreadCsv::run()
     const auto& ser_data = bag_msg->serialized_data;
     const auto& topic = bag_msg->topic_name;
 
-    const auto save_message = [this, &ser_data](const auto& _topic, const auto& _msg)
+    const auto save_message =
+      [this, &ser_data, recv_time = bag_msg->recv_timestamp](const auto& _topic, const auto& _msg)
     {
-      const auto time = ros2::nanoseconds(_msg.header.stamp);
+      const auto stamp = ros2::nanoseconds(_msg.header.stamp);
+      const auto time = stamp == 0 ? recv_time : stamp;
       histmap_[time][_topic] = ser_data;
       return time;
     };
