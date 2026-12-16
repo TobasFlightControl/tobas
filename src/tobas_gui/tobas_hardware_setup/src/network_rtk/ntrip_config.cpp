@@ -87,7 +87,7 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
     button->setFixedWidth(120);
     button_cols->addWidget(button);
   }
-  button_cols->addStretch();
+  button_cols->addStretch(1);
 
   const auto title = new QLabel("NTRIP Settings");
   title->setFont(qt::makeFont(cmn::kSubTitlePointSize, QFont::Bold));
@@ -98,7 +98,7 @@ NtripConfigWidget::NtripConfigWidget(const rqt::RosQtBridge& _bridge)
   root_rows->addLayout(form);
   root_rows->addWidget(validation_error_);
   root_rows->addLayout(button_cols);
-  root_rows->addStretch();
+  root_rows->addStretch(1);
 
   connect(host_, &QLineEdit::textChanged, this, &self::onFieldChanged);
   connect(port_, &QLineEdit::textChanged, this, &self::onFieldChanged);
