@@ -356,6 +356,35 @@ tobas_msgs/Odometry odom
 			float64 z
 ```
 
+#### external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+
+モーションキャプチャなどで測定した機体の位置・姿勢を状態推定器に入力します．
+Setup Assistant の`State Estimator`で`Use GNSS`を無効にし，`Use External Pose`を有効にします．
+外部端末からは`remote_interface/external_pose`に配信します．
+
+`header.stamp`には測定時刻を設定します．
+`frame.frame.trans`にはグローバル座標系での IMU の位置 [m] を，`frame.frame.rot.data`には機体座標系からグローバル座標系への回転行列を設定します．
+`frame.covariance.data`には位置誤差 [m] の 3 成分，姿勢誤差 [rad] の 3 成分の順で構成した 6 × 6 の共分散行列を設定します．
+回転行列と共分散行列の要素は行優先で格納します．
+
+```txt
+std_msgs/Header header
+	builtin_interfaces/Time stamp
+		int32 sec
+		uint32 nanosec
+	string frame_id
+tobas_kdl_msgs/FrameWithCovariance frame
+	tobas_kdl_msgs/Frame frame
+		tobas_kdl_msgs/Vector trans
+			float64 x
+			float64 y
+			float64 z
+		tobas_kdl_msgs/Rotation rot
+			float64[9] data
+	tobas_eigen_msgs/Matrix6d covariance
+		float64[36] data
+```
+
 #### arming (tobas_msgs/Arming)
 
 ロータのアーム状態を配信する．
