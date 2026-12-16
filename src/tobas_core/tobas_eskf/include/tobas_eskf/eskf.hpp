@@ -27,6 +27,7 @@ namespace tobas::eskf
  * Sensor Bias Estimation Using Angular Velocity Sensors for Improved Dynamic Heading Accuracy [Spielvogel+, 2022]
  *
  * @note Formulated in the IMU frame.
+ * @note Non-IMU observations with a zero timestamp use the latest corrected state.
  */
 class ErrorStateKalmanFilter
 {
@@ -274,6 +275,9 @@ private:
   inline Eigen::Matrix3d getDCM(const StateVector& _x) const;
   inline Eigen::Vector3d getGravVector(const StateVector& _x) const;
 
+  /** Return the latest corrected state for a zero timestamp or the historical state for a timed observation. */
+  inline const StateVector& getStateAt(const std::chrono::steady_clock::time_point& _time) const;
+
   /** (281) */
   Eigen::Matrix<double, 4, 3> getQ_dtheta(const StateVector& _x) const;
 
@@ -499,6 +503,12 @@ inline Eigen::Matrix3d ErrorStateKalmanFilter::getDCM(const StateVector& _x) con
 inline Eigen::Vector3d ErrorStateKalmanFilter::getGravVector(const StateVector& _x) const
 {
   return Eigen::Vector3d(0, 0, -getGravity(_x));
+}
+
+inline const ErrorStateKalmanFilter::StateVector&
+ErrorStateKalmanFilter::getStateAt(const std::chrono::steady_clock::time_point& _time) const
+{
+  return _time == std::chrono::steady_clock::time_point{} ? x_ : x_history_.closestAfterValue(_time);
 }
 
 template <int M>

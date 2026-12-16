@@ -353,7 +353,7 @@ double ErrorStateKalmanFilter::measurePosition(
   const Eigen::Vector3d& _offset,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const Eigen::Vector3d delta = _pos_meas - getPosition(x, _offset);
 
@@ -372,7 +372,7 @@ double ErrorStateKalmanFilter::measureVelocity(
   const Eigen::Vector3d& _gyro_meas,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const Eigen::Vector3d gyro_nominal = _gyro_meas - getGyroBias(x);
   const Eigen::Vector3d gyro_offset = gyro_nominal.cross(_offset);
@@ -398,7 +398,7 @@ double ErrorStateKalmanFilter::measurePosVel(
   const Eigen::Vector3d& _gyro_meas,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   // Observation error.
   Eigen::Vector6d delta;
@@ -425,7 +425,7 @@ double ErrorStateKalmanFilter::measureQuaternion(
   const Eigen::Matrix3d& _theta_cov,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const auto q_error = getQuaternion(x).conjugate() * _q_meas;
   const auto delta = eigen::angleAxisFromQuaternion(q_error);
@@ -440,7 +440,7 @@ double ErrorStateKalmanFilter::measurePose(
   const Eigen::Vector3d& _offset,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   // Observation error.
   Eigen::Vector6d delta;
@@ -460,7 +460,7 @@ double ErrorStateKalmanFilter::measureMagneticField3d(
   const Eigen::Matrix3d& _mag_cov,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const Eigen::Vector3d m_b = getMagHardBias(x);
   const Eigen::Matrix3d T = getMagSoftBias(x);
@@ -493,7 +493,7 @@ double ErrorStateKalmanFilter::measureMagneticFieldHead(
   double _yaw_var,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const Eigen::Matrix3d R_W_B = getDCM(x);
   const Eigen::Vector3d mag_meas_W = R_W_B * _mag_meas;
@@ -516,7 +516,7 @@ double ErrorStateKalmanFilter::measureMagneticFieldHead(
 double
 ErrorStateKalmanFilter::measureAirPressure(double _pres, double _alt_var, const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const auto baro_alt_pred = getAltitude(x) + getBaroAltBias(x);
   const auto baro_alt_meas = st::pressureToAltitude(_pres) - baro_alt_origin_;
@@ -605,7 +605,7 @@ double ErrorStateKalmanFilter::measureGravity(
   const Eigen::Matrix3d& _grav_cov,
   const ch::steady_clock::time_point& _time)
 {
-  const auto& x = x_history_.closestAfterValue(_time);
+  const auto& x = getStateAt(_time);
 
   const Eigen::Matrix3d R_B_W = getDCM(x).transpose();
   const Eigen::Vector3d grav_B = R_B_W * getGravVector(x);
