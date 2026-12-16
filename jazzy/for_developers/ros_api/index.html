@@ -981,6 +981,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arming-tobas_msgsarming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2054,6 +2065,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arming-tobas_msgsarming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2581,18 +2603,23 @@
 
 
 <h1 id="ros-api">ROS API<a class="headerlink" href="#ros-api" title="Permanent link">&para;</a></h1>
-<p>This page covers only the main APIs, rather than every available API.
-For details, inspect the running system with commands such as <code>$ ros2 topic list</code>.
-Use the APIs in the <code>remote_interface</code> namespace to communicate with the FC from an external device.</p>
+<p>This page describes the main ROS topics, services, and actions that Tobas provides.
+The available interfaces depend on the aircraft configuration and the nodes running on the system.
+Run <code>ros2 topic list</code>, <code>ros2 service list</code>, and <code>ros2 action list</code> to see which interfaces are available.
+To communicate with the flight controller (FC) from an external device, use the interfaces in the <code>remote_interface</code> namespace.</p>
 <h2 id="topics"><strong>Topics</strong><a class="headerlink" href="#topics" title="Permanent link">&para;</a></h2>
-<!-- Contents of tobas_constants/ros_interfaces.hpp -->
-<!-- Contents of tobas_gazebo_common/constants.hpp -->
+<!-- See tobas_constants/ros_interface.hpp and tobas_gazebo_common/constants.hpp. -->
 
+<p>To send position and orientation measurements to the state estimator, see <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped"><code>external_pose</code></a>.
+To command a target position or attitude, see <a href="#command">Command</a>.</p>
 <hr />
 <h3 id="common"><strong>Common</strong><a class="headerlink" href="#common" title="Permanent link">&para;</a></h3>
-<p>These topics are available on both real hardware and in simulation.</p>
+<p>These topics are available on real hardware and in simulation.</p>
 <h4 id="battery-tobas_msgsbattery">battery (tobas_msgs/Battery)<a class="headerlink" href="#battery-tobas_msgsbattery" title="Permanent link">&para;</a></h4>
-<p>Battery status.</p>
+<p>The <code>voltage</code> and <code>current</code> fields report battery terminal voltage [V] and current [A].
+Multiply the two values from the same message to calculate instantaneous power [W].
+Gazebo adds measurement noise to these readings.
+Compare them with <code>gazebo/ground_truth/battery</code> to see the effect of the noise.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2602,7 +2629,10 @@ float64 voltage  # [V]
 float64 current  # [A]
 </code></pre></div>
 <h4 id="engine_state-tobas_msgsenginestate">engine_state (tobas_msgs/EngineState)<a class="headerlink" href="#engine_state-tobas_msgsenginestate" title="Permanent link">&para;</a></h4>
-<p>Engine status.</p>
+<p>The <code>speed</code> field reports engine speed [rad/s].
+To convert it to revolutions per minute [rpm], multiply <code>speed</code> by 60 and divide by 2π.
+The <code>fuel_quantity</code> and <code>oil_temperature</code> fields report the volume of fuel remaining [L] and the engine oil temperature [°C].
+Gazebo's engine model sets both fields to <code>NaN</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2613,7 +2643,10 @@ float64 fuel_quantity    # [L]
 float64 oil_temperature  # [degC]
 </code></pre></div>
 <h4 id="cpu-tobas_msgscpu">cpu (tobas_msgs/Cpu)<a class="headerlink" href="#cpu-tobas_msgscpu" title="Permanent link">&para;</a></h4>
-<p>CPU status.</p>
+<p>This topic reports the FC's CPU frequency [Hz], temperature [°C], and load.
+The <code>load</code> field gives the fraction of time the CPU spends processing tasks.
+For example, <code>0.75</code> means 75% utilization.
+On real hardware, the FC applies a low-pass filter to <code>temperature</code> and <code>load</code> before publishing them.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2624,7 +2657,10 @@ float64 temperature  # [degC]
 float64 load         # [-]
 </code></pre></div>
 <h4 id="sbus-tobas_msgssbus">sbus (tobas_msgs/Sbus)<a class="headerlink" href="#sbus-tobas_msgssbus" title="Permanent link">&para;</a></h4>
-<p>Raw S.BUS messages from the RC receiver.</p>
+<p>This topic reports S.BUS channel values and reception status from the RC receiver.
+The entries <code>periods[0]</code> through <code>periods[15]</code> correspond to CH1 through CH16, while <code>ch17</code> and <code>ch18</code> are on/off switches.
+The <code>frame_lost</code> flag indicates a missing frame, and <code>failsafe</code> indicates whether the receiver is in failsafe mode.
+See <code>rc_input</code> for the control inputs derived from these channel values.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2637,7 +2673,12 @@ bool frame_lost
 bool failsafe
 </code></pre></div>
 <h4 id="rc_input-tobas_msgsrcinput">rc_input (tobas_msgs/RCInput)<a class="headerlink" href="#rc_input-tobas_msgsrcinput" title="Permanent link">&para;</a></h4>
-<p>S.BUS data converted into a more convenient message format.</p>
+<p>This topic converts RC receiver data into control inputs and switch states.
+When <code>ok</code> is <code>true</code>, the <code>roll</code>, <code>pitch</code>, <code>throttle</code>, and <code>yaw</code> values range from −1 to 1.
+The <code>mode</code> and <code>sub_mode</code> fields identify the flight mode, and <code>enable</code> indicates whether manual control is enabled.
+The <code>kill</code> and <code>gpsw</code> fields report the states of the kill switch and general-purpose switches.</p>
+<p>A missing S.BUS frame sets <code>ok</code> to <code>false</code>.
+Ignore the control and switch values whenever <code>ok</code> is <code>false</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2656,7 +2697,10 @@ bool kill         # CH8: Kill Switch
 bool[8] gpsw      # CH9-16: General Purpose Switch
 </code></pre></div>
 <h4 id="imu_raw-tobas_msgsimu">imu_raw (tobas_msgs/Imu)<a class="headerlink" href="#imu_raw-tobas_msgsimu" title="Permanent link">&para;</a></h4>
-<p>Unfiltered IMU data.</p>
+<p>This topic reports unfiltered IMU measurements in the body frame.
+The <code>accel</code> and <code>gyro</code> fields contain acceleration [m/s²] and angular velocity [rad/s].
+The time derivative of angular velocity gives the angular acceleration <code>dgyro</code> [rad/s²].
+The state estimator uses <code>accel</code> and <code>gyro</code> to update the aircraft state.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2676,7 +2720,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
     float64 z
 </code></pre></div>
 <h4 id="imu_filtered-tobas_msgsimu">imu_filtered (tobas_msgs/Imu)<a class="headerlink" href="#imu_filtered-tobas_msgsimu" title="Permanent link">&para;</a></h4>
-<p>Filtered IMU data.</p>
+<p>This topic reports filtered acceleration, angular velocity, and angular acceleration in the same format as <code>imu_raw</code>.
+To investigate rotor vibration, match samples from both topics by <code>header.stamp</code> and compare <code>accel</code> or <code>gyro</code> along the same axis.
+The state estimator uses <code>dgyro</code> for the angular acceleration in <code>odom</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2696,7 +2742,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
     float64 z
 </code></pre></div>
 <h4 id="magnetic_field-tobas_msgsmagneticfield">magnetic_field (tobas_msgs/MagneticField)<a class="headerlink" href="#magnetic_field-tobas_msgsmagneticfield" title="Permanent link">&para;</a></h4>
-<p>Three-axis magnetic field.</p>
+<p>This topic reports the three-axis magnetic field measured by the magnetometer.
+The dimensionless components <code>mag.x</code>, <code>mag.y</code>, and <code>mag.z</code> correspond to the axes of the body frame.
+On real hardware, the FC applies the hard-iron and soft-iron corrections from calibration before publishing the measurements.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2708,7 +2756,9 @@ tobas_kdl_msgs/Vector mag  # [-]
     float64 z
 </code></pre></div>
 <h4 id="air_pressure-tobas_msgsfluidpressure">air_pressure (tobas_msgs/FluidPressure)<a class="headerlink" href="#air_pressure-tobas_msgsfluidpressure" title="Permanent link">&para;</a></h4>
-<p>Atmospheric pressure.</p>
+<p>The <code>pressure</code> field reports atmospheric pressure [Pa] measured by the barometer.
+Divide <code>pressure</code> by 100 to convert it to hPa.
+When the barometer is enabled, the state estimator uses the average pressure during initialization as the altitude reference.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2717,7 +2767,13 @@ tobas_kdl_msgs/Vector mag  # [-]
 float64 pressure  # [Pa]
 </code></pre></div>
 <h4 id="gnss-tobas_msgsgnss">gnss (tobas_msgs/Gnss)<a class="headerlink" href="#gnss-tobas_msgsgnss" title="Permanent link">&para;</a></h4>
-<p>Position and velocity from GNSS.</p>
+<p>This topic reports GNSS position, velocity, and fix status.
+The <code>fix_type</code> field identifies the type of fix, and <code>num_satellites_used</code> gives the number of satellites used in the solution.
+The state estimator uses GNSS measurements when <code>fix_type</code> is <code>FIX_3D</code>.</p>
+<p>The <code>latitude</code> and <code>longitude</code> fields give the geographic coordinates in degrees.
+The <code>height_wgs84</code> field gives the height above the WGS 84 ellipsoid [m], and <code>height_msl</code> gives the height above mean sea level [m].
+The <code>ground_speed</code> vector gives ground velocity [m/s] in the east, north, up (ENU) frame, with <code>x</code> pointing east, <code>y</code> north, and <code>z</code> up.
+The <code>position_covariance</code> and <code>velocity_covariance</code> matrices describe the errors in the position and velocity measurements.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2753,7 +2809,9 @@ tobas_eigen_msgs/Matrix3d velocity_covariance  # Ground-velocity covariance [m^2
 uint8 num_satellites_used  # Satellites used in the navigation solution
 </code></pre></div>
 <h4 id="rotor_states-tobas_msgsrotorstatearray">rotor_states (tobas_msgs/RotorStateArray)<a class="headerlink" href="#rotor_states-tobas_msgsrotorstatearray" title="Permanent link">&para;</a></h4>
-<p>Status of each rotor.</p>
+<p>Each entry in <code>states</code> reports a rotor's speed [rad/s], thrust [N], and communication status.
+Find the entry whose <code>link_name</code> matches the rotor link.
+A <code>status</code> of <code>NO_ERROR</code> indicates normal communication, while <code>COMMUNICATION_FAILURE</code> indicates a communication error.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2768,7 +2826,33 @@ tobas_msgs/RotorState[] states
     uint8 COMMUNICATION_FAILURE = 1
 </code></pre></div>
 <h4 id="joint_states_2-tobas_msgsjointstatearray">joint_states_2 (tobas_msgs/JointStateArray)<a class="headerlink" href="#joint_states_2-tobas_msgsjointstatearray" title="Permanent link">&para;</a></h4>
-<p>State of movable joints.</p>
+<p>The <code>states</code> array contains one entry per movable joint.
+Use <code>name</code> to identify the joint and read <code>position</code>, <code>velocity</code>, and <code>effort</code> in the units shown below.</p>
+<table>
+<thead>
+<tr>
+<th>Joint type</th>
+<th><code>position</code></th>
+<th><code>velocity</code></th>
+<th><code>effort</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revolute</td>
+<td>Angle [rad]</td>
+<td>Angular velocity [rad/s]</td>
+<td>Torque [N·m]</td>
+</tr>
+<tr>
+<td>Prismatic</td>
+<td>Displacement [m]</td>
+<td>Linear velocity [m/s]</td>
+<td>Force [N]</td>
+</tr>
+</tbody>
+</table>
+<p>On real hardware, when you send a position command to a PWM-driven joint, <code>position</code> reports the commanded value and both <code>velocity</code> and <code>effort</code> are <code>NaN</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2781,7 +2865,12 @@ tobas_msgs/JointState[] states
     float64 effort
 </code></pre></div>
 <h4 id="odom-tobas_msgsodometrywithcovariancestamped">odom (tobas_msgs/OdometryWithCovarianceStamped)<a class="headerlink" href="#odom-tobas_msgsodometrywithcovariancestamped" title="Permanent link">&para;</a></h4>
-<p>Position, velocity, and acceleration relative to the startup position, as estimated by the state estimator.</p>
+<p>The state estimator publishes the aircraft's estimated pose, linear and angular velocities, and linear and angular accelerations.
+The <code>odom.odom.frame.trans</code> vector gives the position of the body frame origin in the global frame [m].
+The rotation matrix in <code>odom.odom.frame.rot.data</code> transforms vectors from the body frame to the global frame.
+Both <code>odom.odom.twist</code> and <code>odom.odom.accel</code> use the body frame, with translational components in <code>linear</code> and rotational components in <code>angular</code>.</p>
+<p>Position, orientation, linear velocity, and angular velocity each have a 3 × 3 covariance matrix for the estimation error.
+In each matrix, <code>data[0]</code>, <code>data[4]</code>, and <code>data[8]</code> give the variances along the X, Y, and Z axes, respectively.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2824,8 +2913,11 @@ tobas_msgs/OdometryWithCovariance odom
         float64[9] data
 </code></pre></div>
 <h4 id="trajectory_setpoint-tobas_msgsodometrystamped">trajectory_setpoint (tobas_msgs/OdometryStamped)<a class="headerlink" href="#trajectory_setpoint-tobas_msgsodometrystamped" title="Permanent link">&para;</a></h4>
-<p>Current controller setpoints.
-Values that are not being controlled (e.g., position and velocity in attitude control mode) contain NaN.</p>
+<p>This topic reports the pose, velocity, and acceleration setpoints the controller is tracking.
+The pose in <code>odom.frame</code> uses the global frame, while <code>odom.twist</code> and <code>odom.accel</code> use the body frame.
+To check position tracking error, compare <code>odom.frame.trans</code> on this topic with <code>odom.odom.frame.trans</code> on the <code>odom</code> topic at the same timestamp.</p>
+<p>The controller sets each component it does not control to <code>NaN</code>.
+For example, when you command attitude and throttle, the target position and linear velocity are <code>NaN</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2858,8 +2950,37 @@ tobas_msgs/Odometry odom
             float64 y
             float64 z
 </code></pre></div>
+<h4 id="external_pose-tobas_kdl_msgsframewithcovariancestamped">external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)<a class="headerlink" href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" title="Permanent link">&para;</a></h4>
+<p>Use this topic to send the state estimator measurements of the aircraft's position and orientation from an external system such as motion capture.
+From an external device, publish to <code>remote_interface/external_pose</code>.</p>
+<p>In Setup Assistant, open <code>State Estimator</code>, disable <code>Use GNSS</code>, and enable <code>Use External Pose</code>.
+If the external system provides the heading reference, we recommend disabling <code>Use Magnetometer</code> as well.
+With GNSS disabled, the state estimator assumes an initial yaw of zero when establishing the magnetic field reference.
+If this heading reference differs from the external system's reference, the magnetometer and <code>external_pose</code> can produce conflicting yaw corrections.</p>
+<p>Set <code>header.stamp</code> to the measurement time.
+Set <code>frame.frame.trans</code> to the IMU position in the global frame [m].
+Set <code>frame.frame.rot.data</code> to the rotation matrix that transforms vectors from the body frame to the global frame.
+In <code>frame.covariance.data</code>, provide a 6 × 6 covariance matrix with the three position error components [m] first, followed by the three orientation error components [rad].
+Store both matrices in row-major order.</p>
+<div class="highlight"><pre><span></span><code>std_msgs/Header header
+    builtin_interfaces/Time stamp
+        int32 sec
+        uint32 nanosec
+    string frame_id
+tobas_kdl_msgs/FrameWithCovariance frame
+    tobas_kdl_msgs/Frame frame
+        tobas_kdl_msgs/Vector trans
+            float64 x
+            float64 y
+            float64 z
+        tobas_kdl_msgs/Rotation rot
+            float64[9] data
+    tobas_eigen_msgs/Matrix6d covariance
+        float64[36] data
+</code></pre></div>
 <h4 id="arming-tobas_msgsarming">arming (tobas_msgs/Arming)<a class="headerlink" href="#arming-tobas_msgsarming" title="Permanent link">&para;</a></h4>
-<p>Whether all rotors are armed.</p>
+<p>The <code>data</code> field is <code>true</code> when the rotors are armed and <code>false</code> when they are disarmed.
+Check this topic after requesting a change with <code>set_arm</code> or after automatic disarming.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2868,9 +2989,55 @@ tobas_msgs/Odometry odom
 bool data
 </code></pre></div>
 <h3 id="command"><strong>Command</strong><a class="headerlink" href="#command" title="Permanent link">&para;</a></h3>
-<p>You can control the drone by publishing these topics from within the FC.
-Accepted commands depend on the airframe type and flight mode; check them using the ROS 2 CLI.</p>
+<p>Publish setpoints to these topics from the FC to control the aircraft.
+The aircraft type you select in Setup Assistant determines which topics the controller subscribes to.
+The available commands also depend on the flight mode.
+Use <code>ros2 topic info</code> to check subscriptions at runtime.</p>
+<p>The table omits the <code>command/</code> prefix.
+For example, use <code>command/pos_vel_acc_yaw</code> to command position and yaw on a planar multicopter.</p>
+<table>
+<thead>
+<tr>
+<th>Aircraft type</th>
+<th>Control</th>
+<th>Topics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planar Multicopter</td>
+<td>Translation and rotation</td>
+<td><a href="#commandrate_throttle-tobas_command_msgsratethrottle"><code>rate_throttle</code></a>, <a href="#commandangle_throttle-tobas_command_msgsanglethrottle"><code>angle_throttle</code></a>, <a href="#commandaccel_yaw-tobas_command_msgsaccelyaw"><code>accel_yaw</code></a>, <a href="#commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw"><code>pos_vel_acc_yaw</code></a></td>
+</tr>
+<tr>
+<td>Y Axis Tilt Multicopter</td>
+<td>Translation and rotation</td>
+<td><a href="#commandrate_throttle_vector-tobas_command_msgsratethrottlevector"><code>rate_throttle_vector</code></a>, <a href="#commandangle_throttle_vector-tobas_command_msgsanglethrottlevector"><code>angle_throttle_vector</code></a>, <a href="#commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw"><code>accel_pitch_yaw</code></a>, <a href="#commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw"><code>pos_vel_acc_pitch_yaw</code></a></td>
+</tr>
+<tr>
+<td>Non-Planar Multicopter, Random Axis Tilt Multicopter</td>
+<td>Translation</td>
+<td><a href="#commandaccel-tobas_command_msgsaccel"><code>accel</code></a>, <a href="#commandpos_vel_acc-tobas_command_msgsposvelacc"><code>pos_vel_acc</code></a></td>
+</tr>
+<tr>
+<td>Non-Planar Multicopter, Random Axis Tilt Multicopter</td>
+<td>Rotation</td>
+<td><a href="#commandrate-tobas_command_msgsrate"><code>rate</code></a>, <a href="#commandangle-tobas_command_msgsangle"><code>angle</code></a></td>
+</tr>
+<tr>
+<td>Fixed Wing</td>
+<td>Speed and attitude</td>
+<td><a href="#commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch"><code>speed_roll_delta_pitch</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>If the aircraft controls translation and rotation independently, choose one topic from each of the two corresponding rows.</p>
+<p>For commands with a <code>priority</code> field, set <code>priority.data</code> to <code>NORMAL</code>, <code>DEFENSIVE</code>, or <code>MANUAL</code>, in order of increasing priority.
+The controller accepts a command if its priority is at least as high as that of the last accepted command.
+Once more than 500 ms have elapsed since the controller last accepted a command, it also accepts lower-priority commands.</p>
 <h4 id="commandrate-tobas_command_msgsrate">command/rate (tobas_command_msgs/Rate)<a class="headerlink" href="#commandrate-tobas_command_msgsrate" title="Permanent link">&para;</a></h4>
+<p>Set the target angular velocities [rad/s] about the body X, Y, and Z axes in <code>rate.x</code>, <code>rate.y</code>, and <code>rate.z</code>, respectively.
+When the controller accepts this command, it stops tracking attitude angles and starts tracking the requested angular velocities.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2888,6 +3055,9 @@ tobas_kdl_msgs/Vector rate  # Target angular velocity expressed in the local fra
     float64 z
 </code></pre></div>
 <h4 id="commandrate_throttle-tobas_command_msgsratethrottle">command/rate_throttle (tobas_command_msgs/RateThrottle)<a class="headerlink" href="#commandrate_throttle-tobas_command_msgsratethrottle" title="Permanent link">&para;</a></h4>
+<p>Command body angular velocity and throttle together.
+Set <code>rate</code> to the angular velocities about the three body axes [rad/s] and <code>throttle</code> to the desired fraction of maximum thrust, from 0 to 1.
+For example, setting all components of <code>rate</code> to <code>0</code> commands the aircraft to stop rotating about all three axes.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2906,6 +3076,10 @@ tobas_kdl_msgs/Vector rate  # Target angular velocity expressed in the local fra
 float64 throttle            # Target throttle [0, 1]
 </code></pre></div>
 <h4 id="commandrate_throttle_vector-tobas_command_msgsratethrottlevector">command/rate_throttle_vector (tobas_command_msgs/RateThrottleVector)<a class="headerlink" href="#commandrate_throttle_vector-tobas_command_msgsratethrottlevector" title="Permanent link">&para;</a></h4>
+<p>On a Y-axis tilt multicopter, command angular velocity, thrust magnitude, and thrust direction together.
+Set <code>rate</code> to the target angular velocity in the body frame [rad/s] and <code>throttle</code> to a value from 0 to 1.
+The <code>thrust_angle</code> field specifies the angle of the thrust vector [rad] from the positive body Z axis.
+Positive angles tilt the thrust vector toward the positive body X axis.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2925,6 +3099,9 @@ float64 throttle            # Target throttle [0, 1]
 float64 thrust_angle        # Target thrust angle [rad]
 </code></pre></div>
 <h4 id="commandangle-tobas_command_msgsangle">command/angle (tobas_command_msgs/Angle)<a class="headerlink" href="#commandangle-tobas_command_msgsangle" title="Permanent link">&para;</a></h4>
+<p>Specify the target attitude relative to the global frame using Euler angles [rad].
+Set <code>angle.roll</code>, <code>angle.pitch</code>, and <code>angle.yaw</code> to the target roll, pitch, and yaw angles.
+For example, combine this command with <code>command/pos_vel_acc</code> to maintain a constant attitude while following a trajectory.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2942,6 +3119,9 @@ tobas_kdl_msgs/Euler angle  # Target euler angles expressed in the global frame 
     float64 yaw    # [rad]
 </code></pre></div>
 <h4 id="commandangle_throttle-tobas_command_msgsanglethrottle">command/angle_throttle (tobas_command_msgs/AngleThrottle)<a class="headerlink" href="#commandangle_throttle-tobas_command_msgsanglethrottle" title="Permanent link">&para;</a></h4>
+<p>Command attitude relative to the global frame and throttle together.
+Set <code>angle</code> to the target roll, pitch, and yaw angles [rad] and <code>throttle</code> to the desired fraction of maximum thrust, from 0 to 1.
+The controller rejects the command if the absolute value of either roll or pitch exceeds π/2 rad.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2960,6 +3140,10 @@ tobas_kdl_msgs/Euler angle  # Target euler angles expressed in the global frame 
 float64 throttle            # Target throttle [0, 1]
 </code></pre></div>
 <h4 id="commandangle_throttle_vector-tobas_command_msgsanglethrottlevector">command/angle_throttle_vector (tobas_command_msgs/AngleThrottleVector)<a class="headerlink" href="#commandangle_throttle_vector-tobas_command_msgsanglethrottlevector" title="Permanent link">&para;</a></h4>
+<p>On a Y-axis tilt multicopter, command attitude, thrust magnitude, and thrust direction together.
+Set <code>angle</code> to the roll, pitch, and yaw angles relative to the global frame [rad] and <code>throttle</code> to a value from 0 to 1.
+Set <code>thrust_angle</code> to the angle [rad] measured from the positive body Z axis toward the positive body X axis.
+To change only the target thrust direction relative to the aircraft, vary <code>thrust_angle</code> while holding <code>angle</code> and <code>throttle</code> constant.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2979,6 +3163,9 @@ float64 throttle            # Target throttle [0, 1]
 float64 thrust_angle        # Target thrust angle [rad]
 </code></pre></div>
 <h4 id="commandaccel-tobas_command_msgsaccel">command/accel (tobas_command_msgs/Accel)<a class="headerlink" href="#commandaccel-tobas_command_msgsaccel" title="Permanent link">&para;</a></h4>
+<p>Set <code>accel.x</code>, <code>accel.y</code>, and <code>accel.z</code> to the target linear acceleration components in the global frame [m/s²].
+When the controller accepts this command, it stops tracking position and velocity and uses the specified acceleration.
+Command rotation separately with <code>command/angle</code> or <code>command/rate</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2996,6 +3183,9 @@ tobas_kdl_msgs/Vector accel  # Target linear acceleration expressed in the globa
     float64 z
 </code></pre></div>
 <h4 id="commandaccel_yaw-tobas_command_msgsaccelyaw">command/accel_yaw (tobas_command_msgs/AccelYaw)<a class="headerlink" href="#commandaccel_yaw-tobas_command_msgsaccelyaw" title="Permanent link">&para;</a></h4>
+<p>Set <code>accel</code> to the target linear acceleration in the global frame [m/s²] and <code>yaw</code> to the target yaw angle [rad].
+The controller calculates the roll, pitch, and thrust needed to achieve that acceleration.
+To change the direction of acceleration while maintaining heading, vary <code>accel</code> and hold <code>yaw</code> constant.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3014,6 +3204,9 @@ tobas_kdl_msgs/Vector accel  # Target linear acceleration expressed in the globa
 float64 yaw                  # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw">command/accel_pitch_yaw (tobas_command_msgs/AccelPitchYaw)<a class="headerlink" href="#commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw" title="Permanent link">&para;</a></h4>
+<p>Command linear acceleration in the global frame [m/s²] together with pitch and yaw [rad].
+Set <code>accel</code> to the acceleration components along each axis and <code>pitch</code> and <code>yaw</code> to the target angles.
+The Y-axis tilt multicopter controller uses these values to calculate the target roll angle and thrust components along the body X and Z axes.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3033,6 +3226,10 @@ float64 pitch                # Target pitch angle [rad]
 float64 yaw                  # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandpos_vel_acc-tobas_command_msgsposvelacc">command/pos_vel_acc (tobas_command_msgs/PosVelAcc)<a class="headerlink" href="#commandpos_vel_acc-tobas_command_msgsposvelacc" title="Permanent link">&para;</a></h4>
+<p>Command position [m], velocity [m/s], and acceleration [m/s²] together in the global frame.
+To follow a trajectory, set <code>pos</code>, <code>vel</code>, and <code>acc</code> to the position, velocity, and acceleration at the same point in time.
+The controller adjusts <code>acc</code> based on the position and velocity errors.
+Command rotation separately with <code>command/angle</code> or <code>command/rate</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3052,12 +3249,15 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
 </code></pre></div>
 <h4 id="commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw">command/pos_vel_acc_yaw (tobas_command_msgs/PosVelAccYaw)<a class="headerlink" href="#commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw" title="Permanent link">&para;</a></h4>
+<p>Command position [m], velocity [m/s], and acceleration [m/s²] in the global frame together with yaw [rad].
+Set <code>pos</code>, <code>vel</code>, and <code>acc</code> to the target values along the trajectory and <code>yaw</code> to the desired heading.
+To turn in place, hold <code>pos</code> constant, set all components of <code>vel</code> and <code>acc</code> to <code>0</code>, and vary <code>yaw</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3077,13 +3277,16 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
 float64 yaw                # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw">command/pos_vel_acc_pitch_yaw (tobas_command_msgs/PosVelAccPitchYaw)<a class="headerlink" href="#commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw" title="Permanent link">&para;</a></h4>
+<p>Command position [m], velocity [m/s], and acceleration [m/s²] in the global frame together with pitch and yaw [rad].
+Set <code>pos</code>, <code>vel</code>, and <code>acc</code> to the target values along the trajectory and <code>pitch</code> and <code>yaw</code> to the target angles.
+For example, to move a Y-axis tilt multicopter while keeping its pitch and heading constant, update the trajectory while holding <code>pitch</code> and <code>yaw</code> fixed.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3103,7 +3306,7 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
@@ -3111,6 +3314,9 @@ float64 pitch              # Target pitch angle [rad]
 float64 yaw                # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch">command/speed_roll_delta_pitch (tobas_command_msgs/SpeedRollDeltaPitch)<a class="headerlink" href="#commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch" title="Permanent link">&para;</a></h4>
+<p>For a fixed-wing aircraft, set <code>speed</code> to the target speed [m/s] and <code>roll</code> to the target roll angle [rad].
+The <code>delta_pitch</code> field specifies the pitch offset [rad] from the trim attitude.
+Set it to <code>0</code> to command the trim pitch angle.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3127,7 +3333,11 @@ float64 roll         # [rad]
 float64 delta_pitch  # [rad]
 </code></pre></div>
 <h4 id="commandjoint_positions-tobas_msgsjointcommandarray">command/joint_positions (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_positions-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>Joint position commands.</p>
+<p>Choose <code>command/joint_positions</code>, <code>command/joint_velocities</code>, or <code>command/joint_efforts</code> according to the joint's control mode.
+The standard joint driver on real hardware supports only position commands.</p>
+<p>Use this topic to set target positions for position-controlled joints.
+For each entry in <code>commands</code>, set <code>name</code> to the joint name and <code>data</code> to the angle [rad] for a revolute joint or displacement [m] for a prismatic joint.
+To command multiple joints at once, add one entry per joint.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3138,7 +3348,9 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h4 id="commandjoint_velocities-tobas_msgsjointcommandarray">command/joint_velocities (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_velocities-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>Joint velocity commands.</p>
+<p>Use this topic to set target velocities for velocity-controlled joints in Gazebo.
+For each entry in <code>commands</code>, set <code>name</code> to the joint name and <code>data</code> to the angular velocity [rad/s] for a revolute joint or linear velocity [m/s] for a prismatic joint.
+For example, set <code>data</code> to 2π rad/s to rotate a revolute joint in the positive direction at one revolution per second.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3149,7 +3361,9 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h4 id="commandjoint_efforts-tobas_msgsjointcommandarray">command/joint_efforts (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_efforts-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>Joint effort commands.</p>
+<p>Use this topic to apply torque or force to joints in Gazebo.
+For each entry in <code>commands</code>, set <code>name</code> to the joint name and <code>data</code> to the torque [N·m] for a revolute joint or force [N] for a prismatic joint.
+To see how the joint responds, check <code>position</code> and <code>velocity</code> in the entry with the same <code>name</code> on <code>joint_states_2</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3160,9 +3374,11 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h3 id="gazebo"><strong>Gazebo</strong><a class="headerlink" href="#gazebo" title="Permanent link">&para;</a></h3>
-<p>These topics are used only in Gazebo simulation.</p>
+<p>These topics are available only in Gazebo simulations.</p>
 <h4 id="gazeboground_truthbattery-tobas_msgsbattery">gazebo/ground_truth/battery (tobas_msgs/Battery)<a class="headerlink" href="#gazeboground_truthbattery-tobas_msgsbattery" title="Permanent link">&para;</a></h4>
-<p>Ground-truth battery state.</p>
+<p>This topic reports the ground-truth terminal voltage [V] and current [A] from Gazebo's battery model.
+The <code>current</code> field gives the total current drawn by all rotors, and <code>voltage</code> accounts for the voltage drop across the battery's internal resistance.
+Compare these values with <code>battery</code> to see how measurement noise affects the readings.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3172,7 +3388,10 @@ float64 voltage  # [V]
 float64 current  # [A]
 </code></pre></div>
 <h4 id="gazeboground_truthodom-tobas_msgsodometrywithcovariancestamped">gazebo/ground_truth/odom (tobas_msgs/OdometryWithCovarianceStamped)<a class="headerlink" href="#gazeboground_truthodom-tobas_msgsodometrywithcovariancestamped" title="Permanent link">&para;</a></h4>
-<p>Ground-truth position, velocity, and acceleration relative to the startup position.</p>
+<p>This topic reports the aircraft's ground-truth pose, linear and angular velocities, and linear and angular accelerations in Gazebo.
+The pose uses the Gazebo world frame, while velocities and accelerations use the body frame.
+All covariance matrix elements are <code>0</code>.
+To evaluate estimation errors, align the timestamps and frame origins with those of <code>odom</code>, then compare the corresponding fields.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3215,7 +3434,9 @@ tobas_msgs/OdometryWithCovariance odom
         float64[9] data
 </code></pre></div>
 <h4 id="gazeboground_truthwind-tobas_msgswind">gazebo/ground_truth/wind (tobas_msgs/Wind)<a class="headerlink" href="#gazeboground_truthwind-tobas_msgswind" title="Permanent link">&para;</a></h4>
-<p>Ground-truth wind velocity in the global coordinate frame.</p>
+<p>This topic reports the ground-truth wind velocity from Gazebo's wind model.
+The <code>vel.x</code>, <code>vel.y</code>, and <code>vel.z</code> fields give the wind velocity components [m/s] along the global axes.
+Gusts and turbulence can cause the instantaneous wind speed to differ from the mean speed returned by <code>gazebo/get_wind_parameters</code>.</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3227,24 +3448,36 @@ tobas_kdl_msgs/Vector vel  # [m/s]
     float64 z
 </code></pre></div>
 <h2 id="services"><strong>Services</strong><a class="headerlink" href="#services" title="Permanent link">&para;</a></h2>
+<p>Each service definition lists the request fields above <code>---</code> and the response fields below it.</p>
 <hr />
 <h3 id="common_1"><strong>Common</strong><a class="headerlink" href="#common_1" title="Permanent link">&para;</a></h3>
-<p>These services are available on both real hardware and in simulation.</p>
+<p>These services are available on real hardware and in simulation.</p>
 <h4 id="set_arm-tobas_msgssetarm">set_arm (tobas_msgs/SetArm)<a class="headerlink" href="#set_arm-tobas_msgssetarm" title="Permanent link">&para;</a></h4>
-<p>Change the armed state of all rotors.</p>
+<p>Use this service to arm or disarm all rotors.
+Set <code>arming</code> to <code>true</code> to request arming or <code>false</code> to request disarming.
+The controller rejects arming requests if it has not received the vehicle health status or if a pre-arm check fails.
+Check <code>success</code> in the response and read <code>message</code> for the reason if the request fails.
+Confirm the resulting state on the <code>arming</code> topic.</p>
 <div class="highlight"><pre><span></span><code>bool arming
 ---
 bool success
 string message
 </code></pre></div>
 <h3 id="gazebo_1"><strong>Gazebo</strong><a class="headerlink" href="#gazebo_1" title="Permanent link">&para;</a></h3>
-<p>These services are used only in Gazebo simulation.</p>
+<p>These services are available only in Gazebo simulations.</p>
 <h4 id="gazebocharge_battery-std_srvsempty">gazebo/charge_battery (std_srvs/Empty)<a class="headerlink" href="#gazebocharge_battery-std_srvsempty" title="Permanent link">&para;</a></h4>
-<p>Fully charge the battery.</p>
+<p>This service restores the simulated battery to full charge.
+The request and response have no fields.
+After the call, check <code>voltage</code> on <code>gazebo/ground_truth/battery</code> for the terminal voltage.
+Current flowing through the battery's internal resistance causes a voltage drop even at full charge.</p>
 <div class="highlight"><pre><span></span><code>---
 </code></pre></div>
 <h4 id="gazeboget_wind_parameters-tobas_gazebo_msgsgetwindparams">gazebo/get_wind_parameters (tobas_gazebo_msgs/GetWindParams)<a class="headerlink" href="#gazeboget_wind_parameters-tobas_gazebo_msgsgetwindparams" title="Permanent link">&para;</a></h4>
-<p>Get the parameters used to generate wind in the simulation.</p>
+<p>This service returns the current settings of Gazebo's wind model.
+The <code>params.mean_speed</code> field gives the mean wind speed [m/s], and <code>params.direction</code> gives the direction the wind blows toward [rad].
+In the world frame, <code>0</code> points along the positive X axis and π/2 rad points along the positive Y axis.</p>
+<p>The <code>gust_speed_factor</code> field gives the maximum increase in wind speed as a fraction of the mean speed.
+The <code>gust_duration</code> field gives the duration of each gust [s], and <code>gust_interval</code> gives the time [s] from the end of one gust to the start of the next.</p>
 <div class="highlight"><pre><span></span><code>---
 tobas_gazebo_msgs/WindParams params
     float64 mean_speed         # [m/s]
@@ -3254,7 +3487,11 @@ tobas_gazebo_msgs/WindParams params
     float64 gust_interval      # [s]
 </code></pre></div>
 <h4 id="gazeboset_wind_parameters-tobas_gazebo_msgssetwindparams">gazebo/set_wind_parameters (tobas_gazebo_msgs/SetWindParams)<a class="headerlink" href="#gazeboset_wind_parameters-tobas_gazebo_msgssetwindparams" title="Permanent link">&para;</a></h4>
-<p>Set the parameters used to generate wind in the simulation.</p>
+<p>Use this service to change the mean wind speed, direction, and gust settings in Gazebo.
+Set <code>params.mean_speed</code> to a nonnegative speed [m/s] and <code>params.direction</code> to the direction the wind blows toward [rad].
+For example, with a mean speed of 4 m/s and a <code>gust_speed_factor</code> of <code>0.5</code>, a gust adds up to 2 m/s.
+For <code>gust_speed_factor</code>, <code>gust_duration</code>, and <code>gust_interval</code>, a value of zero or less leaves that setting unchanged.
+Check <code>params</code> in the response to see which values took effect.</p>
 <div class="highlight"><pre><span></span><code>tobas_gazebo_msgs/WindParams params
     float64 mean_speed         # [m/s]
     float64 direction          # [rad]
@@ -3271,14 +3508,20 @@ tobas_gazebo_msgs/WindParams params
     float64 gust_interval      # [s]
 </code></pre></div>
 <h4 id="gazeboget_tether_parameters-tobas_gazebo_msgsgettetherparams">gazebo/get_tether_parameters (tobas_gazebo_msgs/GetTetherParams)<a class="headerlink" href="#gazeboget_tether_parameters-tobas_gazebo_msgsgettetherparams" title="Permanent link">&para;</a></h4>
-<p>Get tether station parameters.</p>
+<p>This service returns the settings of Gazebo's tether station.
+The <code>params.maximum_length</code> field gives the maximum cable length [m].
+The station applies the tension [N] specified by <code>params.tension</code> while the cable length is within this limit.
+Beyond the limit, tension depends on how far and how quickly the cable stretches.</p>
 <div class="highlight"><pre><span></span><code>---
 tobas_gazebo_msgs/TetherParams params
     float64 tension         # [N]
     float64 maximum_length  # [m]
 </code></pre></div>
 <h4 id="gazeboset_tether_parameters-tobas_gazebo_msgssettetherparams">gazebo/set_tether_parameters (tobas_gazebo_msgs/SetTetherParams)<a class="headerlink" href="#gazeboset_tether_parameters-tobas_gazebo_msgssettetherparams" title="Permanent link">&para;</a></h4>
-<p>Set tether station parameters.</p>
+<p>Use this service to change the tension and maximum cable length at Gazebo's tether station.
+Set <code>params.tension</code> to a nonnegative tension [N] and <code>params.maximum_length</code> to a positive length [m].
+If the tension is valid but the maximum length is invalid, the station updates only the tension and returns <code>false</code> in <code>success</code>.
+Check both values in the response's <code>params</code> field even when the request fails.</p>
 <div class="highlight"><pre><span></span><code>tobas_gazebo_msgs/TetherParams params
     float64 tension         # [N]
     float64 maximum_length  # [m]
@@ -3289,7 +3532,12 @@ tobas_gazebo_msgs/TetherParams params
     float64 maximum_length  # [m]
 </code></pre></div>
 <h4 id="gazeboattach_suspended_load-tobas_gazebo_msgsattachsuspendedload">gazebo/attach_suspended_load (tobas_gazebo_msgs/AttachSuspendedLoad)<a class="headerlink" href="#gazeboattach_suspended_load-tobas_gazebo_msgsattachsuspendedload" title="Permanent link">&para;</a></h4>
-<p>Attach a suspended payload.</p>
+<p>This service creates a box-shaped payload in Gazebo and suspends it from the aircraft by a cable.
+Set <code>attachment_point</code> to the cable attachment position in the body frame [m].
+Set <code>load_sx</code>, <code>load_sy</code>, and <code>load_sz</code> to the dimensions [m] along the payload's X, Y, and Z axes, respectively, and <code>load_mass</code> to its mass [kg].</p>
+<p>Specify the cable length [m] in <code>cable_length</code>, Young's modulus [Pa] in <code>cable_young_modulus</code>, and cross-sectional area [m²] in <code>cable_cross_sectional_area</code>.
+The payload dimensions, mass, and all three cable parameters must be positive.
+If a payload is already attached, call <code>gazebo/detach_suspended_load</code> before attaching another one.</p>
 <div class="highlight"><pre><span></span><code>geometry_msgs/Vector3 attachment_point  # [m] Attachment point on the aircraft wrt. the local frame
     float64 x
     float64 y
@@ -3306,24 +3554,72 @@ bool success
 string message
 </code></pre></div>
 <h4 id="gazebodetach_suspended_load-tobas_gazebo_msgsdetachsuspendedload">gazebo/detach_suspended_load (tobas_gazebo_msgs/DetachSuspendedLoad)<a class="headerlink" href="#gazebodetach_suspended_load-tobas_gazebo_msgsdetachsuspendedload" title="Permanent link">&para;</a></h4>
-<p>Detach a suspended payload.</p>
+<p>This service detaches the suspended payload from the aircraft in Gazebo.
+The request has no fields.
+On success, the cable disappears and no longer exerts tension on the aircraft or payload.
+The detached payload remains in the simulation.
+If the request fails, check <code>message</code> in the response for the reason.</p>
 <div class="highlight"><pre><span></span><code>---
 bool success
 string message
 </code></pre></div>
 <h4 id="gazebobreak_rotorrotor_link_name-std_srvstrigger">gazebo/break_rotor/${rotor_link_name} (std_srvs/Trigger)<a class="headerlink" href="#gazebobreak_rotorrotor_link_name-std_srvstrigger" title="Permanent link">&para;</a></h4>
-<p>Force the motors to stop.</p>
+<p>This service simulates a failure of the specified electric rotor in Gazebo by setting the motor's throttle command to zero.
+Replace <code>${rotor_link_name}</code> with the rotor's link name.
+You can find it in the <code>link_name</code> field of the corresponding entry in <code>rotor_states</code>.
+The service returns <code>true</code> in <code>success</code> even if the rotor has already failed.
+Check <code>message</code> to see whether the rotor had already failed before the call.</p>
 <div class="highlight"><pre><span></span><code>---
 bool success   # indicate successful run of triggered service
 string message # informational, e.g. for error messages
 </code></pre></div>
 <h2 id="actions"><strong>Actions</strong><a class="headerlink" href="#actions" title="Permanent link">&para;</a></h2>
+<p>Each action definition lists the goal, result, and feedback fields in that order, separated by <code>---</code>.</p>
 <hr />
 <h3 id="common_2"><strong>Common</strong><a class="headerlink" href="#common_2" title="Permanent link">&para;</a></h3>
-<p>These actions are available on both real hardware and in simulation.</p>
+<p>These actions are available on real hardware and in simulation.</p>
 <h4 id="execute_mission-tobas_mission_msgsexecutemission">execute_mission (tobas_mission_msgs/ExecuteMission)<a class="headerlink" href="#execute_mission-tobas_mission_msgsexecutemission" title="Permanent link">&para;</a></h4>
-<p>Execute a sequence of missions.
-See <code>tobas_mission_items</code> for details of each command.</p>
+<p>This action executes the entries in <code>mission.items</code> in order.
+For each item, set <code>type</code> to the operation, such as takeoff, waypoint navigation, or landing.
+Serialize the parameters for that operation into the byte array <code>data</code>.
+See <code>tobas_mission_items</code> for the item types and parameter definitions.</p>
+<p>Set <code>priority.data</code> in the goal to <code>NORMAL</code> for a regular mission or <code>DEFENSIVE</code> for a defensive mission.
+The action server rejects a new goal if manual control is enabled or if the new mission has a lower priority than the current one.</p>
+<p>The feedback field <code>current_command_index</code> identifies the active item, and the result field <code>last_command_index</code> identifies the last item processed.
+Both indices start at <code>0</code> for the first entry in <code>mission.items</code>.
+When the controller processes consecutive waypoints as a group, the feedback identifies the first waypoint in the group and the result identifies the last.</p>
+<p>Check the final action status to determine whether the mission succeeded, was canceled, or was aborted.
+For an aborted mission, inspect <code>error_code.data</code> and <code>error_message</code> for the reason.</p>
+<table>
+<thead>
+<tr>
+<th><code>error_code.data</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NO_ERROR</code></td>
+<td>No error occurred.</td>
+</tr>
+<tr>
+<td><code>MISSION_SUPERSEDED</code></td>
+<td>A new mission replaced the current mission.</td>
+</tr>
+<tr>
+<td><code>MANUAL_OVERRIDE</code></td>
+<td>The aircraft switched to manual control.</td>
+</tr>
+<tr>
+<td><code>ACCEPTANCE_TIMEOUT</code></td>
+<td>The aircraft failed to meet the waypoint or takeoff altitude acceptance criteria within the time limit.</td>
+</tr>
+<tr>
+<td><code>OTHER_ERROR</code></td>
+<td>Another error occurred.</td>
+</tr>
+</tbody>
+</table>
 <div class="highlight"><pre><span></span><code># Goal
 tobas_mission_msgs/Mission mission
     tobas_mission_msgs/MissionItem[] items
@@ -3352,7 +3648,6 @@ uint32 last_command_index
 # Feedback
 uint32 current_command_index
 </code></pre></div>
-<!-- TODO: Mission command details -->
 
 
 

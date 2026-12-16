@@ -981,6 +981,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arming-tobas_msgsarming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2054,6 +2065,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arming-tobas_msgsarming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2581,18 +2603,23 @@
 
 
 <h1 id="ros-api">ROS API<a class="headerlink" href="#ros-api" title="Permanent link">&para;</a></h1>
-<p>全ての API を網羅してはおらず，主要なものについてのみ記載しています．
-詳しくは実行時に<code>$ ros2 topic list</code>等でご確認ください．
-<code>remote_interface</code>名前空間内の API を使うと，外部端末から FC と通信することもできます．</p>
+<p>Tobas が提供する主要なトピック，サービス，アクションを説明します．
+利用できる API は機体の構成や起動するノードによって異なります．
+実行時に<code>ros2 topic list</code>，<code>ros2 service list</code>，<code>ros2 action list</code>で確認してください．
+外部端末から FC と通信する場合は，<code>remote_interface</code>名前空間で公開されている API を使用します．</p>
 <h2 id="_1"><strong>トピック</strong><a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
-<!-- tobas_constants/ros_interfaces.hppの内容 -->
-<!-- tobas_gazebo_common/constants.hppの内容 -->
+<!-- tobas_constants/ros_interface.hpp，tobas_gazebo_common/constants.hpp を参照． -->
 
+<p>外部で測定した位置・姿勢を状態推定器に入力する場合は <a href="#external_pose-tobas_kdl_msgsframewithcovariancestamped"><code>external_pose</code></a>，
+機体に目標位置や姿勢を指令する場合は <a href="#command">Command</a> を参照してください．</p>
 <hr />
 <h3 id="common"><strong>Common</strong><a class="headerlink" href="#common" title="Permanent link">&para;</a></h3>
-<p>実機，シミュレーション両方で使用できるトピックです．</p>
+<p>実機とシミュレーションの両方で使用できるトピックです．</p>
 <h4 id="battery-tobas_msgsbattery">battery (tobas_msgs/Battery)<a class="headerlink" href="#battery-tobas_msgsbattery" title="Permanent link">&para;</a></h4>
-<p>バッテリーの状態．</p>
+<p>バッテリーの端子電圧 [V] を<code>voltage</code>，電流 [A] を<code>current</code>に格納して配信します．
+同じメッセージの電圧と電流を掛け合わせると，測定時点の電力 [W] を求められます．
+Gazebo では測定ノイズを加えた値を配信します．
+真値との比較には<code>gazebo/ground_truth/battery</code>を使用します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2602,7 +2629,10 @@ float64 voltage  # [V]
 float64 current  # [A]
 </code></pre></div>
 <h4 id="engine_state-tobas_msgsenginestate">engine_state (tobas_msgs/EngineState)<a class="headerlink" href="#engine_state-tobas_msgsenginestate" title="Permanent link">&para;</a></h4>
-<p>エンジンの状態．</p>
+<p>エンジンの回転速度 [rad/s]，燃料残量 [L]，油温 [degC] を配信します．
+<code>speed</code>を毎分の回転数 [rpm] に換算するには，<code>speed</code>に 60 を掛けて 2π で割ります．
+<code>fuel_quantity</code>は燃料の体積，<code>oil_temperature</code>はエンジンオイルの温度を表します．
+Gazebo のエンジンモデルでは，燃料残量と油温は<code>NaN</code>になります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2613,7 +2643,9 @@ float64 fuel_quantity    # [L]
 float64 oil_temperature  # [degC]
 </code></pre></div>
 <h4 id="cpu-tobas_msgscpu">cpu (tobas_msgs/Cpu)<a class="headerlink" href="#cpu-tobas_msgscpu" title="Permanent link">&para;</a></h4>
-<p>CPU の状態．</p>
+<p>FC の CPU の動作周波数 [Hz]，温度 [degC]，負荷を配信します．
+<code>load</code>は CPU が処理に費やした時間の割合で，例えば<code>0.75</code>は使用率 75% を表します．
+実機では<code>temperature</code>と<code>load</code>にローパスフィルタを適用してから配信します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2624,7 +2656,10 @@ float64 temperature  # [degC]
 float64 load         # [-]
 </code></pre></div>
 <h4 id="sbus-tobas_msgssbus">sbus (tobas_msgs/Sbus)<a class="headerlink" href="#sbus-tobas_msgssbus" title="Permanent link">&para;</a></h4>
-<p>RC レシーバから取得した生の S.BUS メッセージ．</p>
+<p>RC レシーバから受信した S.BUS のチャンネル値と受信状態を配信します．
+<code>periods[0]</code>から<code>periods[15]</code>が CH1 から CH16 に対応し，<code>ch17</code>と<code>ch18</code>はオン・オフを表します．
+<code>frame_lost</code>はフレームの欠落，<code>failsafe</code>はレシーバのフェイルセーフ状態を示します．
+送信機の操作を操縦用の値に変換した結果は，<code>rc_input</code>で確認できます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2637,7 +2672,11 @@ bool frame_lost
 bool failsafe
 </code></pre></div>
 <h4 id="rc_input-tobas_msgsrcinput">rc_input (tobas_msgs/RCInput)<a class="headerlink" href="#rc_input-tobas_msgsrcinput" title="Permanent link">&para;</a></h4>
-<p>S.BUS を変換し，扱いやすくしたメッセージ．</p>
+<p>RC 入力を操縦用の値に変換して配信します．
+<code>ok</code>が<code>true</code>のとき，<code>roll</code>，<code>pitch</code>，<code>throttle</code>，<code>yaw</code>にはそれぞれ −1 から 1 の範囲に変換した操作量が入ります．
+<code>mode</code>と<code>sub_mode</code>は飛行モード，<code>enable</code>は手動操縦の有効・無効，<code>kill</code>はキルスイッチ，<code>gpsw</code>は汎用スイッチの状態を表します．
+S.BUS のフレームが欠落すると，<code>ok</code>が<code>false</code>になります．
+<code>ok</code>が<code>false</code>のときは，操作量やスイッチの値を使用しないでください．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2656,7 +2695,9 @@ bool kill         # CH8: Kill Switch
 bool[8] gpsw      # CH9-16: General Purpose Switch
 </code></pre></div>
 <h4 id="imu_raw-tobas_msgsimu">imu_raw (tobas_msgs/Imu)<a class="headerlink" href="#imu_raw-tobas_msgsimu" title="Permanent link">&para;</a></h4>
-<p>フィルタリング前の IMU．</p>
+<p>IMU の測定値をフィルタリング前に機体座標系で配信します．
+<code>accel</code>は加速度 [m/s^2]，<code>gyro</code>は角速度 [rad/s]，<code>dgyro</code>は角速度の時間変化から求めた角加速度 [rad/s^2] です．
+状態推定器は<code>accel</code>と<code>gyro</code>を使って機体の状態を更新します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2676,7 +2717,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
     float64 z
 </code></pre></div>
 <h4 id="imu_filtered-tobas_msgsimu">imu_filtered (tobas_msgs/Imu)<a class="headerlink" href="#imu_filtered-tobas_msgsimu" title="Permanent link">&para;</a></h4>
-<p>フィルタリング後の IMU．</p>
+<p>フィルタリング後の加速度，角速度，角加速度を<code>imu_raw</code>と同じ形式で配信します．
+例えば，ロータの振動による影響を調べるには，<code>header.stamp</code>を基準に<code>imu_raw</code>と時刻を合わせて，同じ軸の<code>accel</code>や<code>gyro</code>を比較します．
+状態推定器は<code>dgyro</code>を<code>odom</code>の角加速度に使用します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2696,7 +2739,9 @@ tobas_kdl_msgs/Vector dgyro  # [rad/s^2]
     float64 z
 </code></pre></div>
 <h4 id="magnetic_field-tobas_msgsmagneticfield">magnetic_field (tobas_msgs/MagneticField)<a class="headerlink" href="#magnetic_field-tobas_msgsmagneticfield" title="Permanent link">&para;</a></h4>
-<p>3 軸の地磁気．</p>
+<p>磁気センサで測定した 3 軸の磁場ベクトルを配信します．
+<code>mag.x</code>，<code>mag.y</code>，<code>mag.z</code>は機体座標系の各軸に沿った無次元の成分です．
+実機では，キャリブレーションで求めたハードアイアンとソフトアイアンの補正を適用した値を配信します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2708,7 +2753,9 @@ tobas_kdl_msgs/Vector mag  # [-]
     float64 z
 </code></pre></div>
 <h4 id="air_pressure-tobas_msgsfluidpressure">air_pressure (tobas_msgs/FluidPressure)<a class="headerlink" href="#air_pressure-tobas_msgsfluidpressure" title="Permanent link">&para;</a></h4>
-<p>大気圧．</p>
+<p>気圧センサで測定した大気圧 [Pa] を<code>pressure</code>に格納して配信します．
+気圧を hPa で表示するには，<code>pressure</code>を 100 で割ります．
+気圧センサを使用する設定では，状態推定器は初期化時の平均気圧を高度の基準にします．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2717,7 +2764,12 @@ tobas_kdl_msgs/Vector mag  # [-]
 float64 pressure  # [Pa]
 </code></pre></div>
 <h4 id="gnss-tobas_msgsgnss">gnss (tobas_msgs/Gnss)<a class="headerlink" href="#gnss-tobas_msgsgnss" title="Permanent link">&para;</a></h4>
-<p>GNSS から取得した位置と速度．</p>
+<p>GNSS による位置・速度の測定値と測位状態を配信します．
+<code>fix_type</code>は測位種別，<code>num_satellites_used</code>は測位に使用した衛星数です．
+状態推定器は<code>fix_type</code>が<code>FIX_3D</code>のときに GNSS の測定値を使用します．</p>
+<p><code>latitude</code>と<code>longitude</code>は緯度・経度 [deg]，<code>height_wgs84</code>は WGS 84 楕円体からの高さ [m]，<code>height_msl</code>は平均海面からの高さ [m] です．
+<code>ground_speed</code>は ENU 座標系での対地速度 [m/s] で，<code>x</code>，<code>y</code>，<code>z</code>はそれぞれ東，北，上向きの成分です．
+<code>position_covariance</code>と<code>velocity_covariance</code>には，位置と速度の測定誤差の共分散行列が入ります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2753,7 +2805,9 @@ tobas_eigen_msgs/Matrix3d velocity_covariance  # Ground-velocity covariance [m^2
 uint8 num_satellites_used  # Satellites used in the navigation solution
 </code></pre></div>
 <h4 id="rotor_states-tobas_msgsrotorstatearray">rotor_states (tobas_msgs/RotorStateArray)<a class="headerlink" href="#rotor_states-tobas_msgsrotorstatearray" title="Permanent link">&para;</a></h4>
-<p>各ロータの状態．</p>
+<p>各ロータの回転速度 [rad/s]，推力 [N]，通信状態を<code>states</code>にまとめて配信します．
+確認したいロータのリンク名と<code>link_name</code>が一致する要素を参照します．
+<code>status</code>が<code>NO_ERROR</code>なら正常で，<code>COMMUNICATION_FAILURE</code>なら通信に失敗しています．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2768,7 +2822,33 @@ tobas_msgs/RotorState[] states
     uint8 COMMUNICATION_FAILURE = 1
 </code></pre></div>
 <h4 id="joint_states_2-tobas_msgsjointstatearray">joint_states_2 (tobas_msgs/JointStateArray)<a class="headerlink" href="#joint_states_2-tobas_msgsjointstatearray" title="Permanent link">&para;</a></h4>
-<p>可動ジョイントの状態．</p>
+<p>可動ジョイントの状態を<code>states</code>にまとめて配信します．
+各要素の<code>name</code>でジョイントを識別し，<code>position</code>，<code>velocity</code>，<code>effort</code>で状態を確認します．</p>
+<table>
+<thead>
+<tr>
+<th>ジョイント</th>
+<th><code>position</code></th>
+<th><code>velocity</code></th>
+<th><code>effort</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>回転</td>
+<td>角度 [rad]</td>
+<td>角速度 [rad/s]</td>
+<td>トルク [N·m]</td>
+</tr>
+<tr>
+<td>直動</td>
+<td>変位 [m]</td>
+<td>速度 [m/s]</td>
+<td>力 [N]</td>
+</tr>
+</tbody>
+</table>
+<p>実機で PWM 駆動のジョイントに位置を指令した場合は，<code>position</code>に位置指令値が入り，<code>velocity</code>と<code>effort</code>は<code>NaN</code>になります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2781,7 +2861,11 @@ tobas_msgs/JointState[] states
     float64 effort
 </code></pre></div>
 <h4 id="odom-tobas_msgsodometrywithcovariancestamped">odom (tobas_msgs/OdometryWithCovarianceStamped)<a class="headerlink" href="#odom-tobas_msgsodometrywithcovariancestamped" title="Permanent link">&para;</a></h4>
-<p>状態推定器によって推定された，起動位置に対する位置，速度，加速度．</p>
+<p>状態推定器が推定した機体の位置・姿勢，並進速度・角速度，並進加速度・角加速度を配信します．
+<code>odom.odom.frame.trans</code>はグローバル座標系での機体原点の位置 [m]，<code>odom.odom.frame.rot.data</code>は機体座標系からグローバル座標系への回転行列です．
+<code>odom.odom.twist</code>と<code>odom.odom.accel</code>は機体座標系で表し，<code>linear</code>に並進成分，<code>angular</code>に回転成分が入ります．</p>
+<p>位置，姿勢，並進速度，角速度の推定誤差には，それぞれ 3 × 3 の共分散行列が対応します．
+各行列の<code>data[0]</code>，<code>data[4]</code>，<code>data[8]</code>は，それぞれ X，Y，Z 軸の成分の分散です．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2824,8 +2908,11 @@ tobas_msgs/OdometryWithCovariance odom
         float64[9] data
 </code></pre></div>
 <h4 id="trajectory_setpoint-tobas_msgsodometrystamped">trajectory_setpoint (tobas_msgs/OdometryStamped)<a class="headerlink" href="#trajectory_setpoint-tobas_msgsodometrystamped" title="Permanent link">&para;</a></h4>
-<p>制御器の現在の設定値．
-制御されていない値（例: 姿勢制御モードにおける位置速度）には NaN が入る．</p>
+<p>制御器が現在追従している位置・姿勢，速度，加速度の目標値を配信します．
+<code>odom.frame</code>はグローバル座標系，<code>odom.twist</code>と<code>odom.accel</code>は機体座標系で表します．
+位置の追従誤差を調べるには，このトピックの<code>odom.frame.trans</code>と<code>odom</code>トピックの<code>odom.odom.frame.trans</code>を同じ時刻で比較します．
+制御対象外の成分には<code>NaN</code>が入ります．
+例えば，姿勢とスロットルを指令しているときは，目標位置と目標並進速度が<code>NaN</code>になります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2858,8 +2945,37 @@ tobas_msgs/Odometry odom
             float64 y
             float64 z
 </code></pre></div>
+<h4 id="external_pose-tobas_kdl_msgsframewithcovariancestamped">external_pose (tobas_kdl_msgs/FrameWithCovarianceStamped)<a class="headerlink" href="#external_pose-tobas_kdl_msgsframewithcovariancestamped" title="Permanent link">&para;</a></h4>
+<p>モーションキャプチャなどで測定した機体の位置・姿勢を状態推定器に入力します．
+外部端末からは<code>remote_interface/external_pose</code>に配信します．</p>
+<p>Setup Assistant の<code>State Estimator</code>で<code>Use GNSS</code>を無効にし，<code>Use External Pose</code>を有効にします．
+外部計測システムの方位を基準にする場合は，コンパス（<code>Use Magnetometer</code>）も無効にすることを推奨します．
+GNSS が無効な場合，状態推定器は初期姿勢のヨー角を 0 として地磁気の基準を設定します．
+この方位基準が外部計測システムの方位基準と異なると，コンパスと<code>external_pose</code>によるヨー角の補正が競合します．</p>
+<p><code>header.stamp</code>には測定時刻を設定します．
+<code>frame.frame.trans</code>にはグローバル座標系での IMU の位置 [m] を，<code>frame.frame.rot.data</code>には機体座標系からグローバル座標系への回転行列を設定します．
+<code>frame.covariance.data</code>には位置誤差 [m] の 3 成分，姿勢誤差 [rad] の 3 成分の順で構成した 6 × 6 の共分散行列を設定します．
+回転行列と共分散行列の要素は行優先で格納します．</p>
+<div class="highlight"><pre><span></span><code>std_msgs/Header header
+    builtin_interfaces/Time stamp
+        int32 sec
+        uint32 nanosec
+    string frame_id
+tobas_kdl_msgs/FrameWithCovariance frame
+    tobas_kdl_msgs/Frame frame
+        tobas_kdl_msgs/Vector trans
+            float64 x
+            float64 y
+            float64 z
+        tobas_kdl_msgs/Rotation rot
+            float64[9] data
+    tobas_eigen_msgs/Matrix6d covariance
+        float64[36] data
+</code></pre></div>
 <h4 id="arming-tobas_msgsarming">arming (tobas_msgs/Arming)<a class="headerlink" href="#arming-tobas_msgsarming" title="Permanent link">&para;</a></h4>
-<p>全てのロータがアームされているか否か．</p>
+<p>ロータの現在のアーム状態を配信します．
+<code>data</code>が<code>true</code>ならアーム状態，<code>false</code>ならディスアーム状態です．
+<code>set_arm</code>で状態の変更を要求した後や，自動ディスアームが働いたときに，このトピックで現在の状態を確認できます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2868,9 +2984,57 @@ tobas_msgs/Odometry odom
 bool data
 </code></pre></div>
 <h3 id="command"><strong>Command</strong><a class="headerlink" href="#command" title="Permanent link">&para;</a></h3>
-<p>ユーザは FC 内部からこれらのトピックを発行することでドローンを操作することができます．
-受け付けるコマンドは機体フレームの型と飛行モードによって決まるため，ROS 2 の CLI でご確認ください．</p>
+<p>FC 内部から指令トピックに目標値を配信すると，機体の動きを制御できます．
+機体の制御器が購読するトピックは，Setup Assistant の機体タイプによって異なります．
+利用できる指令は飛行モードにも依存します．
+実行時には<code>ros2 topic info</code>で対象トピックの購読状況を確認できます．
+次の表ではトピック名の先頭の<code>command/</code>を省略しています．
+例えば，平面ロータ配置の機体に位置とヨー角を指令する場合は，<code>command/pos_vel_acc_yaw</code>を使用します．</p>
+<table>
+<thead>
+<tr>
+<th>機体タイプ</th>
+<th>指令対象</th>
+<th>トピック</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planar Multicopter</td>
+<td>並進と回転</td>
+<td><a href="#commandrate_throttle-tobas_command_msgsratethrottle"><code>rate_throttle</code></a>，<a href="#commandangle_throttle-tobas_command_msgsanglethrottle"><code>angle_throttle</code></a>，<a href="#commandaccel_yaw-tobas_command_msgsaccelyaw"><code>accel_yaw</code></a>，<a href="#commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw"><code>pos_vel_acc_yaw</code></a></td>
+</tr>
+<tr>
+<td>Y Axis Tilt Multicopter</td>
+<td>並進と回転</td>
+<td><a href="#commandrate_throttle_vector-tobas_command_msgsratethrottlevector"><code>rate_throttle_vector</code></a>，<a href="#commandangle_throttle_vector-tobas_command_msgsanglethrottlevector"><code>angle_throttle_vector</code></a>，<a href="#commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw"><code>accel_pitch_yaw</code></a>，<a href="#commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw"><code>pos_vel_acc_pitch_yaw</code></a></td>
+</tr>
+<tr>
+<td>Non-Planar Multicopter，Random Axis Tilt Multicopter</td>
+<td>並進</td>
+<td><a href="#commandaccel-tobas_command_msgsaccel"><code>accel</code></a>，<a href="#commandpos_vel_acc-tobas_command_msgsposvelacc"><code>pos_vel_acc</code></a></td>
+</tr>
+<tr>
+<td>Non-Planar Multicopter，Random Axis Tilt Multicopter</td>
+<td>回転</td>
+<td><a href="#commandrate-tobas_command_msgsrate"><code>rate</code></a>，<a href="#commandangle-tobas_command_msgsangle"><code>angle</code></a></td>
+</tr>
+<tr>
+<td>Fixed Wing</td>
+<td>速度と姿勢</td>
+<td><a href="#commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch"><code>speed_roll_delta_pitch</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>並進と回転を独立に制御する機体では，それぞれの行から 1 つずつ選んで組み合わせます．</p>
+<p><code>priority</code>を持つ指令では，<code>priority.data</code>に優先度を指定します．
+優先度は通常指令の<code>NORMAL</code>，防御的な指令の<code>DEFENSIVE</code>，手動指令の<code>MANUAL</code>の順に高くなります．
+制御器は，直前に受け付けた指令と同じか，それより高い優先度の指令を受け付けます．
+最後に指令を受け付けてから 500 ms を超えると，より低い優先度の指令も受け付けます．</p>
 <h4 id="commandrate-tobas_command_msgsrate">command/rate (tobas_command_msgs/Rate)<a class="headerlink" href="#commandrate-tobas_command_msgsrate" title="Permanent link">&para;</a></h4>
+<p>機体座標系の各軸まわりの目標角速度 [rad/s] を指令します．
+<code>rate.x</code>，<code>rate.y</code>，<code>rate.z</code>はそれぞれ X，Y，Z 軸まわりの角速度です．
+この指令を受け付けると，制御器は姿勢角の追従を終了し，指定した角速度に追従します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2888,6 +3052,9 @@ tobas_kdl_msgs/Vector rate  # Target angular velocity expressed in the local fra
     float64 z
 </code></pre></div>
 <h4 id="commandrate_throttle-tobas_command_msgsratethrottle">command/rate_throttle (tobas_command_msgs/RateThrottle)<a class="headerlink" href="#commandrate_throttle-tobas_command_msgsratethrottle" title="Permanent link">&para;</a></h4>
+<p>機体座標系の目標角速度 [rad/s] とスロットルを同時に指令します．
+<code>rate</code>に 3 軸まわりの角速度を，<code>throttle</code>に最大推力に対する目標推力の比率を 0 から 1 の範囲で指定します．
+例えば，<code>rate</code>の全成分を<code>0</code>にすると，各軸まわりの回転を止めることが目標になります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2906,6 +3073,10 @@ tobas_kdl_msgs/Vector rate  # Target angular velocity expressed in the local fra
 float64 throttle            # Target throttle [0, 1]
 </code></pre></div>
 <h4 id="commandrate_throttle_vector-tobas_command_msgsratethrottlevector">command/rate_throttle_vector (tobas_command_msgs/RateThrottleVector)<a class="headerlink" href="#commandrate_throttle_vector-tobas_command_msgsratethrottlevector" title="Permanent link">&para;</a></h4>
+<p>Y 軸チルト機で，機体の目標角速度と推力の大きさ・方向を同時に指令します．
+<code>rate</code>に機体座標系の目標角速度 [rad/s] を，<code>throttle</code>に 0 から 1 の値を指定します．
+<code>thrust_angle</code>は機体の Z 軸正方向を基準とした推力の角度 [rad] です．
+機体の X 軸正方向に推力を傾ける向きを正とします．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2925,6 +3096,9 @@ float64 throttle            # Target throttle [0, 1]
 float64 thrust_angle        # Target thrust angle [rad]
 </code></pre></div>
 <h4 id="commandangle-tobas_command_msgsangle">command/angle (tobas_command_msgs/Angle)<a class="headerlink" href="#commandangle-tobas_command_msgsangle" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系に対する目標姿勢をオイラー角 [rad] で指令します．
+<code>angle.roll</code>，<code>angle.pitch</code>，<code>angle.yaw</code>にそれぞれ目標ロール角，ピッチ角，ヨー角を指定します．
+例えば，並進軌道に沿って移動しながら機体の姿勢を一定に保つには，<code>command/pos_vel_acc</code>と組み合わせて使います．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2942,6 +3116,9 @@ tobas_kdl_msgs/Euler angle  # Target euler angles expressed in the global frame 
     float64 yaw    # [rad]
 </code></pre></div>
 <h4 id="commandangle_throttle-tobas_command_msgsanglethrottle">command/angle_throttle (tobas_command_msgs/AngleThrottle)<a class="headerlink" href="#commandangle_throttle-tobas_command_msgsanglethrottle" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系に対する目標姿勢とスロットルを同時に指令します．
+<code>angle</code>にロール・ピッチ・ヨー [rad] を，<code>throttle</code>に最大推力に対する目標推力の比率を 0 から 1 の範囲で指定します．
+ロール角またはピッチ角の絶対値が π/2 [rad] を超えると，制御器はこの指令を受け付けません．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2960,6 +3137,10 @@ tobas_kdl_msgs/Euler angle  # Target euler angles expressed in the global frame 
 float64 throttle            # Target throttle [0, 1]
 </code></pre></div>
 <h4 id="commandangle_throttle_vector-tobas_command_msgsanglethrottlevector">command/angle_throttle_vector (tobas_command_msgs/AngleThrottleVector)<a class="headerlink" href="#commandangle_throttle_vector-tobas_command_msgsanglethrottlevector" title="Permanent link">&para;</a></h4>
+<p>Y 軸チルト機で，目標姿勢と推力の大きさ・方向を同時に指令します．
+<code>angle</code>にグローバル座標系に対するロール・ピッチ・ヨー [rad] を，<code>throttle</code>に 0 から 1 の値を指定します．
+<code>thrust_angle</code>には機体の Z 軸正方向から X 軸正方向に向かう角度 [rad] を指定します．
+例えば，<code>angle</code>と<code>throttle</code>を一定にしたまま<code>thrust_angle</code>を変えると，機体に対する目標推力の向きだけを変えられます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2979,6 +3160,9 @@ float64 throttle            # Target throttle [0, 1]
 float64 thrust_angle        # Target thrust angle [rad]
 </code></pre></div>
 <h4 id="commandaccel-tobas_command_msgsaccel">command/accel (tobas_command_msgs/Accel)<a class="headerlink" href="#commandaccel-tobas_command_msgsaccel" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標並進加速度 [m/s^2] を<code>accel.x</code>，<code>accel.y</code>，<code>accel.z</code>に指定します．
+この指令を受け付けると，制御器は位置・速度の追従を終了し，指定した加速度を使用します．
+機体の回転は<code>command/angle</code>または<code>command/rate</code>で別途指令します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -2996,6 +3180,9 @@ tobas_kdl_msgs/Vector accel  # Target linear acceleration expressed in the globa
     float64 z
 </code></pre></div>
 <h4 id="commandaccel_yaw-tobas_command_msgsaccelyaw">command/accel_yaw (tobas_command_msgs/AccelYaw)<a class="headerlink" href="#commandaccel_yaw-tobas_command_msgsaccelyaw" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標並進加速度 [m/s^2] を<code>accel</code>に，目標ヨー角 [rad] を<code>yaw</code>に指定します．
+制御器は指定された加速度を実現するために，目標ロール角，ピッチ角，推力を計算します．
+機体の向きを保ったまま加速方向を変える場合は，<code>yaw</code>を一定にして<code>accel</code>を変更します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3014,6 +3201,9 @@ tobas_kdl_msgs/Vector accel  # Target linear acceleration expressed in the globa
 float64 yaw                  # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw">command/accel_pitch_yaw (tobas_command_msgs/AccelPitchYaw)<a class="headerlink" href="#commandaccel_pitch_yaw-tobas_command_msgsaccelpitchyaw" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標並進加速度 [m/s^2] と目標ピッチ角・ヨー角 [rad] を指令します．
+<code>accel</code>に各軸方向の加速度を，<code>pitch</code>と<code>yaw</code>にそれぞれの目標角度を指定します．
+Y 軸チルト機の制御器が，これらの値から目標ロール角と機体の X，Z 軸方向の推力を計算します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3033,6 +3223,10 @@ float64 pitch                # Target pitch angle [rad]
 float64 yaw                  # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandpos_vel_acc-tobas_command_msgsposvelacc">command/pos_vel_acc (tobas_command_msgs/PosVelAcc)<a class="headerlink" href="#commandpos_vel_acc-tobas_command_msgsposvelacc" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] をまとめて指令します．
+軌道に追従させる場合は，同じ時刻の軌道上の位置を<code>pos</code>に，そのときの速度を<code>vel</code>に，加速度を<code>acc</code>に指定します．
+制御器は位置と速度の偏差に応じて<code>acc</code>を補正します．
+機体の回転は<code>command/angle</code>または<code>command/rate</code>で別途指令します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3052,12 +3246,15 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
 </code></pre></div>
 <h4 id="commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw">command/pos_vel_acc_yaw (tobas_command_msgs/PosVelAccYaw)<a class="headerlink" href="#commandpos_vel_acc_yaw-tobas_command_msgsposvelaccyaw" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] と目標ヨー角 [rad] を指令します．
+<code>pos</code>，<code>vel</code>，<code>acc</code>に並進軌道の目標値を，<code>yaw</code>に機体の向きを指定します．
+例えば，一点にとどまって機体の向きを変える場合は，<code>pos</code>を固定し，<code>vel</code>と<code>acc</code>の各成分を<code>0</code>にして<code>yaw</code>を変化させます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3077,13 +3274,16 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
 float64 yaw                # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw">command/pos_vel_acc_pitch_yaw (tobas_command_msgs/PosVelAccPitchYaw)<a class="headerlink" href="#commandpos_vel_acc_pitch_yaw-tobas_command_msgsposvelaccpitchyaw" title="Permanent link">&para;</a></h4>
+<p>グローバル座標系での目標位置 [m]，速度 [m/s]，加速度 [m/s^2] と目標ピッチ角・ヨー角 [rad] を指令します．
+<code>pos</code>，<code>vel</code>，<code>acc</code>に並進軌道の目標値を，<code>pitch</code>と<code>yaw</code>に目標角度を指定します．
+例えば，Y 軸チルト機で機首の傾きと向きを保ちながら移動する場合は，<code>pitch</code>と<code>yaw</code>を一定にして並進軌道を更新します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3103,7 +3303,7 @@ tobas_kdl_msgs/Vector vel  # Target linear velocity expressed in the global fram
     float64 x
     float64 y
     float64 z
-tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s]
+tobas_kdl_msgs/Vector acc  # Target linear acceleration expressed in the global frame [m/s^2]
     float64 x
     float64 y
     float64 z
@@ -3111,6 +3311,9 @@ float64 pitch              # Target pitch angle [rad]
 float64 yaw                # Target yaw angle [rad]
 </code></pre></div>
 <h4 id="commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch">command/speed_roll_delta_pitch (tobas_command_msgs/SpeedRollDeltaPitch)<a class="headerlink" href="#commandspeed_roll_delta_pitch-tobas_command_msgsspeedrolldeltapitch" title="Permanent link">&para;</a></h4>
+<p>固定翼機の目標速度 [m/s]，ロール角 [rad]，トリム姿勢からのピッチ角の差分 [rad] を指令します．
+<code>speed</code>には目標速度を，<code>roll</code>には目標ロール角を指定します．
+<code>delta_pitch</code>はトリム時のピッチ角を基準とするため，<code>0</code>を指定するとトリム時のピッチ角が目標になります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3127,7 +3330,11 @@ float64 roll         # [rad]
 float64 delta_pitch  # [rad]
 </code></pre></div>
 <h4 id="commandjoint_positions-tobas_msgsjointcommandarray">command/joint_positions (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_positions-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>ジョイントに対する位置指令．</p>
+<p>ジョイントの制御方式に応じて，<code>command/joint_positions</code>，<code>command/joint_velocities</code>，<code>command/joint_efforts</code>を使い分けます．
+実機の標準ジョイントドライバは位置指令にのみ対応しています．</p>
+<p>位置制御を行うジョイントの目標位置を指令します．
+<code>commands</code>の各要素の<code>name</code>にジョイント名を，<code>data</code>に回転ジョイントの角度 [rad] または直動ジョイントの変位 [m] を指定します．
+複数のジョイントに同時に指令する場合は，ジョイントごとに要素を追加します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3138,7 +3345,9 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h4 id="commandjoint_velocities-tobas_msgsjointcommandarray">command/joint_velocities (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_velocities-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>ジョイントに対する速度指令．</p>
+<p>Gazebo で速度制御を行うジョイントの目標速度を指令します．
+<code>commands</code>の各要素の<code>name</code>にジョイント名を，<code>data</code>に回転ジョイントの角速度 [rad/s] または直動ジョイントの速度 [m/s] を指定します．
+例えば，回転ジョイントを正方向に毎秒 1 回転させる場合は，<code>data</code>に 2π [rad/s] を指定します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3149,7 +3358,9 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h4 id="commandjoint_efforts-tobas_msgsjointcommandarray">command/joint_efforts (tobas_msgs/JointCommandArray)<a class="headerlink" href="#commandjoint_efforts-tobas_msgsjointcommandarray" title="Permanent link">&para;</a></h4>
-<p>ジョイントに対する力指令．</p>
+<p>Gazebo でジョイントに加えるトルクまたは力を指令します．
+<code>commands</code>の各要素の<code>name</code>にジョイント名を，<code>data</code>に回転ジョイントのトルク [N·m] または直動ジョイントの力 [N] を指定します．
+指令に対するジョイントの動きは，<code>joint_states_2</code>の同じ<code>name</code>を持つ要素の<code>position</code>や<code>velocity</code>で確認できます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3160,9 +3371,11 @@ tobas_msgs/JointCommand[] commands
     float64 data
 </code></pre></div>
 <h3 id="gazebo"><strong>Gazebo</strong><a class="headerlink" href="#gazebo" title="Permanent link">&para;</a></h3>
-<p>Gazeboシミュレーション時にのみ使用されるトピックです．</p>
+<p>Gazebo でのシミュレーション時にのみ使用できるトピックです．</p>
 <h4 id="gazeboground_truthbattery-tobas_msgsbattery">gazebo/ground_truth/battery (tobas_msgs/Battery)<a class="headerlink" href="#gazeboground_truthbattery-tobas_msgsbattery" title="Permanent link">&para;</a></h4>
-<p>バッテリーの状態の真値．</p>
+<p>Gazebo のバッテリーモデルが計算した端子電圧 [V] と電流 [A] の真値を配信します．
+<code>current</code>は各ロータが消費する電流の合計で，<code>voltage</code>は内部抵抗による電圧降下を考慮した値です．
+<code>battery</code>と比較すると，測定ノイズが電圧や電流に与える影響を確認できます．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3172,7 +3385,10 @@ float64 voltage  # [V]
 float64 current  # [A]
 </code></pre></div>
 <h4 id="gazeboground_truthodom-tobas_msgsodometrywithcovariancestamped">gazebo/ground_truth/odom (tobas_msgs/OdometryWithCovarianceStamped)<a class="headerlink" href="#gazeboground_truthodom-tobas_msgsodometrywithcovariancestamped" title="Permanent link">&para;</a></h4>
-<p>起動位置に対する位置，速度，加速度の真値．</p>
+<p>Gazebo 上の機体の位置・姿勢，並進速度・角速度，並進加速度・角加速度の真値を配信します．
+位置・姿勢は Gazebo のワールド座標系，速度・加速度は機体座標系で表します．
+各共分散行列の要素はすべて<code>0</code>です．
+状態推定器の誤差を調べるには，<code>odom</code>と時刻や座標系の原点を合わせて，同じフィールドの値を比較します．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3215,7 +3431,9 @@ tobas_msgs/OdometryWithCovariance odom
         float64[9] data
 </code></pre></div>
 <h4 id="gazeboground_truthwind-tobas_msgswind">gazebo/ground_truth/wind (tobas_msgs/Wind)<a class="headerlink" href="#gazeboground_truthwind-tobas_msgswind" title="Permanent link">&para;</a></h4>
-<p>グローバル座標系における風速の真値．</p>
+<p>Gazebo の風モデルが生成した風速ベクトルの真値を配信します．
+<code>vel.x</code>，<code>vel.y</code>，<code>vel.z</code>はグローバル座標系の各軸方向の風速 [m/s] です．
+平均風に突風と乱流の成分が加わるため，瞬間的な風速は<code>gazebo/get_wind_parameters</code>で取得した平均風速と異なる場合があります．</p>
 <div class="highlight"><pre><span></span><code>std_msgs/Header header
     builtin_interfaces/Time stamp
         int32 sec
@@ -3227,24 +3445,35 @@ tobas_kdl_msgs/Vector vel  # [m/s]
     float64 z
 </code></pre></div>
 <h2 id="_2"><strong>サービス</strong><a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p>各サービスの定義では，<code>---</code>の上にリクエスト，下にレスポンスのフィールドを示します．</p>
 <hr />
 <h3 id="common_1"><strong>Common</strong><a class="headerlink" href="#common_1" title="Permanent link">&para;</a></h3>
-<p>実機，シミュレーション両方で使用できるサービスです．</p>
+<p>実機とシミュレーションの両方で使用できるサービスです．</p>
 <h4 id="set_arm-tobas_msgssetarm">set_arm (tobas_msgs/SetArm)<a class="headerlink" href="#set_arm-tobas_msgssetarm" title="Permanent link">&para;</a></h4>
-<p>全てのロータのアーム状態を変更する．</p>
+<p>全ロータのアーム状態の変更を要求します．
+リクエストの<code>arming</code>に<code>true</code>を指定するとアーム，<code>false</code>を指定するとディスアームを要求します．
+機体の健全性に関する情報をまだ受信していない場合や，アーム前のチェックに失敗した場合は，アーム要求が拒否されます．
+レスポンスの<code>success</code>で処理の成否を，失敗時は<code>message</code>で理由を確認できます．
+変更後の状態は<code>arming</code>トピックで確認できます．</p>
 <div class="highlight"><pre><span></span><code>bool arming
 ---
 bool success
 string message
 </code></pre></div>
 <h3 id="gazebo_1"><strong>Gazebo</strong><a class="headerlink" href="#gazebo_1" title="Permanent link">&para;</a></h3>
-<p>Gazeboシミュレーション時にのみ使用されるサービスです．</p>
+<p>Gazebo でのシミュレーション時にのみ使用できるサービスです．</p>
 <h4 id="gazebocharge_battery-std_srvsempty">gazebo/charge_battery (std_srvs/Empty)<a class="headerlink" href="#gazebocharge_battery-std_srvsempty" title="Permanent link">&para;</a></h4>
-<p>バッテリーをフルチャージする．</p>
+<p>Gazebo のバッテリーの残量を満充電時の容量に戻します．
+リクエストとレスポンスにフィールドはありません．
+呼び出し後の端子電圧は<code>gazebo/ground_truth/battery</code>の<code>voltage</code>で確認できます．
+電流が流れている場合は，満充電でも内部抵抗による電圧降下が生じます．</p>
 <div class="highlight"><pre><span></span><code>---
 </code></pre></div>
 <h4 id="gazeboget_wind_parameters-tobas_gazebo_msgsgetwindparams">gazebo/get_wind_parameters (tobas_gazebo_msgs/GetWindParams)<a class="headerlink" href="#gazeboget_wind_parameters-tobas_gazebo_msgsgetwindparams" title="Permanent link">&para;</a></h4>
-<p>シミュレーション中の風を生成するパラメータを取得する．</p>
+<p>Gazebo の風モデルの現在の設定を取得します．
+<code>params.mean_speed</code>は平均風速 [m/s]，<code>params.direction</code>は風が吹いていく方向 [rad] です．
+風向はワールド座標系の X 軸正方向を<code>0</code>とし，Y 軸正方向を π/2 [rad] とします．
+<code>gust_speed_factor</code>は平均風速に対する突風の最大増分の倍率，<code>gust_duration</code>は突風の継続時間 [s]，<code>gust_interval</code>は突風が終わってから次の突風が始まるまでの時間 [s] です．</p>
 <div class="highlight"><pre><span></span><code>---
 tobas_gazebo_msgs/WindParams params
     float64 mean_speed         # [m/s]
@@ -3254,7 +3483,11 @@ tobas_gazebo_msgs/WindParams params
     float64 gust_interval      # [s]
 </code></pre></div>
 <h4 id="gazeboset_wind_parameters-tobas_gazebo_msgssetwindparams">gazebo/set_wind_parameters (tobas_gazebo_msgs/SetWindParams)<a class="headerlink" href="#gazeboset_wind_parameters-tobas_gazebo_msgssetwindparams" title="Permanent link">&para;</a></h4>
-<p>シミュレーション中の風を生成するパラメータを設定する．</p>
+<p>Gazebo の風モデルの平均風速，風向，突風の設定を変更します．
+<code>params.mean_speed</code>には 0 以上の風速 [m/s] を，<code>params.direction</code>には風が吹いていく方向 [rad] を指定します．
+例えば，平均風速が 4 m/s で<code>gust_speed_factor</code>が<code>0.5</code>の場合，突風による風速の増分は最大 2 m/s です．
+<code>gust_speed_factor</code>，<code>gust_duration</code>，<code>gust_interval</code>のうち，0 以下の値を指定した項目は変更されません．
+レスポンスの<code>params</code>で各項目に反映された値を確認してください．</p>
 <div class="highlight"><pre><span></span><code>tobas_gazebo_msgs/WindParams params
     float64 mean_speed         # [m/s]
     float64 direction          # [rad]
@@ -3271,14 +3504,19 @@ tobas_gazebo_msgs/WindParams params
     float64 gust_interval      # [s]
 </code></pre></div>
 <h4 id="gazeboget_tether_parameters-tobas_gazebo_msgsgettetherparams">gazebo/get_tether_parameters (tobas_gazebo_msgs/GetTetherParams)<a class="headerlink" href="#gazeboget_tether_parameters-tobas_gazebo_msgsgettetherparams" title="Permanent link">&para;</a></h4>
-<p>テザーステーションに関するパラメータを取得する．</p>
+<p>Gazebo のテザーステーションの設定を取得します．
+<code>params.tension</code>はケーブルの長さが上限以内のときに加える張力 [N]，<code>params.maximum_length</code>はケーブルの最大長 [m] です．
+最大長を超えると，ケーブルの伸びと伸びる速さに応じて張力が変化します．</p>
 <div class="highlight"><pre><span></span><code>---
 tobas_gazebo_msgs/TetherParams params
     float64 tension         # [N]
     float64 maximum_length  # [m]
 </code></pre></div>
 <h4 id="gazeboset_tether_parameters-tobas_gazebo_msgssettetherparams">gazebo/set_tether_parameters (tobas_gazebo_msgs/SetTetherParams)<a class="headerlink" href="#gazeboset_tether_parameters-tobas_gazebo_msgssettetherparams" title="Permanent link">&para;</a></h4>
-<p>テザーステーションに関するパラメータを設定する．</p>
+<p>Gazebo のテザーステーションの張力とケーブルの最大長を変更します．
+<code>params.tension</code>には 0 以上の張力 [N] を，<code>params.maximum_length</code>には 0 より大きい長さ [m] を指定します．
+張力が有効で最大長が無効な場合は，張力だけが更新され，<code>success</code>は<code>false</code>になります．
+変更に失敗した場合も，レスポンスの<code>params</code>で両方の値を確認してください．</p>
 <div class="highlight"><pre><span></span><code>tobas_gazebo_msgs/TetherParams params
     float64 tension         # [N]
     float64 maximum_length  # [m]
@@ -3289,7 +3527,12 @@ tobas_gazebo_msgs/TetherParams params
     float64 maximum_length  # [m]
 </code></pre></div>
 <h4 id="gazeboattach_suspended_load-tobas_gazebo_msgsattachsuspendedload">gazebo/attach_suspended_load (tobas_gazebo_msgs/AttachSuspendedLoad)<a class="headerlink" href="#gazeboattach_suspended_load-tobas_gazebo_msgsattachsuspendedload" title="Permanent link">&para;</a></h4>
-<p>吊り下げ荷物を取り付ける．</p>
+<p>Gazebo 上に直方体の荷物を生成し，ケーブルで機体から吊り下げます．
+<code>attachment_point</code>に機体座標系でのケーブルの取り付け位置 [m] を指定します．
+<code>load_sx</code>，<code>load_sy</code>，<code>load_sz</code>には荷物座標系の X，Y，Z 軸方向の寸法 [m] を，<code>load_mass</code>には荷物の質量 [kg] を指定します．</p>
+<p>ケーブルの長さ [m] は<code>cable_length</code>，ヤング率 [Pa] は<code>cable_young_modulus</code>，断面積 [m^2] は<code>cable_cross_sectional_area</code>に指定します．
+荷物の各寸法と質量，ケーブルの各パラメータは正の値にしてください．
+すでに荷物を吊り下げている場合は，<code>gazebo/detach_suspended_load</code>で取り外してから新しい荷物を取り付けます．</p>
 <div class="highlight"><pre><span></span><code>geometry_msgs/Vector3 attachment_point  # [m] Attachment point on the aircraft wrt. the local frame
     float64 x
     float64 y
@@ -3306,24 +3549,71 @@ bool success
 string message
 </code></pre></div>
 <h4 id="gazebodetach_suspended_load-tobas_gazebo_msgsdetachsuspendedload">gazebo/detach_suspended_load (tobas_gazebo_msgs/DetachSuspendedLoad)<a class="headerlink" href="#gazebodetach_suspended_load-tobas_gazebo_msgsdetachsuspendedload" title="Permanent link">&para;</a></h4>
-<p>吊り下げ荷物を取り外す．</p>
+<p>Gazebo 上で吊り下げ荷物と機体の接続を解除します．
+リクエストに指定するフィールドはありません．
+成功すると，ケーブルの表示が消え，機体と荷物の間にケーブルの張力が作用しなくなります．
+取り外した荷物はシミュレーション内に残ります．
+失敗した場合は，レスポンスの<code>message</code>で理由を確認できます．</p>
 <div class="highlight"><pre><span></span><code>---
 bool success
 string message
 </code></pre></div>
 <h4 id="gazebobreak_rotorrotor_link_name-std_srvstrigger">gazebo/break_rotor/${rotor_link_name} (std_srvs/Trigger)<a class="headerlink" href="#gazebobreak_rotorrotor_link_name-std_srvstrigger" title="Permanent link">&para;</a></h4>
-<p>モータを強制的に停止する．</p>
+<p>Gazebo 上で指定した電動ロータの故障を再現し，モータへのスロットル指令をゼロにします．
+<code>${rotor_link_name}</code>を対象ロータのリンク名に置き換えて呼び出します．
+リンク名は<code>rotor_states</code>の各要素の<code>link_name</code>で確認できます．
+すでに故障している場合も<code>success</code>は<code>true</code>になり，<code>message</code>で呼び出し前の状態を確認できます．</p>
 <div class="highlight"><pre><span></span><code>---
 bool success   # indicate successful run of triggered service
 string message # informational, e.g. for error messages
 </code></pre></div>
 <h2 id="_3"><strong>アクション</strong><a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>各アクションの定義では，<code>---</code>で区切ってゴール，結果，フィードバックの順にフィールドを示します．</p>
 <hr />
 <h3 id="common_2"><strong>Common</strong><a class="headerlink" href="#common_2" title="Permanent link">&para;</a></h3>
-<p>実機，シミュレーション両方で使用できるアクションです．</p>
+<p>実機とシミュレーションの両方で使用できるアクションです．</p>
 <h4 id="execute_mission-tobas_mission_msgsexecutemission">execute_mission (tobas_mission_msgs/ExecuteMission)<a class="headerlink" href="#execute_mission-tobas_mission_msgsexecutemission" title="Permanent link">&para;</a></h4>
-<p>一連のミッションを実行する．
-各コマンドの具体的な内容は<code>tobas_mission_items</code>を参照．</p>
+<p><code>mission.items</code>に指定したミッション項目を先頭から順番に実行します．
+各項目の<code>type</code>に離陸，ウェイポイント，着陸などの種類を指定します．
+<code>data</code>には，その種類に対応するパラメータをバイト列に変換して格納します．
+項目の種類とパラメータの定義は<code>tobas_mission_items</code>を参照してください．</p>
+<p>通常のミッションではゴールの<code>priority.data</code>に<code>NORMAL</code>を，防御的なミッションでは<code>DEFENSIVE</code>を指定します．
+手動操縦が有効な場合や，実行中のミッションより優先度が低い場合は，新しいゴールが拒否されます．</p>
+<p>実行中の項目はフィードバックの<code>current_command_index</code>で，最後に処理した項目は結果の<code>last_command_index</code>で確認できます．
+どちらも<code>mission.items</code>の先頭を<code>0</code>とするインデックスです．
+連続するウェイポイントをまとめて実行する場合，フィードバックにはその区間の先頭，結果にはその区間の末尾のインデックスが入ります．</p>
+<p>実行後は，まずアクションの終了状態で成功，キャンセル，中断を区別します．
+中断された場合は，<code>error_code.data</code>と<code>error_message</code>で理由を確認できます．</p>
+<table>
+<thead>
+<tr>
+<th><code>error_code.data</code></th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NO_ERROR</code></td>
+<td>エラーはありません．</td>
+</tr>
+<tr>
+<td><code>MISSION_SUPERSEDED</code></td>
+<td>新しいミッションに切り替わりました．</td>
+</tr>
+<tr>
+<td><code>MANUAL_OVERRIDE</code></td>
+<td>手動操縦に切り替わりました．</td>
+</tr>
+<tr>
+<td><code>ACCEPTANCE_TIMEOUT</code></td>
+<td>制限時間内にウェイポイントや離陸高度の到達条件を満たせませんでした．</td>
+</tr>
+<tr>
+<td><code>OTHER_ERROR</code></td>
+<td>その他のエラーが発生しました．</td>
+</tr>
+</tbody>
+</table>
 <div class="highlight"><pre><span></span><code># Goal
 tobas_mission_msgs/Mission mission
     tobas_mission_msgs/MissionItem[] items
@@ -3352,7 +3642,6 @@ uint32 last_command_index
 # Feedback
 uint32 current_command_index
 </code></pre></div>
-<!-- TODO: ミッションコマンドの詳細 -->
 
 
 
