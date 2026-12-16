@@ -1,14 +1,15 @@
 # ROS API
 
 Tobas が提供する主要なトピック，サービス，アクションを説明します．
+実機とシミュレーションで共通の API を種類ごとに紹介し，Gazebo 固有の API は [Simulation Only](#simulation-only) にまとめています．
+
 利用できる API は機体の構成や起動するノードによって異なります．
 実行時に`ros2 topic list`，`ros2 service list`，`ros2 action list`で確認してください．
 外部端末から FC と通信する場合は，`remote_interface`名前空間で公開されている API を使用します．
 
-## トピック
+## Topics
 
 <!-- tobas_constants/ros.hpp の分類に合わせ，各セクション内は ROS のトピック名順に掲載． -->
-<!-- Gazebo 固有のトピックは tobas_gazebo_common/constants.hpp を参照． -->
 
 トピックを用途ごとに分類し，各セクション内ではトピック名のアルファベット順に掲載しています．
 外部の測定値や補正値を入力する場合は [External Input](#external-input)，
@@ -1492,9 +1493,161 @@ float64 gravity_var
 float64 gnss_anomaly_score
 ```
 
-### Gazebo
+## Services
 
-Gazebo でのシミュレーション時にのみ使用できるトピックです．
+各サービスの定義では，`---`の上にリクエスト，下にレスポンスのフィールドを示します．
+
+---
+
+### set_arm (tobas_msgs/SetArm)
+
+全ロータのアーム状態の変更を要求します．
+リクエストの`arming`に`true`を指定するとアーム，`false`を指定するとディスアームを要求します．
+機体の健全性に関する情報をまだ受信していない場合や，アーム前のチェックに失敗した場合は，アーム要求が拒否されます．
+レスポンスの`success`で処理の成否を，失敗時は`message`で理由を確認できます．
+変更後の状態は`arming`トピックで確認できます．
+
+```txt
+bool arming
+---
+bool success
+string message
+```
+
+### attach_load (tobas_msgs/AttachLoad)
+
+機体の運動学ツリーに荷重を追加し，指定した親リンクに固定ジョイントで接続します．
+`load_id`には荷重の識別子を，`parent_link`には既存のリンク名を指定します．
+空の識別子や取り付け済みの荷重と同じ識別子は使用できません．
+取り外すときにも同じ`load_id`を使用します．
+
+`inertia.mass`には質量 [kg] を，`inertia.cog`には親リンク原点から見た重心位置 [m] を指定します．
+`inertia.i_cog.data`には重心まわりの慣性テンソル [kg·m^2] の 9 成分を行優先で格納します．
+重心位置と慣性テンソルは親リンク座標系で表します．
+
+成功すると，更新後のツリーを`kdl_tree`トピックに配信します．
+失敗すると`success`が`false`になり，`message`に理由が入ります．
+Gazebo 上に荷物のモデルを生成して固定する場合は，別途`gazebo/attach_fixed_load`を使用します．
+
+```txt
+# Attach a load to the robot's kinematic tree with a fixed joint.
+
+# Non-empty identifier that must be unique among currently attached loads.
+string load_id
+
+# Name of the existing link to which the load is attached.
+string parent_link
+
+# Load inertia expressed in the parent link frame:
+# mass [kg], center of gravity relative to the parent link origin [m],
+# and rotational inertia about the center of gravity [kg * m^2].
+tobas_kdl_msgs/RigidBodyInertia inertia
+	float64 mass                            # [kg]
+	tobas_kdl_msgs/Vector cog               # [m]
+		float64 x
+		float64 y
+		float64 z
+	tobas_kdl_msgs/RotationalInertia i_cog  # [kg * m^2]
+		float64[9] data  # [kg * m^2]
+---
+# True if the load was attached successfully.
+bool success
+
+# Error description on failure; empty on success.
+string message
+```
+
+### detach_load (tobas_msgs/DetachLoad)
+
+`attach_load`で追加した荷重を機体の運動学ツリーから削除します．
+`load_id`には取り付け時と同じ識別子を指定します．
+成功すると，更新後のツリーを`kdl_tree`トピックに配信し，削除した荷重の識別子を再利用できるようになります．
+指定した荷重が取り付けられていない場合などは，`success`が`false`になり，`message`に理由が入ります．
+Gazebo 上の固定荷物を取り外す場合は，別途`gazebo/detach_fixed_load`を使用します．
+
+```txt
+# Detach a previously attached load from the robot's kinematic tree.
+
+# Identifier specified in the corresponding AttachLoad request.
+string load_id
+---
+# True if the load was detached successfully.
+bool success
+
+# Error description on failure; empty on success.
+string message
+```
+
+## Actions
+
+各アクションの定義では，`---`で区切ってゴール，結果，フィードバックの順にフィールドを示します．
+
+---
+
+### execute_mission (tobas_mission_msgs/ExecuteMission)
+
+`mission.items`に指定したミッション項目を先頭から順番に実行します．
+各項目の`type`に離陸，ウェイポイント，着陸などの種類を指定します．
+`data`には，その種類に対応するパラメータをバイト列に変換して格納します．
+項目の種類とパラメータの定義は`tobas_mission_items`を参照してください．
+
+通常のミッションではゴールの`priority.data`に`NORMAL`を，防御的なミッションでは`DEFENSIVE`を指定します．
+手動操縦が有効な場合や，実行中のミッションより優先度が低い場合は，新しいゴールが拒否されます．
+
+実行中の項目はフィードバックの`current_command_index`で，最後に処理した項目は結果の`last_command_index`で確認できます．
+どちらも`mission.items`の先頭を`0`とするインデックスです．
+連続するウェイポイントをまとめて実行する場合，フィードバックにはその区間の先頭，結果にはその区間の末尾のインデックスが入ります．
+
+実行後は，まずアクションの終了状態で成功，キャンセル，中断を区別します．
+中断された場合は，`error_code.data`と`error_message`で理由を確認できます．
+
+| `error_code.data`    | 意味                                                                 |
+| -------------------- | -------------------------------------------------------------------- |
+| `NO_ERROR`           | エラーはありません．                                                 |
+| `MISSION_SUPERSEDED` | 新しいミッションに切り替わりました．                                 |
+| `MANUAL_OVERRIDE`    | 手動操縦に切り替わりました．                                         |
+| `ACCEPTANCE_TIMEOUT` | 制限時間内にウェイポイントや離陸高度の到達条件を満たせませんでした． |
+| `OTHER_ERROR`        | その他のエラーが発生しました．                                       |
+
+```txt
+# Goal
+tobas_mission_msgs/Mission mission
+	tobas_mission_msgs/MissionItem[] items
+		uint8 type
+		byte[] data
+tobas_mission_msgs/Priority priority
+	uint8 data
+	uint8 NORMAL = 0
+	uint8 DEFENSIVE = 1
+
+---
+
+# Result
+tobas_mission_msgs/ErrorCode error_code
+	int8 data
+	int8 NO_ERROR = 0
+	int8 MISSION_SUPERSEDED = -1
+	int8 MANUAL_OVERRIDE = -2
+	int8 ACCEPTANCE_TIMEOUT = -3
+	int8 OTHER_ERROR = -4
+string error_message
+uint32 last_command_index
+
+---
+
+# Feedback
+uint32 current_command_index
+```
+
+## Simulation Only
+
+このセクションのトピックとサービスは，Gazebo でのシミュレーション時にのみ使用できます．
+
+---
+
+### Topics
+
+<!-- Gazebo 固有のトピックは tobas_gazebo_common/constants.hpp を参照． -->
 
 #### gazebo/ground_truth/battery (tobas_msgs/Battery)
 
@@ -1580,98 +1733,7 @@ tobas_kdl_msgs/Vector vel  # [m/s]
 	float64 z
 ```
 
-## サービス
-
-各サービスの定義では，`---`の上にリクエスト，下にレスポンスのフィールドを示します．
-
----
-
-### Common
-
-実機とシミュレーションの両方で使用できるサービスです．
-
-#### set_arm (tobas_msgs/SetArm)
-
-全ロータのアーム状態の変更を要求します．
-リクエストの`arming`に`true`を指定するとアーム，`false`を指定するとディスアームを要求します．
-機体の健全性に関する情報をまだ受信していない場合や，アーム前のチェックに失敗した場合は，アーム要求が拒否されます．
-レスポンスの`success`で処理の成否を，失敗時は`message`で理由を確認できます．
-変更後の状態は`arming`トピックで確認できます．
-
-```txt
-bool arming
----
-bool success
-string message
-```
-
-#### attach_load (tobas_msgs/AttachLoad)
-
-機体の運動学ツリーに荷重を追加し，指定した親リンクに固定ジョイントで接続します．
-`load_id`には荷重の識別子を，`parent_link`には既存のリンク名を指定します．
-空の識別子や取り付け済みの荷重と同じ識別子は使用できません．
-取り外すときにも同じ`load_id`を使用します．
-
-`inertia.mass`には質量 [kg] を，`inertia.cog`には親リンク原点から見た重心位置 [m] を指定します．
-`inertia.i_cog.data`には重心まわりの慣性テンソル [kg·m^2] の 9 成分を行優先で格納します．
-重心位置と慣性テンソルは親リンク座標系で表します．
-
-成功すると，更新後のツリーを`kdl_tree`トピックに配信します．
-失敗すると`success`が`false`になり，`message`に理由が入ります．
-Gazebo 上に荷物のモデルを生成して固定する場合は，別途`gazebo/attach_fixed_load`を使用します．
-
-```txt
-# Attach a load to the robot's kinematic tree with a fixed joint.
-
-# Non-empty identifier that must be unique among currently attached loads.
-string load_id
-
-# Name of the existing link to which the load is attached.
-string parent_link
-
-# Load inertia expressed in the parent link frame:
-# mass [kg], center of gravity relative to the parent link origin [m],
-# and rotational inertia about the center of gravity [kg * m^2].
-tobas_kdl_msgs/RigidBodyInertia inertia
-	float64 mass                            # [kg]
-	tobas_kdl_msgs/Vector cog               # [m]
-		float64 x
-		float64 y
-		float64 z
-	tobas_kdl_msgs/RotationalInertia i_cog  # [kg * m^2]
-		float64[9] data  # [kg * m^2]
----
-# True if the load was attached successfully.
-bool success
-
-# Error description on failure; empty on success.
-string message
-```
-
-#### detach_load (tobas_msgs/DetachLoad)
-
-`attach_load`で追加した荷重を機体の運動学ツリーから削除します．
-`load_id`には取り付け時と同じ識別子を指定します．
-成功すると，更新後のツリーを`kdl_tree`トピックに配信し，削除した荷重の識別子を再利用できるようになります．
-指定した荷重が取り付けられていない場合などは，`success`が`false`になり，`message`に理由が入ります．
-Gazebo 上の固定荷物を取り外す場合は，別途`gazebo/detach_fixed_load`を使用します．
-
-```txt
-# Detach a previously attached load from the robot's kinematic tree.
-
-# Identifier specified in the corresponding AttachLoad request.
-string load_id
----
-# True if the load was detached successfully.
-bool success
-
-# Error description on failure; empty on success.
-string message
-```
-
-### Gazebo
-
-Gazebo でのシミュレーション時にのみ使用できるサービスです．
+### Services
 
 #### gazebo/charge_battery (std_srvs/Empty)
 
@@ -1865,69 +1927,4 @@ Gazebo 上で吊り下げ荷物と機体の接続を解除します．
 ---
 bool success
 string message
-```
-
-## アクション
-
-各アクションの定義では，`---`で区切ってゴール，結果，フィードバックの順にフィールドを示します．
-
----
-
-### Common
-
-実機とシミュレーションの両方で使用できるアクションです．
-
-#### execute_mission (tobas_mission_msgs/ExecuteMission)
-
-`mission.items`に指定したミッション項目を先頭から順番に実行します．
-各項目の`type`に離陸，ウェイポイント，着陸などの種類を指定します．
-`data`には，その種類に対応するパラメータをバイト列に変換して格納します．
-項目の種類とパラメータの定義は`tobas_mission_items`を参照してください．
-
-通常のミッションではゴールの`priority.data`に`NORMAL`を，防御的なミッションでは`DEFENSIVE`を指定します．
-手動操縦が有効な場合や，実行中のミッションより優先度が低い場合は，新しいゴールが拒否されます．
-
-実行中の項目はフィードバックの`current_command_index`で，最後に処理した項目は結果の`last_command_index`で確認できます．
-どちらも`mission.items`の先頭を`0`とするインデックスです．
-連続するウェイポイントをまとめて実行する場合，フィードバックにはその区間の先頭，結果にはその区間の末尾のインデックスが入ります．
-
-実行後は，まずアクションの終了状態で成功，キャンセル，中断を区別します．
-中断された場合は，`error_code.data`と`error_message`で理由を確認できます．
-
-| `error_code.data`    | 意味                                                                 |
-| -------------------- | -------------------------------------------------------------------- |
-| `NO_ERROR`           | エラーはありません．                                                 |
-| `MISSION_SUPERSEDED` | 新しいミッションに切り替わりました．                                 |
-| `MANUAL_OVERRIDE`    | 手動操縦に切り替わりました．                                         |
-| `ACCEPTANCE_TIMEOUT` | 制限時間内にウェイポイントや離陸高度の到達条件を満たせませんでした． |
-| `OTHER_ERROR`        | その他のエラーが発生しました．                                       |
-
-```txt
-# Goal
-tobas_mission_msgs/Mission mission
-	tobas_mission_msgs/MissionItem[] items
-		uint8 type
-		byte[] data
-tobas_mission_msgs/Priority priority
-	uint8 data
-	uint8 NORMAL = 0
-	uint8 DEFENSIVE = 1
-
----
-
-# Result
-tobas_mission_msgs/ErrorCode error_code
-	int8 data
-	int8 NO_ERROR = 0
-	int8 MISSION_SUPERSEDED = -1
-	int8 MANUAL_OVERRIDE = -2
-	int8 ACCEPTANCE_TIMEOUT = -3
-	int8 OTHER_ERROR = -4
-string error_message
-uint32 last_command_index
-
----
-
-# Feedback
-uint32 current_command_index
 ```
