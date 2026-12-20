@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2712";
+
+    fragment@0 {
+        target = <&rp1_gpio>;
+        __overlay__ {
+            fc301_uart0_rx: fc301_uart0_rx {
+                function = "uart0";
+                pins = "gpio15";
+                bias-pull-up;
+            };
+        };
+    };
+
+    fragment@1 {
+        target = <&uart0>;
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&fc301_uart0_rx>;
+            status = "okay";
+        };
+    };
+};
