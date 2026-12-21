@@ -2,8 +2,14 @@ import sys
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
+from launch.actions import (
+    AppendEnvironmentVariable,
+    DeclareLaunchArgument,
+    SetEnvironmentVariable,
+    Shutdown,
+    UnsetEnvironmentVariable,
+)
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 
 # Arguments
@@ -25,30 +31,14 @@ def generate_launch_description():
     # observed with OpenGL on NVIDIA under XWayland. RViz still uses OpenGL.
     ld.add_action(SetEnvironmentVariable("QSG_RHI_BACKEND", "vulkan"))
 
-    # Add ament prefix path.
-    new_ament_prefix_path = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
-    set_ament_prefix_path = SetEnvironmentVariable(
-        name="AMENT_PREFIX_PATH",
-        value=[
-            new_ament_prefix_path,
-            TextSubstitution(text=":"),
-            EnvironmentVariable("AMENT_PREFIX_PATH", default_value=""),
-        ],
-    )
-    ld.add_action(set_ament_prefix_path)
-
-    # Add python path.
+    # Make locally built project packages and their shared libraries available to the simulation.
+    project_prefix = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
+    project_lib = PathJoinSubstitution([project_prefix, "lib"])
     python_version = f"python{sys.version_info.major}.{sys.version_info.minor}"
-    new_python_path = PathJoinSubstitution([new_ament_prefix_path, "lib", python_version, "site-packages"])
-    set_ament_prefix_path = SetEnvironmentVariable(
-        name="PYTHONPATH",
-        value=[
-            new_python_path,
-            TextSubstitution(text=":"),
-            EnvironmentVariable("PYTHONPATH", default_value=""),
-        ],
-    )
-    ld.add_action(set_ament_prefix_path)
+    project_python = PathJoinSubstitution([project_lib, python_version, "site-packages"])
+    ld.add_action(AppendEnvironmentVariable("AMENT_PREFIX_PATH", project_prefix, prepend=True))
+    ld.add_action(AppendEnvironmentVariable("LD_LIBRARY_PATH", project_lib, prepend=True))
+    ld.add_action(AppendEnvironmentVariable("PYTHONPATH", project_python, prepend=True))
 
     # Declare arguments.
     ld.add_action(DeclareLaunchArgument(LOG_LEVEL, default_value="info"))
