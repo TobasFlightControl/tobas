@@ -1,15 +1,8 @@
-import sys
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import (
-    AppendEnvironmentVariable,
-    DeclareLaunchArgument,
-    SetEnvironmentVariable,
-    Shutdown,
-    UnsetEnvironmentVariable,
-)
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 # Arguments
@@ -30,15 +23,6 @@ def generate_launch_description():
     # Use Vulkan for Qt Quick and widget composition to avoid the black GCS window
     # observed with OpenGL on NVIDIA under XWayland. RViz still uses OpenGL.
     ld.add_action(SetEnvironmentVariable("QSG_RHI_BACKEND", "vulkan"))
-
-    # Make locally built project packages and their shared libraries available to the simulation.
-    project_prefix = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
-    project_lib = PathJoinSubstitution([project_prefix, "lib"])
-    python_version = f"python{sys.version_info.major}.{sys.version_info.minor}"
-    project_python = PathJoinSubstitution([project_lib, python_version, "site-packages"])
-    ld.add_action(AppendEnvironmentVariable("AMENT_PREFIX_PATH", project_prefix, prepend=True))
-    ld.add_action(AppendEnvironmentVariable("LD_LIBRARY_PATH", project_lib, prepend=True))
-    ld.add_action(AppendEnvironmentVariable("PYTHONPATH", project_python, prepend=True))
 
     # Declare arguments.
     ld.add_action(DeclareLaunchArgument(LOG_LEVEL, default_value="info"))
