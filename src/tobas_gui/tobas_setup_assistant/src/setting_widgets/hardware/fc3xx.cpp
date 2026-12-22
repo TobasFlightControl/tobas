@@ -71,7 +71,7 @@ int FC3xxWidget::accBiasCorrTime() const
 
 int FC3xxWidget::magUpdateRate() const
 {
-  return 100;  // IIS2MDCDriverNode samples every 10 ms.
+  return 50;
 }
 
 double FC3xxWidget::magNoiseStddev() const
