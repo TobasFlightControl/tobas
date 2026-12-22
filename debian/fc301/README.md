@@ -47,17 +47,17 @@ local build products.
 
 ## GPIO assignments
 
-| Function | BCM GPIO |
-| --- | --- |
-| UART1 (GNSS TX/RX) | 0, 1 |
-| I2C1 (onboard SDA/SCL, 400 kHz) | 2, 3 |
-| UART2 (TX/RX) | 4, 5 |
-| I2C3 (general-purpose SDA/SCL, 100 kHz) | 6, 7 |
-| SPI0 (CS0, MISO, MOSI, SCLK) | 8, 9, 10, 11 |
-| UART4 (TX/RX) | 12, 13 |
-| PWM0 channel 2 (buzzer) | 14 |
-| UART0 (S.BUS RX only) | 15 |
-| SPI1 (CS2, CS1, CS0, MISO, MOSI, SCLK) | 16, 17, 18, 19, 20, 21 |
+| Function                                | BCM GPIO               |
+| --------------------------------------- | ---------------------- |
+| UART1 (GNSS TX/RX)                      | 0, 1                   |
+| I2C1 (onboard SDA/SCL, 400 kHz)         | 2, 3                   |
+| UART2 (TX/RX)                           | 4, 5                   |
+| I2C3 (general-purpose SDA/SCL, 100 kHz) | 6, 7                   |
+| SPI0 (CS0, MISO, MOSI, SCLK)            | 8, 9, 10, 11           |
+| UART4 (TX/RX)                           | 12, 13                 |
+| PWM0 channel 2 (buzzer)                 | 14                     |
+| UART0 (S.BUS RX only)                   | 15                     |
+| SPI1 (CS2, CS1, CS0, MISO, MOSI, SCLK)  | 16, 17, 18, 19, 20, 21 |
 
 SPI0 CS1 is disabled to free GPIO7 for I2C3. UART0 uses only RX to free
 GPIO14 for PWM. The boot configuration does not start any sensor or buzzer drivers.
