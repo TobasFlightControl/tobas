@@ -84,11 +84,12 @@ void WingsWidget::setToDefaults()
   cruise_speed_->setValue(15.0);
   alpha_limit_->setValue({ -0.27, 0.27 });
 
-  const auto all_tabs = tabs_->count();
-  for (int i = 0; i < all_tabs; i++) {
-    const auto widget = static_cast<WingWidget*>(tabs_->widget(i));
-    widget->setToDefaults();
-  }
+  tabs_->removeAllTabs();
+
+  const auto wing = new WingWidget();
+  tabs_->addTab(wing, kMainWing);
+
+  index_ = 0;
 }
 
 bool WingsWidget::isValid() const
