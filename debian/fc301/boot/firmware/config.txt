@@ -44,12 +44,13 @@ force_turbo=1
 # Allow full current to USB devices
 usb_max_current_enable=1
 
-# Enable SPI interfaces
-dtoverlay=spi0-2cs
+# Keep SPI0 CS0 on GPIO8 and free GPIO7 for I2C3.
+dtoverlay=spi0-1cs
 dtoverlay=spi1-3cs
 
-# Enable I2C interface
+# Onboard sensors on I2C1 and general-purpose I2C3 on GPIO6 (SDA) and GPIO7 (SCL).
 dtoverlay=i2c1-pi5,baudrate=400000
+dtoverlay=i2c3-pi5,pins_6_7,baudrate=100000
 
 # FC301 uses GPIO0/1 for GNSS, without a HAT EEPROM.
 force_eeprom_read=0
@@ -57,6 +58,7 @@ dtoverlay=uart1-pi5
 
 # Keep the buzzer off and reserve only RXD0 for S.BUS.
 gpio=14=op,dl
+dtoverlay=tobas-fc301-buzzer
 dtoverlay=tobas-fc301-uart0-rx
 
 # External UARTs on GPIO4/5 and GPIO12/13.
