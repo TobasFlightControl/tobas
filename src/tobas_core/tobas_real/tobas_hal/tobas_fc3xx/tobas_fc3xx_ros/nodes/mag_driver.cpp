@@ -12,7 +12,7 @@ class MagDriverNode : public hal::IIS2MDCDriverNode
 
 public:
   explicit MagDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions())
-    : super("fc3xx_mag_driver", "/dev/i2c-1", kdl::Rotation(0, -1, 0, -1, 0, 0, 0, 0, -1), _options)
+    : super("fc3xx_mag_driver", "/dev/i2c-1", kdl::Rotation(0, 1, 0, 1, 0, 0, 0, 0, -1), _options)
   {
   }
 };
