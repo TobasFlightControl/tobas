@@ -129,6 +129,9 @@ public:
 
   inline bool isFinite() const;
 
+  /** Return true if each pair of components satisfies `math::isClose`. */
+  inline bool allClose(const Vector& _rhs, double _abs_tol = 1e-8, double _rel_tol = 1e-5) const;
+
   /** An exact comparison. */
   inline bool operator==(const Vector& _rhs) const;
 
@@ -372,6 +375,12 @@ inline Vector Vector::abs() const
 bool Vector::isFinite() const
 {
   return eigen::isFinite(data);
+}
+
+inline bool Vector::allClose(const Vector& _rhs, double _abs_tol, double _rel_tol) const
+{
+  return math::isClose(x(), _rhs.x(), _abs_tol, _rel_tol) && math::isClose(y(), _rhs.y(), _abs_tol, _rel_tol) &&
+         math::isClose(z(), _rhs.z(), _abs_tol, _rel_tol);
 }
 
 inline bool Vector::operator==(const Vector& _rhs) const
