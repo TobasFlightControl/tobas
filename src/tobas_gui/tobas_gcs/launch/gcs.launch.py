@@ -1,9 +1,8 @@
-import sys
 import uuid
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 # Arguments
@@ -24,31 +23,6 @@ def generate_launch_description():
     # Use Vulkan for Qt Quick and widget composition to avoid the black GCS window
     # observed with OpenGL on NVIDIA under XWayland. RViz still uses OpenGL.
     ld.add_action(SetEnvironmentVariable("QSG_RHI_BACKEND", "vulkan"))
-
-    # Add ament prefix path.
-    new_ament_prefix_path = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
-    set_ament_prefix_path = SetEnvironmentVariable(
-        name="AMENT_PREFIX_PATH",
-        value=[
-            new_ament_prefix_path,
-            TextSubstitution(text=":"),
-            EnvironmentVariable("AMENT_PREFIX_PATH", default_value=""),
-        ],
-    )
-    ld.add_action(set_ament_prefix_path)
-
-    # Add python path.
-    python_version = f"python{sys.version_info.major}.{sys.version_info.minor}"
-    new_python_path = PathJoinSubstitution([new_ament_prefix_path, "lib", python_version, "site-packages"])
-    set_ament_prefix_path = SetEnvironmentVariable(
-        name="PYTHONPATH",
-        value=[
-            new_python_path,
-            TextSubstitution(text=":"),
-            EnvironmentVariable("PYTHONPATH", default_value=""),
-        ],
-    )
-    ld.add_action(set_ament_prefix_path)
 
     # Declare arguments.
     ld.add_action(DeclareLaunchArgument(LOG_LEVEL, default_value="info"))

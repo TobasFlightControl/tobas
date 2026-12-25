@@ -1,8 +1,14 @@
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
-from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
+from launch.actions import (
+    AppendEnvironmentVariable,
+    DeclareLaunchArgument,
+    SetEnvironmentVariable,
+    Shutdown,
+    UnsetEnvironmentVariable,
+)
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 
 # Arguments
@@ -18,17 +24,9 @@ def generate_launch_description():
     ld.add_action(SetEnvironmentVariable("ROS_STATIC_PEERS", ""))
     ld.add_action(UnsetEnvironmentVariable("CYCLONEDDS_URI"))
 
-    # Add ament prefix path.
-    new_ament_prefix_path = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
-    set_ament_prefix_path = SetEnvironmentVariable(
-        name="AMENT_PREFIX_PATH",
-        value=[
-            new_ament_prefix_path,
-            TextSubstitution(text=":"),
-            EnvironmentVariable("AMENT_PREFIX_PATH", default_value=""),
-        ],
-    )
-    ld.add_action(set_ament_prefix_path)
+    # Make locally built description packages available to Xacro.
+    project_prefix = PathJoinSubstitution([EnvironmentVariable("HOME"), ".local/share/tobas/colcon_ws/install"])
+    ld.add_action(AppendEnvironmentVariable("AMENT_PREFIX_PATH", project_prefix, prepend=True))
 
     # Declare arguments.
     ld.add_action(DeclareLaunchArgument(LOG_LEVEL, default_value="info"))

@@ -13,6 +13,7 @@
 
 #include "tobas_setup_assistant/setting_tabs/hardware/fc1xx.hpp"
 #include "tobas_setup_assistant/setting_tabs/hardware/fc2xx.hpp"
+#include "tobas_setup_assistant/setting_tabs/hardware/fc3xx.hpp"
 
 namespace tobas::gui::sa::hw
 {
@@ -32,6 +33,7 @@ HardwareWidget::HardwareWidget(const uadf::Model& _uadf, const Signals& _sig)
 
   hardwares_->addWidget(new FC1xxWidget());
   hardwares_->addWidget(new FC2xxWidget());
+  hardwares_->addWidget(new FC3xxWidget());
 
   for (int i = 0; i < hardwares_->count(); ++i) {
     const auto hardware = widget(i);

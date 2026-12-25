@@ -8,6 +8,7 @@
 #include <QDebug>
 #include <QHBoxLayout>
 #include <QProcessEnvironment>
+#include <QStringList>
 #include <QVBoxLayout>
 
 #include <tobas_constants/path.hpp>
@@ -157,9 +158,16 @@ void SimulationWidget::launchSimulation()
   TOBAS_CHECK(!launch_proc_);
   TOBAS_CHECK(state_ == kIdle);
 
-  const auto pkg_name = proj_paths_.cfgPkgName();
-  constexpr char kLaunchFileName[] = "gazebo.launch.xml";
-  QStringList command = { "launch", pkg_name, kLaunchFileName };
+  // Source the freshly built workspace only in the simulation process.
+  // Pass paths and launch arguments as positional parameters so the shell never interprets them as commands.
+  const auto setup_path = qt::expandUser(kColconWSPathHome) + "/install/local_setup.bash";
+  QStringList command = { "-c",
+                          R"(source "$1" && shift && exec ros2 "$@")",
+                          "bash",
+                          setup_path,
+                          "launch",
+                          proj_paths_.cfgPkgName(),
+                          "gazebo.launch.xml" };
 
   const auto args = makeGazeboLaunchArguments();
   for (const auto& [arg_name, arg_value] : args) {
@@ -182,12 +190,12 @@ void SimulationWidget::launchSimulation()
   connect(launch_proc_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &self::onLaunchProcessFinished);
   connect(launch_proc_, &QProcess::errorOccurred, this, &self::onLaunchProcessErrorOccurred);
 
-  // Start the simulation with the configured launch arguments.
-  launch_proc_->start("ros2", command);
+  // Bash sources the workspace, then exec replaces Bash with ros2 launch so QProcess tracks the launcher directly.
+  launch_proc_->start("/bin/bash", command);
 
   state_ = kStarting;
 
-  qInfo().nospace() << kLaunchFileName << " has been started with PID " << launch_proc_->processId() << ".";
+  qInfo().nospace() << "Simulation has been started with PID " << launch_proc_->processId() << ".";
 }
 
 void SimulationWidget::terminateLaunchProcess()
