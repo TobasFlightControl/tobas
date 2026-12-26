@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <functional>
+
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 
@@ -33,7 +35,7 @@ private:
 };
 
 SbusDriverNode::SbusDriverNode(const rclcpp::NodeOptions& _options)
-  : super("sbus_driver", nodeOptions_Default(_options)), sbus_(std::bind(&self::onPacket, this, std::placeholders::_1))
+  : super("sbus_driver", nodeOptions_Default(_options)), sbus_(std::bind_front(&self::onPacket, this))
 {
   device_ = getStringParam("device", "");
   if (device_.empty()) {

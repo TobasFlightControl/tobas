@@ -4,6 +4,7 @@
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/electric/propulsion_units/propulsion_units.hpp"
 
 #include <algorithm>
+#include <functional>
 
 #include <QFontMetrics>
 

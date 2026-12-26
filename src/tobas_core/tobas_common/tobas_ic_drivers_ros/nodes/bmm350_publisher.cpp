@@ -5,6 +5,7 @@
 // Param: odr_hz: 25 or 100, averaging: 2 or 4
 
 #include <expected>
+#include <functional>
 
 #include <rclcpp/node.hpp>
 #include <rclcpp_components/register_node_macro.hpp>

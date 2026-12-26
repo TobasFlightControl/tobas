@@ -3,6 +3,8 @@
 
 #include "tobas_parameter_tuning/param_block.hpp"
 
+#include <functional>
+
 #include <QDebug>
 #include <QFileInfo>
 #include <QHBoxLayout>

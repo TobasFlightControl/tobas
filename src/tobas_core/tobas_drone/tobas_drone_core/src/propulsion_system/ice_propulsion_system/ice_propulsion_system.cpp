@@ -4,6 +4,7 @@
 #include "tobas_drone_core/propulsion_system/ice_propulsion_system/ice_propulsion_system.hpp"
 
 #include <cassert>
+#include <functional>
 #include <memory>
 #include <ranges>
 
@@ -160,8 +161,7 @@ double IcePropulsionSystemConfig::computeEngineSpeed(double _throttle) const
   nlp::NewtonSolver1d newton;
 
   newton.initialize(
-    std::bind(&self::speedFunc, this, _throttle, std::placeholders::_1),
-    std::bind(&self::speedFuncDeriv, this, _throttle, std::placeholders::_1));
+    std::bind_front(&self::speedFunc, this, _throttle), std::bind_front(&self::speedFuncDeriv, this, _throttle));
 
   const auto engine_speed = newton.solve(0.0);
   assert(engine_speed.has_value());

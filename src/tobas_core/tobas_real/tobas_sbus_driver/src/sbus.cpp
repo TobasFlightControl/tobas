@@ -4,6 +4,7 @@
 #include "tobas_sbus_driver/sbus.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 
@@ -75,7 +76,7 @@ bool SBUS::initialize(const char* _device)
 
 void SBUS::start()
 {
-  read_thread_ = std::jthread(std::bind(&SBUS::readThreadFunc, this, std::placeholders::_1));
+  read_thread_ = std::jthread(std::bind_front(&SBUS::readThreadFunc, this));
 }
 
 void SBUS::stop()

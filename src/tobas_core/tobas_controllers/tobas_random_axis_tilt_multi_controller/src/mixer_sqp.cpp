@@ -4,6 +4,7 @@
 #include "tobas_random_axis_tilt_multi_controller/mixer_sqp.hpp"
 
 #include <cassert>
+#include <functional>
 #include <ranges>
 #include <utility>
 
@@ -190,15 +191,15 @@ void SqpMixer::initializeSQP()
 
   sqp_.initialize(
     x0,
-    std::bind(&self::f, this, std::placeholders::_1),
-    std::bind(&self::g, this, std::placeholders::_1),
-    std::bind(&self::h, this, std::placeholders::_1),
-    std::bind(&self::dfdx, this, std::placeholders::_1),
-    std::bind(&self::dgdx, this, std::placeholders::_1),
-    std::bind(&self::dhdx, this, std::placeholders::_1),
-    std::bind(&self::dFdx, this, std::placeholders::_1),
-    std::bind(&self::dGdx, this, std::placeholders::_1),
-    std::bind(&self::dHdx, this, std::placeholders::_1));
+    std::bind_front(&self::f, this),
+    std::bind_front(&self::g, this),
+    std::bind_front(&self::h, this),
+    std::bind_front(&self::dfdx, this),
+    std::bind_front(&self::dgdx, this),
+    std::bind_front(&self::dhdx, this),
+    std::bind_front(&self::dFdx, this),
+    std::bind_front(&self::dGdx, this),
+    std::bind_front(&self::dHdx, this));
 }
 
 double SqpMixer::f(const Eigen::VectorXd& _x)

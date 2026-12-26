@@ -63,7 +63,7 @@ void BaseCommandWidget::addField(field::BaseFieldWidget* _widget, bool _overrida
   _widget->layout()->setContentsMargins(-1, 0, -1, 0);
   form_->addVAlignedRow(checkbox, stacked);
 
-  connect(checkbox, &QCheckBox::toggled, std::bind(&self::onCheckBoxToggled, this, std::placeholders::_1, stacked));
+  connect(checkbox, &QCheckBox::toggled, this, std::bind_back(std::bind_front(&self::onCheckBoxToggled, this), stacked));
   connect(_widget, &field::BaseFieldWidget::updated, this, &self::onFieldUpdated);
 
   ++row_;

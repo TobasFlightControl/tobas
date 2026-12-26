@@ -25,7 +25,6 @@
 #include <tobas_dparam_msgs/srv/set_int.hpp>
 #include <tobas_dparam_msgs/srv/set_string.hpp>
 
-using namespace std::placeholders;
 using namespace std::chrono_literals;
 using namespace tobas_dparam_msgs::srv;
 
@@ -66,7 +65,7 @@ void DynamicParamServer::addService(const std::string& _service_name)
 {
   using Callback = std::function<void(
     typename rclcpp::Service<SrvType>::SharedPtr, std::shared_ptr<rmw_request_id_t>, typename SrvType::Request::SharedPtr)>;
-  const Callback cb = std::bind(&DynamicParamServer::callback<SrvType, ValueType>, this, _1, _2, _3);
+  const Callback cb = std::bind_front(&DynamicParamServer::callback<SrvType, ValueType>, this);
   services_.push_back(create_service<SrvType>(_service_name, cb, rclcpp::ServicesQoS()));
 }
 

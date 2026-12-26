@@ -3,6 +3,7 @@
 
 #include "tobas_hardware_setup/rotor_test/rotor_test.hpp"
 
+#include <functional>
 #include <ranges>
 
 #include <QVBoxLayout>
@@ -74,11 +75,13 @@ RotorTestWidget::RotorTestWidget(const rqt::RosQtBridge& _bridge, const Drone& _
     connect(
       rotor_widgets_.at(ch),
       &RotorWidget::targetRPMChanged,
-      std::bind(&self::onTargetRPMChanged, this, std::placeholders::_1, ch));
+      this,
+      std::bind_back(std::bind_front(&self::onTargetRPMChanged, this), ch));
     connect(
       rotor_widgets_.at(ch),
       &RotorWidget::gainChanged,
-      std::bind(&self::onGainChanged, this, std::placeholders::_1, ch));
+      this,
+      std::bind_back(std::bind_front(&self::onGainChanged, this), ch));
   }
 
   connect(&update_timer_, &QTimer::timeout, this, &self::onUpdateTimerTimeout);

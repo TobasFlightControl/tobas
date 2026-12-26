@@ -3,6 +3,8 @@
 
 #include "tobas_simulation_gui/commanders/joint_commander.hpp"
 
+#include <functional>
+
 #include <QDebug>
 #include <QHBoxLayout>
 

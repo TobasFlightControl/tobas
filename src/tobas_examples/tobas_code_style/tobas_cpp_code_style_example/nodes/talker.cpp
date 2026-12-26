@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <functional>
+
 #include <rclcpp/node.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 
@@ -26,7 +28,7 @@ private:
 Talker::Talker(const rclcpp::NodeOptions& _options) : rclcpp::Node("talker", _options)
 {
   pub_ = create_publisher<std_msgs::msg::String>("chatter", 1);
-  timer_ = create_timer(1s, bind(&Talker::timerCb, this));
+  timer_ = create_timer(1s, std::bind(&Talker::timerCb, this));
 }
 
 void Talker::timerCb()

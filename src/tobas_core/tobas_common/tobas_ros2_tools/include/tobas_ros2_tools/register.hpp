@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <functional>
+
 #include <rclcpp/node.hpp>
 #include <rclcpp/qos.hpp>
 
