@@ -5,18 +5,15 @@
 
 #include <cassert>
 #include <cmath>
+#include <numbers>
 
-#include <tobas_math/definitions.hpp>
+#include <tobas_math/core.hpp>
 
 namespace tobas::algo
 {
 double wrapPi(double _angle)
 {
-  _angle = std::fmod(_angle + M_PI, M_2PI);  // Convert `angle` to the range [0, 2pi).
-  if (_angle < 0.0) {
-    _angle += M_2PI;  // Correct the range if `angle` is negative.
-  }
-  return _angle - M_PI;  // Convert from [0, 2pi) to [-pi, pi).
+  return math::wrap(_angle, std::numbers::pi);
 }
 
 void clamp2d(double& _x, double& _y, double _max_length)

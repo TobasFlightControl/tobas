@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cmath>
+#include <type_traits>
 
 namespace tobas::math
 {
@@ -85,24 +86,13 @@ T wrap(T _x, T _n) noexcept
 {
   const auto n2 = 2 * _n;
 
-  // Add a half period for the following steps.
-  _x += _n;
-
-  // Convert x to the range [-2n, 2n).
-  if constexpr (std::is_floating_point<T>::value) {
-    _x = std::fmod(_x, n2);
+  if constexpr (std::is_floating_point_v<T>) {
+    const auto remainder = std::remainder(_x, n2);
+    return remainder == _n ? -_n : remainder;  // `std::remainder` can return either endpoint for a half-period tie.
   }
   else {
-    _x = _x % n2;
+    _x = (_x + _n) % n2;
+    return _x < 0 ? _x + _n : _x - _n;
   }
-
-  // Correct the range if x is negative.
-  if (_x < 0) {
-    _x += n2;
-  }
-
-  // Convert from [0, 2n) to [-n, n).
-  // This also cancels the half period added at the start.
-  return _x - _n;
 }
 }  // namespace tobas::math
