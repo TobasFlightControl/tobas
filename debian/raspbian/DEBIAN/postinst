@@ -1,5 +1,12 @@
 #!/bin/bash
 
+# Include both overlays regardless of the board used to prepare the image.
+for name in tobas-uart0-rx tobas-fc301-buzzer; do
+  overlay="/boot/firmware/overlays/$name"
+  sudo dtc -@ -I dts -O dtb -o "$overlay.dtbo.new" "$overlay.dts" || exit 1
+  sudo mv -f "$overlay.dtbo.new" "$overlay.dtbo" || exit 1
+done
+
 # Apply standard sudoers permissions to the pi user's passwordless sudo rule.
 sudo chmod 440 /etc/sudoers.d/010_pi-nopasswd
 
