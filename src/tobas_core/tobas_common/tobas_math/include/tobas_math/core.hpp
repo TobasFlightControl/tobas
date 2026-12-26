@@ -91,8 +91,8 @@ T wrap(T _x, T _n) noexcept
     return remainder == _n ? -_n : remainder;  // `std::remainder` can return either endpoint for a half-period tie.
   }
   else {
-    _x = (_x + _n) % n2;
-    return _x < 0 ? _x + _n : _x - _n;
+    const auto r = (_x + _n) % n2;
+    return r < 0 ? r + _n : r - _n;
   }
 }
 }  // namespace tobas::math
