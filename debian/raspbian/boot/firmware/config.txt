@@ -1,24 +1,22 @@
-# [config.txt | Raspberry Pi Documentation](https://www.raspberrypi.com/documentation/computers/config_txt.html)
-
 [all]
 
-# Use real-time kernel
+# Use real-time kernel.
 kernel=kernel8_rt.img
 
-# The kernel will be started in 64-bit mode
+# The kernel will be started in 64-bit mode.
 arm_64bit=1
 
 # Derives and loads the corresponding initramfs name from the kernel name.
 # Required to expand the rootfs partition.
 auto_initramfs=1
 
-# Disable unused features
+# Disable unused features.
 dtoverlay=disable-bt
 dtparam=audio=off
 disable_poe_fan=1
 disable_splash=1
 
-# Allow turbo when low-voltage is present
+# Allow turbo even at low voltage.
 avoid_warnings=2
 
 # Settings for the performance of processors
@@ -39,27 +37,33 @@ force_turbo=1
 # gpu_freq=1000
 # force_turbo=1
 
+
+# FC201 (Pi 5) and FC301 (CM5)
 [pi5]
 
-# Allow full current to USB devices
+# Allow full current to USB devices.
 usb_max_current_enable=1
 
-# Shared by FC201 (Pi 5) and FC301 (CM5).
 dtoverlay=spi1-3cs
 dtoverlay=i2c1-pi5,baudrate=400000
-# S.BUS uses only GPIO15. Keep GPIO14 free from UART0 TX.
+
+# S.BUS needs only RX on GPIO15. Leave GPIO14 free for the buzzer.
 dtoverlay=tobas-uart0-rx
+
 dtoverlay=uart2-pi5
 dtoverlay=uart4-pi5
 
-[all]
-# FC201 only. The pi5 filter above also matches CM5.
+
+# FC201 (Pi 5 only)
 [board-type=0x17]
+
 dtoverlay=spi0-2cs
 
-[all]
+
+# FC301 (CM5 only)
 [cm5]
-# FC301 uses GPIO7 for SCL3 instead of SPI0 CS1.
+
+# GPIO7 is SCL3, so SPI0 cannot use CS1.
 dtoverlay=spi0-1cs
 dtoverlay=i2c3-pi5,pins_6_7,baudrate=100000
 
@@ -67,11 +71,9 @@ dtoverlay=i2c3-pi5,pins_6_7,baudrate=100000
 force_eeprom_read=0
 dtoverlay=uart1-pi5
 
-# FC301 buzzer on PWM0 channel 2. Start with GPIO14 low.
+# Buzzer on PWM0 channel 2. Start with GPIO14 low.
 gpio=14=op,dl
 dtoverlay=tobas-fc301-buzzer
 
 dtparam=i2c_arm=on
 dtparam=spi=on
-
-[all]
