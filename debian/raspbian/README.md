@@ -41,13 +41,6 @@ https://zenn.dev/thorie/articles/548emb-install-ros2-offical-ver-on-raspberry-pi
 Complete the first boot before placing the Tobas files on the device: the overlay includes
 `/etc/cloud/cloud-init.disabled`, which can prevent Imager's first-boot customisation from running.
 
-FC201 (Pi 5) and FC301 (CM5) share `boot/firmware/config.txt`. Both use GPIO15
-for S.BUS reception. Only FC301 assigns GPIO14 to PWM0 channel 2 for the buzzer.
-Include both `.dts` files from `boot/firmware/overlays/` when preparing the
-shared image on either board. The post-install step compiles both overlays
-with `device-tree-compiler`. Before rebooting, verify that `tobas-uart0-rx.dtbo`
-and `tobas-fc301-buzzer.dtbo` exist in `/boot/firmware/overlays/`.
-
 1. Transfer the Tobas files from the PC over SSH and place each file under the corresponding root filesystem path.
    When applying `boot/firmware/cmdline.txt`, retain the SD card's actual `root=PARTUUID=...` value
    and match `cfg80211.ieee80211_regdom` to the Wi-Fi country selected in Imager.
