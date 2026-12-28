@@ -390,9 +390,10 @@ std_msgs/Header header
 		int32 sec
 		uint32 nanosec
 	string frame_id
-float64 latitude
-float64 longitude
-float64 altitude
+
+float64 latitude   # [deg]
+float64 longitude  # [deg]
+float64 altitude   # [m]
 ```
 
 #### landed (tobas_msgs/LandedState)
