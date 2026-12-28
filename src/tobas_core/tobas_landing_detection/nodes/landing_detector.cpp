@@ -1,22 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <chrono>
+#include <cmath>
+#include <optional>
+
+#include <rclcpp/duration.hpp>
+#include <rclcpp/time.hpp>
+
 #include <tobas_constants/ros.hpp>
 #include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_kdl/tree_mass_holder.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_ros2_tools/qos.hpp>
-#include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 
 #include <tobas_kdl_msgs_adapter/tree.hpp>
 #include <tobas_kdl_msgs_adapter/wrench_stamped.hpp>
 #include <tobas_msgs/msg/landed_state.hpp>
+#include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
 
 using namespace std::chrono_literals;
 
 namespace tobas
 {
+namespace
+{
+/**
+ * Return true once the condition has held continuously for at least `_duration`.
+ * Record the first true sample's timestamp in `_since` and clear it whenever the condition is false.
+ */
+bool held(
+  std::optional<rclcpp::Time>& _since,
+  bool _condition,
+  const rclcpp::Time& cur_time,
+  const rclcpp::Duration& _duration)
+{
+  if (!_condition) {
+    _since.reset();
+    return false;
+  }
+  if (!_since) {
+    _since = cur_time;
+  }
+  return cur_time - *_since >= _duration;
+}
+}  // namespace
+
 class LandingDetectorNode : public BaseNode
 {
   using self = LandingDetectorNode;
@@ -26,125 +56,136 @@ public:
   explicit LandingDetectorNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
 
 private:
-  bool landed_ = true;
-  tobas_kdl_msgs::WrenchStamped::ConstSharedPtr dist_force_;
-  rclcpp::Time t_last_no_change_;  ///< Last time the upward vertical force crossed the threshold
+  double weight_ = 0.0;  // [kg]
+  tobas_msgs::msg::LandedState landed_;
   dsp::LowPassFilter<double> force_z_lpf_;
-
-  kdl::Tree tree_;
-  kdl::TreeMassHolder mass_holder_;
+  std::optional<rclcpp::Time> last_force_time_, last_odom_time_;
+  std::optional<rclcpp::Time> takeoff_since_, landing_since_;
 
   ros2::PublisherPtr<tobas_msgs::msg::LandedState> landed_pub_;
-
   ros2::SubscriberPtr<kdl::Tree> tree_sub_;
-  ros2::SubscriberPtr<tobas_kdl_msgs::WrenchStamped> dist_force_sub_;
-
+  ros2::SubscriberPtr<tobas_msgs::OdometryWithCovarianceStamped> odom_sub_;
+  ros2::SubscriberPtr<tobas_kdl_msgs::WrenchStamped> force_sub_;
   ros2::TimerPtr publish_timer_;
 
-  void publishCurrentLandedState(const builtin_interfaces::msg::Time& _stamp);
-  void changeState(bool _landed, const builtin_interfaces::msg::Time& _stamp);
+  void transition(uint8_t _state);
 
   void treeCb(const kdl::Tree::ConstSharedPtr& _tree);
-  void disturbanceForceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _dist_force);
+  void forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force);
+  void odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom);
 
   void publishTimerCb();
 };
 
 LandingDetectorNode::LandingDetectorNode(const rclcpp::NodeOptions& _options)
-  : super("landing_detector", nodeOptions_Default(_options)), mass_holder_(tree_)
+  : super("landing_detector", nodeOptions_Default(_options))
 {
-  constexpr double kDistForceLpfCutoff = 1.0;  // [Hz]
-  force_z_lpf_.setCutoffFrequency(kDistForceLpfCutoff);
+  landed_.state = tobas_msgs::msg::LandedState::UNKNOWN;
+  force_z_lpf_.setCutoffFrequency(1.0);
 
   landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded);
+
   tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
+  odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
+  force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::forceCb, this);
+
+  publish_timer_ = createTimer(50ms, &self::publishTimerCb, this);
 }
 
-void LandingDetectorNode::publishCurrentLandedState(const builtin_interfaces::msg::Time& _stamp)
+void LandingDetectorNode::transition(uint8_t _state)
 {
-  auto msg = std::make_unique<tobas_msgs::msg::LandedState>();
-  msg->header.stamp = _stamp;
-  msg->landed = landed_;
-  landed_pub_->publish(std::move(msg));
-}
+  takeoff_since_.reset();
+  landing_since_.reset();
 
-void LandingDetectorNode::changeState(bool _landed, const builtin_interfaces::msg::Time& _stamp)
-{
-  landed_ = _landed;
-  t_last_no_change_ = _stamp;
-  publishCurrentLandedState(_stamp);
-  publish_timer_->reset();
+  if (landed_.state == _state) {
+    return;
+  }
+
+  TOBAS_INFO("Landing state changed from ", static_cast<int>(landed_.state), " to ", static_cast<int>(_state));
+
+  landed_.state = _state;
+  landed_pub_->publish(landed_);
 }
 
 void LandingDetectorNode::treeCb(const kdl::Tree::ConstSharedPtr& _tree)
 {
-  tree_ = *_tree;
-  mass_holder_.updateInternalDataStructures();
-
-  if (!dist_force_sub_) {
-    dist_force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::disturbanceForceCb, this);
-  }
+  weight_ = kdl::TreeMassHolder(*_tree).getMass() * st::kGravity;
 }
 
-void LandingDetectorNode::disturbanceForceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _dist_force)
+void LandingDetectorNode::forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force)
 {
-  // Get the latest vertical force wrt. the world frame.
-  const auto& force_z = _dist_force->wrench.force.z();
+  const auto force_z = _force->wrench.force.z();
+  const rclcpp::Time cur_time(_force->header.stamp);
 
-  // First message
-  if (!dist_force_) {
-    dist_force_ = _dist_force;
-    t_last_no_change_ = _dist_force->header.stamp;
+  if (last_force_time_) {
+    force_z_lpf_.update(force_z, (cur_time - *last_force_time_).seconds());
+  }
+  else {
     force_z_lpf_.setValue(force_z);
-    publish_timer_ = createTimer(1s, &self::publishTimerCb, this);
+  }
+
+  last_force_time_ = cur_time;
+}
+
+void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom)
+{
+  if (weight_ <= 0.0 || !last_force_time_) {
     return;
   }
 
-  // Smooth the vertical force.
-  const auto dt = (_dist_force->header.stamp - dist_force_->header.stamp).seconds();
-  force_z_lpf_.update(force_z, dt);
+  const rclcpp::Time cur_time(_odom->header.stamp);
+  last_odom_time_ = cur_time;
+  landed_.header.stamp = cur_time;
 
-  // Update the latest message.
-  dist_force_ = _dist_force;
+  const auto& odom = _odom->odom.odom;
+  const auto& rot_WB = odom.frame.M;
+  const auto vel_W = rot_WB * odom.twist.vel;
+  const auto& gyro_B = odom.twist.rot;
+  const auto horizontal_speed = std::hypot(vel_W.x(), vel_W.y());  // [m/s]
+  const auto vertical_speed = std::abs(vel_W.z());                 // [m/s]
+  const auto attitude_rate = std::hypot(gyro_B.x(), gyro_B.y());   // [rad/s]
+  const auto reaction = force_z_lpf_.getValue() / weight_;         // [-]
 
-  // Change the takeoff/landing state if the upward external force (ground reaction force)
-  // stays beyond the threshold ratio to weight for a fixed time.
-  const auto& cur_time = _dist_force->header.stamp;
-  const auto& force_z_filt = force_z_lpf_.getValue();
-  const auto weight = mass_holder_.getMass() * st::kGravity;
-  if (landed_) {
-    constexpr double kTakeoffWeightRateThresh = 0.3;  // [-]
-    const auto force_z_thresh = weight * kTakeoffWeightRateThresh;
-    if (force_z_filt < force_z_thresh) {
-      constexpr auto kTakeoffDetectTimeThresh = 200ms;
-      if (cur_time - t_last_no_change_ > kTakeoffDetectTimeThresh) {
-        TOBAS_INFO("Takeoff detected.");
-        changeState(false, cur_time);
+  const auto airborne = reaction < 0.3;
+  const auto contact = reaction > 0.7 && vertical_speed < 0.3 && horizontal_speed < 0.5;
+  const auto settled = contact && reaction > 0.9 && vertical_speed < 0.2 && attitude_rate < 10.0 * st::kDeg2Rad;
+
+  constexpr auto kTakeoffTime = 200ms;
+  constexpr auto kContactTime = 200ms;
+  constexpr auto kSettledTime = 1s;
+  switch (landed_.state) {
+    case tobas_msgs::msg::LandedState::UNKNOWN:
+      if (held(takeoff_since_, airborne, cur_time, kTakeoffTime)) {
+        transition(tobas_msgs::msg::LandedState::AIRBORNE);
       }
-    }
-    else {
-      t_last_no_change_ = cur_time;
-    }
-  }
-  else {
-    constexpr double kLandWeightRateThresh = 0.7;  // [-]
-    const auto force_z_thresh = weight * kLandWeightRateThresh;
-    if (force_z_filt > force_z_thresh) {
-      constexpr auto kLandDetectTimeThresh = 1s;
-      if (cur_time - t_last_no_change_ > kLandDetectTimeThresh) {
-        TOBAS_INFO("Landing detected.");
-        changeState(true, cur_time);
+      else if (held(landing_since_, settled, cur_time, kContactTime + kSettledTime)) {
+        transition(tobas_msgs::msg::LandedState::LANDED);
       }
-    }
-    else {
-      t_last_no_change_ = cur_time;
-    }
+      break;
+    case tobas_msgs::msg::LandedState::LANDED:
+      if (held(takeoff_since_, airborne, cur_time, kTakeoffTime)) {
+        transition(tobas_msgs::msg::LandedState::AIRBORNE);
+      }
+      break;
+    case tobas_msgs::msg::LandedState::AIRBORNE:
+      if (held(landing_since_, contact, cur_time, kContactTime)) {
+        transition(tobas_msgs::msg::LandedState::LANDING_SUSPECT);
+      }
+      break;
+    case tobas_msgs::msg::LandedState::LANDING_SUSPECT:
+      if (!contact) {
+        transition(tobas_msgs::msg::LandedState::AIRBORNE);
+      }
+      else if (held(landing_since_, settled, cur_time, kSettledTime)) {
+        transition(tobas_msgs::msg::LandedState::LANDED);
+      }
+      break;
   }
 }
 
 void LandingDetectorNode::publishTimerCb()
 {
-  publishCurrentLandedState(now());
+  landed_pub_->publish(landed_);
 }
 }  // namespace tobas
 

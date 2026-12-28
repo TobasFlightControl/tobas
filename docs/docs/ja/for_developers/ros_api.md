@@ -396,21 +396,6 @@ float64 longitude  # [deg]
 float64 altitude   # [m]
 ```
 
-#### landed (tobas_msgs/LandedState)
-
-着陸判定の結果を配信します．
-`landed`が`true`なら着陸していると判定されています．
-ロータのアーム状態は`arming`で別途確認できます．
-
-```txt
-std_msgs/Header header
-	builtin_interfaces/Time stamp
-		int32 sec
-		uint32 nanosec
-	string frame_id
-bool landed
-```
-
 #### magnetic_field_ref (tobas_msgs/MagneticField)
 
 状態推定器が使用する地磁気の基準ベクトルをグローバル座標系で配信します．

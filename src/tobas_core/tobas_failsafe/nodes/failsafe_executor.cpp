@@ -196,7 +196,7 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
   const auto horizontal_position_accurate = (_health->horizontal_position_accuracy == VH::PASSED);
   const auto vertical_position_accurate = (_health->vertical_position_accuracy == VH::PASSED);
 
-  const auto landed = (landed_ && landed_->landed);
+  const auto landed = landed_ && landed_->state == tobas_msgs::msg::LandedState::LANDED;
   const auto rcin_ok = (!radio_link_lost && rcin_ && rcin_->status == tobas_msgs::msg::RCInput::STATUS_OK);
   const auto manual_ctrl_enabled = (rcin_ok && rcin_->enable);
   const auto landing_ready = (!manual_ctrl_enabled && vertical_position_accurate);
