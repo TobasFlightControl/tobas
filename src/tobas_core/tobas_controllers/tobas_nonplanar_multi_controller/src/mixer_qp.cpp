@@ -67,7 +67,7 @@ std::expected<Eigen::VectorXd, std::string> QpMixer::solve(
   }
 
   // Right-hand side of the translational EoM.
-  const kdl::Vector grav_W(0, 0, -st::kGravity);
+  const auto grav_W = kdl::Vector::Z(-st::kGravity);
   auto eom_trans_right_W = mass * (_tar_acc_w - grav_W) - _ext_force_w;  // [N]
   eom_trans_right_W.z(std::max(eom_trans_right_W.z(), 0.0));
   h_.head<3>() = _cur_rot.inverse(eom_trans_right_W).data;

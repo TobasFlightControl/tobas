@@ -836,8 +836,8 @@ bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const 
     // Create the command.
     const auto traj_point_z = traj_z.get(t);
     command_.pos.set(start_pos.x(), start_pos.y(), traj_point_z.p);
-    command_.vel.set(0.0, 0.0, traj_point_z.v);
-    command_.acc.set(0.0, 0.0, traj_point_z.a);
+    command_.vel = kdl::Vector::Z(traj_point_z.v);
+    command_.acc = kdl::Vector::Z(traj_point_z.a);
     command_.rot.set(0.0, 0.0, start_yaw);
 
     // Publish the command.
@@ -921,7 +921,7 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
       const auto& cur_pos = odom_->odom.odom.frame.p;
       command_.pos.set(cur_pos.x(), cur_pos.y(), tar_z);
     }
-    command_.vel.set(0.0, 0.0, -speed);
+    command_.vel = kdl::Vector::Z(-speed);
     command_.acc.setZero();
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 

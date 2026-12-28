@@ -8,7 +8,7 @@
 
 namespace tobas::y_axis_tilt_multicopter
 {
-TranslationalEoM::TranslationalEoM(const kdl::Tree& _tree) : mass_holder_(_tree), grav_W_(0, 0, -st::kGravity)
+TranslationalEoM::TranslationalEoM(const kdl::Tree& _tree) : mass_holder_(_tree), grav_W_(kdl::Vector::Z(-st::kGravity))
 {
 }
 

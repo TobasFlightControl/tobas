@@ -169,7 +169,7 @@ std::expected<MixerSolution, std::string> QpMixer::solve(
   }
 
   // Right-hand side of the translational EoM.
-  const kdl::Vector grav_W(0, 0, -st::kGravity);
+  const auto grav_W = kdl::Vector::Z(-st::kGravity);
   auto eom_trans_right_W = mass * (_tar_acc_w - grav_W) - _ext_force_w;  // [N]
   // When the acceleration magnitude is small, such as during landing,
   // the rate of change in the tilt-angle solution becomes relatively large.

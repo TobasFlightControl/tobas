@@ -60,6 +60,9 @@ public:
   static inline Vector UnitX();
   static inline Vector UnitY();
   static inline Vector UnitZ();
+  static inline Vector X(double _x);
+  static inline Vector Y(double _y);
+  static inline Vector Z(double _z);
 
   /** Access to elements, range checked when NDEBUG is not set, from 0..2 */
   inline double operator()(size_t _index) const;
@@ -191,6 +194,21 @@ inline Vector Vector::UnitY()
 inline Vector Vector::UnitZ()
 {
   return Vector(Eigen::Vector3d::UnitZ());
+}
+
+inline Vector Vector::X(double _x)
+{
+  return Vector(_x, 0.0, 0.0);
+}
+
+inline Vector Vector::Y(double _y)
+{
+  return Vector(0.0, _y, 0.0);
+}
+
+inline Vector Vector::Z(double _z)
+{
+  return Vector(0.0, 0.0, _z);
 }
 
 inline double Vector::operator()(size_t _index) const

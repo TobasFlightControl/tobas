@@ -84,7 +84,7 @@ std::expected<MixerSolution, std::string> SqpMixer::solve(
   }
 
   // Right-hand side of the translational EoM.
-  const kdl::Vector grav_W(0, 0, -st::kGravity);
+  const auto grav_W = kdl::Vector::Z(-st::kGravity);
   const auto eom_trans_right_W = mass * (_tar_acc_w - grav_W) - _ext_force_w;  // [N]
   d_.head<3>() = _cur_rot.inverse(eom_trans_right_W).data;
 

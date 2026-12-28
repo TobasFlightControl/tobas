@@ -36,7 +36,7 @@ class TreeDynParam : public TreeSolverI
   using super = TreeSolverI;
 
 public:
-  explicit TreeDynParam(const Tree& _tree, const Vector& _grav = Vector(0.0, 0.0, -st::kGravity));
+  explicit TreeDynParam(const Tree& _tree, const Vector& _grav = Vector::Z(-st::kGravity));
 
   void updateInternalDataStructures() override;
 
