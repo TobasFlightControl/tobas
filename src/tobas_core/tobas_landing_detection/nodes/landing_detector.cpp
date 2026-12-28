@@ -46,6 +46,22 @@ bool held(
   }
   return cur_time - *_since >= _duration;
 }
+
+const char* stateName(uint8_t _state)
+{
+  switch (_state) {
+    case tobas_msgs::msg::LandedState::UNKNOWN:
+      return "UNKNOWN";
+    case tobas_msgs::msg::LandedState::AIRBORNE:
+      return "AIRBORNE";
+    case tobas_msgs::msg::LandedState::LANDING_SUSPECT:
+      return "LANDING_SUSPECT";
+    case tobas_msgs::msg::LandedState::LANDED:
+      return "LANDED";
+    default:
+      return "INVALID";
+  }
+}
 }  // namespace
 
 class LandingDetectorNode : public BaseNode
@@ -107,7 +123,7 @@ void LandingDetectorNode::transition(uint8_t _state)
     return;
   }
 
-  TOBAS_INFO("Landing state changed from ", static_cast<int>(landed_.state), " to ", static_cast<int>(_state));
+  TOBAS_INFO("Landing state changed from ", stateName(landed_.state), " to ", stateName(_state), ".");
 
   landed_.state = _state;
   landed_pub_->publish(landed_);
