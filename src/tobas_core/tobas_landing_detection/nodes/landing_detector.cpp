@@ -77,7 +77,7 @@ private:
   std::optional<double> min_thrust_sum_;  // [N]
 
   tobas_msgs::msg::LandedState landed_;
-  dsp::LowPassFilter<double> force_z_lpf_;
+  dsp::LowPassFilter<double> ver_force_lpf_, atti_rate_lpf_;
   std::optional<rclcpp::Time> last_force_time_, last_odom_time_;
   std::optional<rclcpp::Time> takeoff_since_, landing_since_;
 
@@ -102,7 +102,10 @@ LandingDetectorNode::LandingDetectorNode(const rclcpp::NodeOptions& _options)
   : super("landing_detector", nodeOptions_Default(_options))
 {
   landed_.state = tobas_msgs::msg::LandedState::UNKNOWN;
-  force_z_lpf_.setCutoffFrequency(1.0);
+
+  constexpr double kLpfCutoff = 2.0;  // [Hz]
+  ver_force_lpf_.setCutoffFrequency(kLpfCutoff);
+  atti_rate_lpf_.setCutoffFrequency(kLpfCutoff);
 
   landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded);
 
@@ -145,14 +148,14 @@ void LandingDetectorNode::droneCb(const Drone::ConstSharedPtr& _drone)
 
 void LandingDetectorNode::forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force)
 {
-  const auto force_z = _force->wrench.force.z();
+  const auto ver_force = _force->wrench.force.z();
   const rclcpp::Time cur_time(_force->header.stamp);
 
   if (last_force_time_) {
-    force_z_lpf_.update(force_z, (cur_time - *last_force_time_).seconds());
+    ver_force_lpf_.update(ver_force, (cur_time - *last_force_time_).seconds());
   }
   else {
-    force_z_lpf_.setValue(force_z);
+    ver_force_lpf_.setValue(ver_force);
   }
 
   last_force_time_ = cur_time;
@@ -164,26 +167,37 @@ void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped
     return;
   }
 
+  const auto& odom = _odom->odom.odom;
   const rclcpp::Time cur_time(_odom->header.stamp);
+
+  // Compute the magnitude of the roll and pitch rates before filtering
+  // so that opposite rates do not cancel out when the vehicle rocks.
+  // The filter attenuates brief gyro spikes.
+  const auto& gyro_B = odom.twist.rot;
+  const auto atti_rate = std::hypot(gyro_B.x(), gyro_B.y());  // [rad/s]
+  if (last_odom_time_) {
+    atti_rate_lpf_.update(atti_rate, (cur_time - *last_odom_time_).seconds());
+  }
+  else {
+    atti_rate_lpf_.setValue(atti_rate);
+  }
+
   last_odom_time_ = cur_time;
   landed_.header.stamp = cur_time;
 
-  const auto& odom = _odom->odom.odom;
   const auto& rot_WB = odom.frame.M;
   const auto vel_W = rot_WB * odom.twist.vel;
-  const auto& gyro_B = odom.twist.rot;
-  const auto horizontal_speed = std::hypot(vel_W.x(), vel_W.y());  // [m/s]
-  const auto vertical_speed = std::abs(vel_W.z());                 // [m/s]
-  const auto attitude_rate = std::hypot(gyro_B.x(), gyro_B.y());   // [rad/s]
+  const auto hor_speed = std::hypot(vel_W.x(), vel_W.y());  // [m/s]
+  const auto ver_speed = std::abs(vel_W.z());               // [m/s]
 
   // A high minimum rotor speed can keep the ground reaction force below the landing threshold.
   // Normalize it by the vehicle weight minus the total minimum thrust.
-  const auto remaining_weight = *weight_ - *min_thrust_sum_;         // [N]
-  const auto reaction = force_z_lpf_.getValue() / remaining_weight;  // [-]
+  const auto remaining_weight = *weight_ - *min_thrust_sum_;           // [N]
+  const auto reaction = ver_force_lpf_.getValue() / remaining_weight;  // [-]
 
   const auto airborne = reaction < 0.3;
-  const auto contact = reaction > 0.7 && vertical_speed < 0.3 && horizontal_speed < 0.5;
-  const auto settled = contact && reaction > 0.9 && vertical_speed < 0.2 && attitude_rate < 10.0 * st::kDeg2Rad;
+  const auto contact = reaction > 0.7 && ver_speed < 0.3 && hor_speed < 0.5;
+  const auto settled = contact && reaction > 0.9 && ver_speed < 0.2 && atti_rate_lpf_.getValue() < 10.0 * st::kDeg2Rad;
 
   constexpr auto kTakeoffTime = 200ms;
   constexpr auto kContactTime = 200ms;
