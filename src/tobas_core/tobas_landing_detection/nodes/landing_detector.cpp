@@ -15,6 +15,7 @@
 #include <tobas_ros2_tools/qos.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 
+#include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
 #include <tobas_kdl_msgs_adapter/wrench_stamped.hpp>
 #include <tobas_msgs/msg/landed_state.hpp>
@@ -56,7 +57,9 @@ public:
   explicit LandingDetectorNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
 
 private:
-  double weight_ = 0.0;  // [kg]
+  std::optional<double> weight_;          // [N]
+  std::optional<double> min_thrust_sum_;  // [N]
+
   tobas_msgs::msg::LandedState landed_;
   dsp::LowPassFilter<double> force_z_lpf_;
   std::optional<rclcpp::Time> last_force_time_, last_odom_time_;
@@ -64,6 +67,7 @@ private:
 
   ros2::PublisherPtr<tobas_msgs::msg::LandedState> landed_pub_;
   ros2::SubscriberPtr<kdl::Tree> tree_sub_;
+  ros2::SubscriberPtr<Drone> drone_sub_;
   ros2::SubscriberPtr<tobas_msgs::OdometryWithCovarianceStamped> odom_sub_;
   ros2::SubscriberPtr<tobas_kdl_msgs::WrenchStamped> force_sub_;
   ros2::TimerPtr publish_timer_;
@@ -71,6 +75,7 @@ private:
   void transition(uint8_t _state);
 
   void treeCb(const kdl::Tree::ConstSharedPtr& _tree);
+  void droneCb(const Drone::ConstSharedPtr& _drone);
   void forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force);
   void odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom);
 
@@ -86,6 +91,7 @@ LandingDetectorNode::LandingDetectorNode(const rclcpp::NodeOptions& _options)
   landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded);
 
   tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::forceCb, this);
 
@@ -112,6 +118,15 @@ void LandingDetectorNode::treeCb(const kdl::Tree::ConstSharedPtr& _tree)
   weight_ = kdl::TreeMassHolder(*_tree).getMass() * st::kGravity;
 }
 
+void LandingDetectorNode::droneCb(const Drone::ConstSharedPtr& _drone)
+{
+  double min_thrust_sum = 0.0;
+  for (const auto& [link_name, _] : _drone->prop->rotors) {
+    min_thrust_sum += _drone->prop->minThrust(link_name);
+  }
+  min_thrust_sum_ = min_thrust_sum;
+}
+
 void LandingDetectorNode::forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force)
 {
   const auto force_z = _force->wrench.force.z();
@@ -129,7 +144,7 @@ void LandingDetectorNode::forceCb(const tobas_kdl_msgs::WrenchStamped::ConstShar
 
 void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom)
 {
-  if (weight_ <= 0.0 || !last_force_time_) {
+  if (!weight_ || !min_thrust_sum_ || !last_force_time_) {
     return;
   }
 
@@ -144,7 +159,11 @@ void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped
   const auto horizontal_speed = std::hypot(vel_W.x(), vel_W.y());  // [m/s]
   const auto vertical_speed = std::abs(vel_W.z());                 // [m/s]
   const auto attitude_rate = std::hypot(gyro_B.x(), gyro_B.y());   // [rad/s]
-  const auto reaction = force_z_lpf_.getValue() / weight_;         // [-]
+
+  // A high minimum rotor speed can keep the ground reaction force below the landing threshold.
+  // Normalize it by the vehicle weight minus the total minimum thrust.
+  const auto remaining_weight = *weight_ - *min_thrust_sum_;         // [N]
+  const auto reaction = force_z_lpf_.getValue() / remaining_weight;  // [-]
 
   const auto airborne = reaction < 0.3;
   const auto contact = reaction > 0.7 && vertical_speed < 0.3 && horizontal_speed < 0.5;

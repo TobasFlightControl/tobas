@@ -4,7 +4,7 @@ project(tobas_landing_detection)
 find_package(tobas_cmake REQUIRED)
 tobas_default_build_type()
 
-set(AMENT_DEPENDENCIES tobas_dsp tobas_node tobas_msgs_adapter)
+set(AMENT_DEPENDENCIES tobas_dsp tobas_node tobas_msgs_adapter tobas_drone_msgs_adapter)
 
 find_package(ament_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
@@ -14,8 +14,9 @@ endforeach()
 include_directories(include)
 
 tobas_add_shared_library(
-  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES tobas_dsp::tobas_dsp tobas_node::tobas_node
-                                                               tobas_msgs_adapter::tobas_msgs_adapter
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
+  LINK_LIBRARIES tobas_dsp::tobas_dsp tobas_node::tobas_node tobas_msgs_adapter::tobas_msgs_adapter
+                 tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
 tobas_register_nodes(${PROJECT_NAME}_node "tobas::LandingDetectorNode=landing_detector")
 
