@@ -39,26 +39,20 @@ bool TranslationalEoM::solve(
   // The mixer ignores delay in tilt-angle tracking, so large tilt-angle displacement should be avoided.
   // Therefore, at minimum, ensure that thrust is generated vertically upward.
   f_W.z(std::max(f_W.z(), mass * kMinVerticalForcePerMass));
-
-  // Convert the target force to the local coordinate system before roll.
-  const auto f_L = kdl::Rotation::RPY(0.0, tar_pitch, tar_yaw).inverse(f_W);
-  const auto& fx = f_L.x();
-  const auto& fy = f_L.y();
-  const auto& fz = f_L.z();
-
-  // Compute the rotation angle around the third rotation axis.
-  const auto cos_pitch = std::cos(tar_pitch);
-  const auto sin_pitch = std::sin(tar_pitch);
-  const auto den = fx * sin_pitch - fz * cos_pitch;
-  if (den == 0.0) {
+  if (f_W.z() == 0.0) {
     std::cerr << "Free fall is commanded." << std::endl;
     return false;
   }
-  const auto sin_phi = std::clamp(fy / den, -1.0, 1.0);
-  const auto phi = std::asin(sin_phi);
+
+  // Convert the target force to the local coordinate system before roll.
+  const auto f_L = kdl::Rotation::RPY(0.0, tar_pitch, tar_yaw).inverse(f_W);
+  const auto& fy = f_L.y();
+
+  // Compute the rotation angle around the third rotation axis.
+  const auto phi = std::atan2(-fy, f_W.z());
 
   // Compute the third rotation matrix.
-  const kdl::Vector n(cos_pitch, 0.0, sin_pitch);
+  const kdl::Vector n(std::cos(tar_pitch), 0.0, std::sin(tar_pitch));
   const auto rot_x = kdl::Rotation::Rot(n, phi);
 
   // Compute the thrust sum viewed from the body coordinate system.
