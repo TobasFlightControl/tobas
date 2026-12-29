@@ -1019,13 +1019,7 @@ bool MulticopterMissionExecutorNode::executeRTL(
   }
 
   // Land.
-  Land land;
-  land.timeout = _goal.timeout;
-  if (!executeLand(land, _gh, _res)) {
-    return false;
-  }
-
-  return true;
+  return executeLand(Land(), _gh, _res);
 }
 
 void MulticopterMissionExecutorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom)

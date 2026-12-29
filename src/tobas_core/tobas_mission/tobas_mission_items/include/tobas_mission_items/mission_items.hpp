@@ -55,8 +55,6 @@ struct PACKED Takeoff
 struct PACKED Land
 {
   std::float64_t speed = 0.0;  ///< [m/s]
-
-  std::float64_t timeout = 0.0;  ///< [s]
 };
 
 struct PACKED ReturnToLaunch
