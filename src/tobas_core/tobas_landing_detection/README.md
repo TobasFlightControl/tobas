@@ -10,7 +10,7 @@ It publishes [LandedState](../tobas_msgs/msg/LandedState.msg) on the latched `la
 stateDiagram-v2
     [*] --> UNKNOWN
     UNKNOWN --> AIRBORNE : Airborne for 200 ms
-    UNKNOWN --> LANDED : Settled for 1.2 s
+    UNKNOWN --> LANDED : Settled for 1 s
     AIRBORNE --> LANDING_SUSPECT : Contact for 200 ms
     LANDING_SUSPECT --> AIRBORNE : Contact lost (immediate)
     LANDING_SUSPECT --> LANDED : Settled for 1 s
@@ -19,7 +19,8 @@ stateDiagram-v2
 
 The detector evaluates the conditions on each `odom` message after receiving `kdl_tree`, `drone`, and `disturbance_force`.
 It measures each hold time from the first qualifying odometry timestamp and resets the timer when the condition fails or the state changes.
-The 1 s settling period starts with the first settled sample after entering `LANDING_SUSPECT`.
+At startup, the detector can confirm landing directly after 1 s of continuous settling.
+During a landing from `AIRBORNE`, the 1 s settling period starts with the first settled sample after entering `LANDING_SUSPECT`.
 If settling is interrupted while contact persists, the vehicle stays in `LANDING_SUSPECT` and only the settling timer resets.
 
 ## Detection criteria

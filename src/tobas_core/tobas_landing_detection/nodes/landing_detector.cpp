@@ -196,7 +196,7 @@ void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped
       if (held(takeoff_since_, airborne, cur_time, kTakeoffTime)) {
         transition(tobas_msgs::msg::LandedState::AIRBORNE);
       }
-      else if (held(landing_since_, settled, cur_time, kContactTime + kSettledTime)) {
+      else if (held(landing_since_, settled, cur_time, kSettledTime)) {
         transition(tobas_msgs::msg::LandedState::LANDED);
       }
       break;
