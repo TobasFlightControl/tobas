@@ -3,6 +3,7 @@
 
 #include "tobas_random_axis_tilt_multi_controller/mixer_qp.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <ranges>
 #include <utility>
@@ -47,6 +48,7 @@ void QpMixer::updateInternalDataStructures()
 
   fk_solver_.updateInternalDataStructures();
   inertia_solver_.updateInternalDataStructures();
+  min_thrust_sum_ = drone_.prop->computeMinThrustSum();
 
   const auto nr = drone_.prop->numRotors();
 
@@ -171,12 +173,8 @@ std::expected<MixerSolution, std::string> QpMixer::solve(
   // Right-hand side of the translational EoM.
   const auto grav_W = kdl::Vector::Z(-st::kGravity);
   auto eom_trans_right_W = mass * (_tar_acc_w - grav_W) - _ext_force_w;  // [N]
-  // When the acceleration magnitude is small, such as during landing,
-  // the rate of change in the tilt-angle solution becomes relatively large.
-  // The mixer ignores delay in tilt-angle tracking, so large tilt-angle displacement should be avoided.
-  // Therefore, at minimum, ensure that thrust is generated vertically upward.
-  constexpr double kMinVerticalForcePerMass = 1.0;  // [m/s^2]
-  eom_trans_right_W.z(std::max(eom_trans_right_W.z(), mass * kMinVerticalForcePerMass));
+  // Use the same vertical thrust floor as the landing detector to limit tilt changes at low thrust.
+  eom_trans_right_W.z(std::max(eom_trans_right_W.z(), min_thrust_sum_));
   f_.head<3>() = _cur_rot.inverse(eom_trans_right_W).data;
 
   // Right-hand side of the rotational EoM.
