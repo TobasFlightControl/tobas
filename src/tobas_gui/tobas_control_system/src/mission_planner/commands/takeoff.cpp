@@ -13,6 +13,7 @@ TakeoffWidget::TakeoffWidget()
   max_accel_ = new field::TakeoffMaxAccelWidget();
   max_jerk_ = new field::TakeoffMaxJerkWidget();
   altitude_tolerance_ = new field::AltitudeToleranceWidget();
+  timeout_ = new field::TimeoutWidget(10.0, "Extra time to reach the target altitude. On timeout, land if airborne.");
 
   addField(altitude_);
   addField(altitude_frame_);
@@ -20,6 +21,7 @@ TakeoffWidget::TakeoffWidget()
   addField(max_accel_, true);
   addField(max_jerk_, true);
   addField(altitude_tolerance_);
+  addField(timeout_);
 }
 
 const char* TakeoffWidget::name() const
@@ -37,7 +39,7 @@ mission::Takeoff TakeoffWidget::dump() const
   res.max_accel = maxAccel();
   res.max_jerk = maxJerk();
   res.altitude_tolerance = altitudeTolerance();
-  res.timeout = 0.0;  // TODO
+  res.timeout = timeout();
 
   return res;
 }
@@ -50,6 +52,7 @@ void TakeoffWidget::load(const mission::Takeoff& _src)
   maxAccel(_src.max_accel);
   maxJerk(_src.max_jerk);
   altitudeTolerance(_src.altitude_tolerance);
+  timeout(_src.timeout);
 }
 
 double TakeoffWidget::altitude() const
@@ -82,6 +85,11 @@ double TakeoffWidget::altitudeTolerance() const
   return getValueOrDefault(altitude_tolerance_);
 }
 
+double TakeoffWidget::timeout() const
+{
+  return getValueOrDefault(timeout_);
+}
+
 void TakeoffWidget::altitude(double _value)
 {
   altitude_->setValue(_value);
@@ -110,5 +118,10 @@ void TakeoffWidget::maxJerk(double _value)
 void TakeoffWidget::altitudeTolerance(double _value)
 {
   setValueOrDefault(altitude_tolerance_, _value);
+}
+
+void TakeoffWidget::timeout(double _value)
+{
+  setValueOrDefault(timeout_, _value);
 }
 }  // namespace tobas::gui::ctrl

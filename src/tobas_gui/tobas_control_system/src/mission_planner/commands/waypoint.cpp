@@ -22,6 +22,8 @@ WaypointWidget::WaypointWidget()
   max_head_acc_ = new field::MaxHeadingAccelWidget();
   acceptance_radius_ = new field::AcceptanceRadiusWidget();
   altitude_tolerance_ = new field::AltitudeToleranceWidget();
+  timeout_ = new field::TimeoutWidget(
+    10.0, "Extra time to reach the end of the segment. On timeout, immediately return to launch if available or land.");
 
   addField(latitude_);
   addField(longitude_);
@@ -38,6 +40,7 @@ WaypointWidget::WaypointWidget()
   addField(max_head_acc_, true);
   addField(acceptance_radius_);
   addField(altitude_tolerance_);
+  addField(timeout_);
 
   updateToleranceFieldsEnabled();
 }
@@ -67,7 +70,7 @@ mission::Waypoint WaypointWidget::dump() const
   res.max_heading_accel = maxHeadingAccel();
   res.acceptance_radius = acceptanceRadius();
   res.altitude_tolerance = altitudeTolerance();
-  res.timeout = 0.0;  // TODO
+  res.timeout = timeout();
 
   return res;
 }
@@ -89,6 +92,7 @@ void WaypointWidget::load(const mission::Waypoint& _src)
   maxHeadingAccel(_src.max_heading_accel);
   acceptanceRadius(_src.acceptance_radius);
   altitudeTolerance(_src.altitude_tolerance);
+  timeout(_src.timeout);
 }
 
 double WaypointWidget::latitude() const
@@ -166,6 +170,11 @@ double WaypointWidget::altitudeTolerance() const
   return getValueOrDefault(altitude_tolerance_);
 }
 
+double WaypointWidget::timeout() const
+{
+  return getValueOrDefault(timeout_);
+}
+
 void WaypointWidget::latitude(double _value)
 {
   latitude_->setValue(_value);
@@ -241,6 +250,11 @@ void WaypointWidget::altitudeTolerance(double _value)
   setValueOrDefault(altitude_tolerance_, _value);
 }
 
+void WaypointWidget::timeout(double _value)
+{
+  setValueOrDefault(timeout_, _value);
+}
+
 bool WaypointWidget::isSplineSegmentEnd() const
 {
   return spline_segment_end_;
@@ -256,5 +270,6 @@ void WaypointWidget::updateToleranceFieldsEnabled()
 {
   acceptance_radius_->setEnabled(spline_segment_end_);
   altitude_tolerance_->setEnabled(spline_segment_end_);
+  timeout_->setEnabled(spline_segment_end_);
 }
 }  // namespace tobas::gui::ctrl

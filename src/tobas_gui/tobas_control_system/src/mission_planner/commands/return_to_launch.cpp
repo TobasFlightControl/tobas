@@ -18,6 +18,8 @@ ReturnToLaunchWidget::ReturnToLaunchWidget()
   max_head_acc_ = new field::MaxHeadingAccelWidget();
   acceptance_radius_ = new field::AcceptanceRadiusWidget();
   altitude_tolerance_ = new field::AltitudeToleranceWidget();
+  timeout_ = new field::TimeoutWidget(
+    15.0, "Extra time to reach each return target after its trajectory ends. On timeout, start landing.");
 
   addField(min_alt_, true);
   addField(max_hor_vel_, true);
@@ -30,6 +32,7 @@ ReturnToLaunchWidget::ReturnToLaunchWidget()
   addField(max_head_acc_, true);
   addField(acceptance_radius_);
   addField(altitude_tolerance_);
+  addField(timeout_);
 }
 
 const char* ReturnToLaunchWidget::name() const
@@ -52,7 +55,7 @@ mission::ReturnToLaunch ReturnToLaunchWidget::dump() const
   res.max_heading_accel = maxHeadingAccel();
   res.acceptance_radius = acceptanceRadius();
   res.altitude_tolerance = altitudeTolerance();
-  res.timeout = 0.0;  // TODO
+  res.timeout = timeout();
 
   return res;
 }
@@ -70,6 +73,7 @@ void ReturnToLaunchWidget::load(const mission::ReturnToLaunch& _src)
   maxHeadingAccel(_src.max_heading_accel);
   acceptanceRadius(_src.acceptance_radius);
   altitudeTolerance(_src.altitude_tolerance);
+  timeout(_src.timeout);
 }
 
 double ReturnToLaunchWidget::minAltitude() const
@@ -127,6 +131,11 @@ double ReturnToLaunchWidget::altitudeTolerance() const
   return getValueOrDefault(altitude_tolerance_);
 }
 
+double ReturnToLaunchWidget::timeout() const
+{
+  return getValueOrDefault(timeout_);
+}
+
 void ReturnToLaunchWidget::minAltitude(double _value)
 {
   setValueOrDefault(min_alt_, _value);
@@ -180,5 +189,10 @@ void ReturnToLaunchWidget::acceptanceRadius(double _value)
 void ReturnToLaunchWidget::altitudeTolerance(double _value)
 {
   setValueOrDefault(altitude_tolerance_, _value);
+}
+
+void ReturnToLaunchWidget::timeout(double _value)
+{
+  setValueOrDefault(timeout_, _value);
 }
 }  // namespace tobas::gui::ctrl
