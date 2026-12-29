@@ -380,8 +380,8 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   // reduce the controller natural frequency as thrust decreases.
   const auto tar_thrust = std::hypot(ux_, uz_);
   const auto thrust_thresh = mass_holder_.getMass() * st::kGravity * throttle_gain_thresh_;
-  const auto land_suspect = (tar_thrust < thrust_thresh);
-  const auto gain_throt = land_suspect ? tar_thrust / thrust_thresh : 1.0;
+  const auto low_thrust = (tar_thrust < thrust_thresh);
+  const auto gain_throt = low_thrust ? tar_thrust / thrust_thresh : 1.0;
 
   // Position controller.
   if (pos_cmd_) {
@@ -407,7 +407,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ed = pos_cmd_->vel - cur_rot * cur_vel_B;
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       assert(trans_ctrl_.hor_ki > 0.0);
       assert(trans_ctrl_.ver_ki > 0.0);
       const auto hor_max_ei = trans_ctrl_.hor_max_i_acc / trans_ctrl_.hor_ki;
@@ -467,7 +467,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ep = (cur_rot.inverse() * *tar_rot_).getRot();
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       for (int i = 0; i < 3; ++i) {
         if (ki(i) > 0.0) {
           rot_ctrl_.ei(i) += ep(i) * dt;
