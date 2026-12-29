@@ -890,7 +890,8 @@ void MissionPlannerWidget::actionResultCb(rclcpp_action::ResultCode _code, const
     case rclcpp_action::ResultCode::ABORTED:
       qt::qErrorBox(
         this,
-        "The mission was aborted while executing command No. " + QString::number(_last_cmd_idx) + ":\n\n" + _message);
+        "The mission was aborted while executing command No. " + QString::number(_last_cmd_idx + 1) + ":\n\n" +
+          _message);
       break;
     default:
       qt::qErrorBox(this, "Invalid action result code: " + QString::number(static_cast<int>(_code)));
