@@ -590,7 +590,7 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
   }
 
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The waypoint mission cannot be started because the vehicle is disarmed.";
     _gh->abort(_res);
     return false;
@@ -748,7 +748,7 @@ bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const 
 {
   // Verify that the vehicle is disarmed.
   if (arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The takeoff mission cannot be started because the vehicle is already armed.";
     _gh->abort(_res);
     return false;
@@ -853,8 +853,17 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
 {
   // Verify that the vehicle is armed.
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The land mission cannot be started because the vehicle is disarmed.";
+    _gh->abort(_res);
+    return false;
+  }
+
+  // Check when the land command starts, since the mission may have been accepted before takeoff.
+  using LS = tobas_msgs::msg::LandedState;
+  if (!landed_ || (landed_->state != LS::AIRBORNE && landed_->state != LS::LANDING_SUSPECT)) {
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
+    _res->error_message = "Landing requires an initial state of AIRBORNE or LANDING_SUSPECT.";
     _gh->abort(_res);
     return false;
   }
@@ -924,8 +933,8 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     // Publish the command.
     publishCommand(cur_time);
 
-    // Only the detector can confirm a landing after takeoff in the current arming cycle.
-    if (landed_->state == tobas_msgs::msg::LandedState::LANDED) {
+    // Disarm only after the detector confirms landing during this command.
+    if (landed_->state == LS::LANDED) {
       TOBAS_INFO("Landing detected. Stopping motors.");
       if (!armRotors(false)) {
         _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
