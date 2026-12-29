@@ -38,6 +38,9 @@ public:
 
   virtual double thrustFromThrottle(const std::string& _link_name, double _throttle) = 0;
 
+  /** Compute the sum of the minimum thrusts of all configured rotors [N]. */
+  double computeMinThrustSum();
+
   inline size_t numRotors() const;
 };
 

@@ -132,11 +132,7 @@ void LandingDetectorNode::treeCb(const kdl::Tree::ConstSharedPtr& _tree)
 
 void LandingDetectorNode::droneCb(const Drone::ConstSharedPtr& _drone)
 {
-  double min_thrust_sum = 0.0;
-  for (const auto& [link_name, _] : _drone->prop->rotors) {
-    min_thrust_sum += _drone->prop->minThrust(link_name);
-  }
-  min_thrust_sum_ = min_thrust_sum;
+  min_thrust_sum_ = _drone->prop->computeMinThrustSum();
 }
 
 void LandingDetectorNode::forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force)
