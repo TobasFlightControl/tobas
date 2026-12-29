@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <cstdint>
+#include <functional>
 
 #include <rclcpp_action/client.hpp>
 #include <rclcpp_action/create_client.hpp>
@@ -78,6 +79,9 @@ private:
   bool isLandReady() const;
 
   void startMission(State _state);
+  bool isCurrentRequest(State _state, uint64_t _request_id) const;
+  void goalResponseCb(State _state, uint64_t _request_id, const GoalHandle::SharedPtr& _gh);
+  void resultCb(State _state, uint64_t _request_id, const GoalHandle::WrappedResult& _res);
   void handleMissionFailure();
   void disarm();
 
@@ -142,69 +146,78 @@ void FailsafeExecutorNode::startMission(State _state)
   goal.mission.items.push_back(mission_item);
   goal.priority.data = tobas_mission_msgs::msg::Priority::DEFENSIVE;
 
-  // A delayed response can belong to an earlier request of the same type.
-  const auto is_current = [this, _state, id = ++request_id_] { return state_ == _state && request_id_ == id; };
-  const auto name = stateName(_state);
+  const auto request_id = ++request_id_;
   Client::SendGoalOptions opts;
-  opts.goal_response_callback = [this, is_current, name](const GoalHandle::SharedPtr& _gh)
-  {
-    if (!is_current()) {
-      return;
-    }
-
-    if (!_gh) {
-      TOBAS_ERROR(name, " mission was rejected by the executor.");
-      handleMissionFailure();
-    }
-  };
-  opts.result_callback = [this, is_current, name](const GoalHandle::WrappedResult& _res)
-  {
-    if (!is_current()) {
-      return;
-    }
-
-    using ErrorCode = tobas_mission_msgs::msg::ErrorCode;
-
-    switch (_res.code) {
-      case rclcpp_action::ResultCode::SUCCEEDED:
-        // The arming callback clears the state after disarming.
-        return;
-      case rclcpp_action::ResultCode::CANCELED:
-        break;
-      case rclcpp_action::ResultCode::ABORTED: {
-        const auto& error_code = _res.result->error_code.data;
-        const auto& error_msg = _res.result->error_message;
-        const auto log_abort = [&]
-        { TOBAS_ERROR(name, " mission was aborted (code ", static_cast<int>(error_code), "): ", error_msg); };
-        switch (error_code) {
-          case ErrorCode::MISSION_SUPERSEDED:
-            return;
-          case ErrorCode::MANUAL_OVERRIDE:
-            break;
-          case ErrorCode::ACCEPTANCE_TIMEOUT:
-          case ErrorCode::OTHER_ERROR:
-            log_abort();
-            handleMissionFailure();
-            return;
-          case ErrorCode::NO_ERROR:
-          case ErrorCode::INVALID_VEHICLE_STATE:
-          default:
-            log_abort();
-            break;
-        }
-        break;
-      }
-      case rclcpp_action::ResultCode::UNKNOWN:
-      default:
-        TOBAS_ERROR(name, " mission returned an unknown result code: ", static_cast<int>(_res.code));
-        break;
-    }
-
-    state_ = kNoFailSafe;
-  };
+  opts.goal_response_callback = std::bind_front(&self::goalResponseCb, this, _state, request_id);
+  opts.result_callback = std::bind_front(&self::resultCb, this, _state, request_id);
 
   mission_ac_->async_send_goal(goal, opts);
   state_ = _state;
+}
+
+bool FailsafeExecutorNode::isCurrentRequest(State _state, uint64_t _request_id) const
+{
+  // A delayed response can belong to an earlier request of the same type.
+  return state_ == _state && request_id_ == _request_id;
+}
+
+void FailsafeExecutorNode::goalResponseCb(State _state, uint64_t _request_id, const GoalHandle::SharedPtr& _gh)
+{
+  if (!isCurrentRequest(_state, _request_id)) {
+    return;
+  }
+
+  if (!_gh) {
+    TOBAS_ERROR(stateName(_state), " mission was rejected by the executor.");
+    handleMissionFailure();
+  }
+}
+
+void FailsafeExecutorNode::resultCb(State _state, uint64_t _request_id, const GoalHandle::WrappedResult& _res)
+{
+  if (!isCurrentRequest(_state, _request_id)) {
+    return;
+  }
+
+  switch (_res.code) {
+    case rclcpp_action::ResultCode::SUCCEEDED: {
+      // The arming callback clears the state after disarming.
+      return;
+    }
+    case rclcpp_action::ResultCode::CANCELED: {
+      break;
+    }
+    case rclcpp_action::ResultCode::ABORTED: {
+      const auto& error_code = _res.result->error_code.data;
+      const auto& error_msg = _res.result->error_message;
+      const auto log_abort = [&]
+      { TOBAS_ERROR(stateName(_state), " mission was aborted (code ", static_cast<int>(error_code), "): ", error_msg); };
+      switch (error_code) {
+        case tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED:
+          return;
+        case tobas_mission_msgs::msg::ErrorCode::MANUAL_OVERRIDE:
+          break;
+        case tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT:
+        case tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR:
+          log_abort();
+          handleMissionFailure();
+          return;
+        case tobas_mission_msgs::msg::ErrorCode::NO_ERROR:
+        case tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE:
+        default:
+          log_abort();
+          break;
+      }
+      break;
+    }
+    case rclcpp_action::ResultCode::UNKNOWN:
+    default: {
+      TOBAS_ERROR(stateName(_state), " mission returned an unknown result code: ", static_cast<int>(_res.code));
+      break;
+    }
+  }
+
+  state_ = kNoFailSafe;
 }
 
 void FailsafeExecutorNode::handleMissionFailure()
