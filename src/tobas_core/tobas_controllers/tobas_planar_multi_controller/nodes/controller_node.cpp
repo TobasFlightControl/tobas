@@ -231,7 +231,7 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   if (do_dist_comp_trans_ || do_dist_comp_rot_) {
     dist_force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::disturbanceForceCb, this);
   }
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rotor_liveliness_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivelinessCb, this);
   pos_cmd_sub_ = createSubscriber(topic::kPosVelAccYawCmd, &self::positionCommandCb, this);

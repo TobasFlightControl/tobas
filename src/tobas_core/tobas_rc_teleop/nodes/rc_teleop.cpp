@@ -7,6 +7,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 
 #include <tobas_msgs/msg/arming.hpp>
@@ -127,7 +128,7 @@ RCTeleopNode::RCTeleopNode(const rclcpp::NodeOptions& _options) : super(node::kR
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
 
   set_arm_sc_ = create_client<tobas_msgs::srv::SetArm>(service::kSetArm);
 }

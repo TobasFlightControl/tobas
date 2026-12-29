@@ -21,7 +21,7 @@ void RosbagRecorderNode::registerStateSubscribers()
 {
   addStandardMsgSub<tobas_msgs::msg::Arming>(topic::kArming);
   addTypeAdaptedMsgSub<tobas_kdl_msgs::WrenchStamped>(dist_force_, topic::kDisturbanceForce);
-  addStandardMsgSub<tobas_msgs::msg::LandedState>(topic::kLanded);
+  addStandardMsgSub<tobas_msgs::msg::LandedState>(topic::kLanded, ros2::qos::LatchedStateQoS());
   addTypeAdaptedMsgSub<tobas_msgs::OdometryWithCovarianceStamped>(odom_cov_, topic::kOdometry);
   addTypeAdaptedMsgSub<tobas_msgs::OdometryStamped>(odom_, topic::kTrajSetpoint);
   addStandardMsgSub<tobas_msgs::msg::Message>(topic::kMessage);

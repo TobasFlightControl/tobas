@@ -86,7 +86,6 @@ private:
   ros2::SubscriberPtr<Drone> drone_sub_;
   ros2::SubscriberPtr<tobas_msgs::OdometryWithCovarianceStamped> odom_sub_;
   ros2::SubscriberPtr<tobas_kdl_msgs::WrenchStamped> force_sub_;
-  ros2::TimerPtr publish_timer_;
 
   void transition(uint8_t _state);
 
@@ -94,27 +93,21 @@ private:
   void droneCb(const Drone::ConstSharedPtr& _drone);
   void forceCb(const tobas_kdl_msgs::WrenchStamped::ConstSharedPtr& _force);
   void odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom);
-
-  void publishTimerCb();
 };
 
 LandingDetectorNode::LandingDetectorNode(const rclcpp::NodeOptions& _options)
   : super("landing_detector", nodeOptions_Default(_options))
 {
-  landed_.state = tobas_msgs::msg::LandedState::UNKNOWN;
-
   constexpr double kLpfCutoff = 2.0;  // [Hz]
   ver_force_lpf_.setCutoffFrequency(kLpfCutoff);
   atti_rate_lpf_.setCutoffFrequency(kLpfCutoff);
 
-  landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded);
+  landed_pub_ = createPublisher<tobas_msgs::msg::LandedState>(topic::kLanded, ros2::qos::LatchedStateQoS());
 
   tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::forceCb, this);
-
-  publish_timer_ = createTimer(50ms, &self::publishTimerCb, this);
 }
 
 void LandingDetectorNode::transition(uint8_t _state)
@@ -230,11 +223,6 @@ void LandingDetectorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped
       }
       break;
   }
-}
-
-void LandingDetectorNode::publishTimerCb()
-{
-  landed_pub_->publish(landed_);
 }
 }  // namespace tobas
 

@@ -284,7 +284,7 @@ MulticopterMissionExecutorNode::MulticopterMissionExecutorNode(const rclcpp::Nod
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   setpoint_sub_ = createSubscriber(topic::kTrajSetpoint, &self::setpointCb, this);
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
   gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::LatchedStateQoS());
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);

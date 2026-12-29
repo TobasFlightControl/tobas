@@ -6,6 +6,7 @@
 
 #include <tobas_mission_items/mission.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_std_tools/byte.hpp>
 
 #include <tobas_mission_msgs/action/execute_mission.hpp>
@@ -66,7 +67,7 @@ FailsafeExecutorNode::FailsafeExecutorNode(const rclcpp::NodeOptions& _options)
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::vehicleHealthCb, this);
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
 
   set_arm_sc_ = create_client<tobas_msgs::srv::SetArm>(service::kSetArm);
   mission_ac_ = rclcpp_action::create_client<Action>(this, action::kExecuteMission);
