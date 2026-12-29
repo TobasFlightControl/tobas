@@ -163,7 +163,7 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   : super(node::kController, nodeOptions_DParam(_options))
   , mass_holder_(tree_)
   , js_converter_(tree_)
-  , trans_eom_(tree_)
+  , trans_eom_(drone_, tree_)
   , mixer_(drone_, tree_)
 {
   // Get static parameters.
@@ -438,10 +438,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
 
     // Compute thrust and target attitude.
     const auto& dist_force_W = do_dist_comp_trans_ ? dist_force_->wrench.force : kdl::Vector::Zero();
-    if (!trans_eom_.solve(acc_cmd_->accel, acc_cmd_->pitch, acc_cmd_->yaw, dist_force_W, ux_, uz_, *tar_rot_)) {
-      TOBAS_FATAL("Failed to solve the translational EoM.");
-      return;
-    }
+    trans_eom_.solve(acc_cmd_->accel, acc_cmd_->pitch, acc_cmd_->yaw, dist_force_W, ux_, uz_, *tar_rot_);
 
     // Fill the feedback message.
     setpoint->odom.accel.linear = cur_rot.inverse(acc_cmd_->accel);
