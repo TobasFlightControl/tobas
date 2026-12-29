@@ -25,7 +25,7 @@ public:
    * To separate the roll system from the other systems, the current pitch and yaw should be used,
    * but their target values are used instead because gimbal lock may make the yaw angle unstable.
    */
-  bool solve(
+  void solve(
     const kdl::Vector& tar_acc_W,
     const double& tar_pitch,
     const double& tar_yaw,

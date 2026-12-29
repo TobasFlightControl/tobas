@@ -3,7 +3,9 @@
 
 #include "tobas_y_axis_tilt_multi_controller/translational_eom.hpp"
 
-#include <iostream>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
 
 #include <tobas_math/float.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
@@ -21,7 +23,7 @@ bool TranslationalEoM::updateInternalDataStructures()
   return mass_holder_.updateInternalDataStructures();
 }
 
-bool TranslationalEoM::solve(
+void TranslationalEoM::solve(
   const kdl::Vector& tar_acc_W,
   const double& tar_pitch,
   const double& tar_yaw,
@@ -39,10 +41,6 @@ bool TranslationalEoM::solve(
   // The mixer ignores delay in tilt-angle tracking, so large tilt-angle displacement should be avoided.
   // Therefore, at minimum, ensure that thrust is generated vertically upward.
   f_W.z(std::max(f_W.z(), mass * kMinVerticalForcePerMass));
-  if (f_W.z() == 0.0) {
-    std::cerr << "Free fall is commanded." << std::endl;
-    return false;
-  }
 
   // Convert the target force to the local coordinate system before roll.
   const auto f_L = kdl::Rotation::RPY(0.0, tar_pitch, tar_yaw).inverse(f_W);
@@ -63,8 +61,6 @@ bool TranslationalEoM::solve(
 
   // Compute the target attitude matrix after solving the nonlinear equation.
   rot_out = kdl::Rotation::RPY(0.0, tar_pitch, tar_yaw) * rot_x;
-
-  return true;
 }
 }  // namespace y_axis_tilt_multicopter
 }  // namespace tobas
