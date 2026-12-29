@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <cstdint>
+#include <functional>
+
 #include <rclcpp_action/client.hpp>
 #include <rclcpp_action/create_client.hpp>
 
 #include <tobas_mission_items/mission.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_std_tools/byte.hpp>
 
 #include <tobas_mission_msgs/action/execute_mission.hpp>
@@ -17,6 +21,30 @@
 
 namespace tobas
 {
+namespace
+{
+enum State
+{
+  kNoFailSafe,
+  kReturnToLaunch,
+  kLand,
+};
+
+const char* stateName(State _state)
+{
+  switch (_state) {
+    case kNoFailSafe:
+      return "No fail-safe";
+    case kReturnToLaunch:
+      return "RTL";
+    case kLand:
+      return "Land";
+    default:
+      return "INVALID";
+  }
+}
+}  // namespace
+
 class FailsafeExecutorNode : public BaseNode
 {
   using self = FailsafeExecutorNode;
@@ -30,13 +58,10 @@ public:
   explicit FailsafeExecutorNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
 
 private:
-  enum State
-  {
-    kNoFailSafe,
-    kReturnToLaunch,
-    kLand,
-  } state_ = kNoFailSafe;
+  State state_ = kNoFailSafe;
+  uint64_t request_id_ = 0;
 
+  tobas_msgs::msg::VehicleHealth::ConstSharedPtr health_;
   tobas_msgs::msg::Arming::ConstSharedPtr arming_;
   tobas_msgs::RCInput::ConstSharedPtr rcin_;
   tobas_msgs::msg::LandedState::ConstSharedPtr landed_;
@@ -49,10 +74,16 @@ private:
   ros2::ServiceClientPtr<tobas_msgs::srv::SetArm> set_arm_sc_;
   ros2::ActionClientPtr<Action> mission_ac_;
 
-  void disarm();
+  bool isManualControlEnabled() const;
+  bool isMissionReady() const;
+  bool isLandReady() const;
 
-  void startRTL();
-  void startLand();
+  void startMission(State _state);
+  bool isCurrentRequest(State _state, uint64_t _request_id) const;
+  void goalResponseCb(State _state, uint64_t _request_id, const GoalHandle::SharedPtr& _gh);
+  void resultCb(State _state, uint64_t _request_id, const GoalHandle::WrappedResult& _res);
+  void handleMissionFailure();
+  void disarm();
 
   void vehicleHealthCb(const tobas_msgs::msg::VehicleHealth::ConstSharedPtr& _health);
   void armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming);
@@ -66,10 +97,139 @@ FailsafeExecutorNode::FailsafeExecutorNode(const rclcpp::NodeOptions& _options)
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::vehicleHealthCb, this);
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
 
   set_arm_sc_ = create_client<tobas_msgs::srv::SetArm>(service::kSetArm);
   mission_ac_ = rclcpp_action::create_client<Action>(this, action::kExecuteMission);
+}
+
+bool FailsafeExecutorNode::isManualControlEnabled() const
+{
+  const auto radio_link_alive = health_ && health_->radio_link != tobas_msgs::msg::VehicleHealth::FAILED;
+  const auto rc_enabled = rcin_ && rcin_->status == tobas_msgs::msg::RCInput::STATUS_OK && rcin_->enable;
+  return radio_link_alive && rc_enabled;
+}
+
+bool FailsafeExecutorNode::isMissionReady() const
+{
+  const auto armed = arming_ && arming_->data;
+  const auto auto_mode = !isManualControlEnabled();
+  const auto alt_available = health_ && health_->vertical_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED;
+  return armed && auto_mode && alt_available;
+}
+
+bool FailsafeExecutorNode::isLandReady() const
+{
+  const auto mission_ready = isMissionReady();
+  using LS = tobas_msgs::msg::LandedState;
+  const auto airborne = landed_ && (landed_->state == LS::AIRBORNE || landed_->state == LS::LANDING_SUSPECT);
+  return mission_ready && airborne;
+}
+
+void FailsafeExecutorNode::startMission(State _state)
+{
+  tobas_mission_msgs::msg::MissionItem mission_item;
+  switch (_state) {
+    case kNoFailSafe:
+      return;
+    case kReturnToLaunch:
+      mission_item.type = mission::kReturnToLaunch;
+      mission_item.data = st::toBytes(mission::ReturnToLaunch());
+      break;
+    case kLand:
+      mission_item.type = mission::kLand;
+      mission_item.data = st::toBytes(mission::Land());
+      break;
+  }
+
+  Action::Goal goal;
+  goal.mission.items.push_back(mission_item);
+  goal.priority.data = tobas_mission_msgs::msg::Priority::DEFENSIVE;
+
+  const auto request_id = ++request_id_;
+  Client::SendGoalOptions opts;
+  opts.goal_response_callback = std::bind_front(&self::goalResponseCb, this, _state, request_id);
+  opts.result_callback = std::bind_front(&self::resultCb, this, _state, request_id);
+
+  mission_ac_->async_send_goal(goal, opts);
+  state_ = _state;
+}
+
+bool FailsafeExecutorNode::isCurrentRequest(State _state, uint64_t _request_id) const
+{
+  // A delayed response can belong to an earlier request of the same type.
+  return state_ == _state && request_id_ == _request_id;
+}
+
+void FailsafeExecutorNode::goalResponseCb(State _state, uint64_t _request_id, const GoalHandle::SharedPtr& _gh)
+{
+  if (!isCurrentRequest(_state, _request_id)) {
+    return;
+  }
+
+  if (!_gh) {
+    TOBAS_ERROR(stateName(_state), " mission was rejected by the executor.");
+    handleMissionFailure();
+  }
+}
+
+void FailsafeExecutorNode::resultCb(State _state, uint64_t _request_id, const GoalHandle::WrappedResult& _res)
+{
+  if (!isCurrentRequest(_state, _request_id)) {
+    return;
+  }
+
+  switch (_res.code) {
+    case rclcpp_action::ResultCode::SUCCEEDED: {
+      // The arming callback clears the state after disarming.
+      return;
+    }
+    case rclcpp_action::ResultCode::CANCELED: {
+      break;
+    }
+    case rclcpp_action::ResultCode::ABORTED: {
+      const auto& error_code = _res.result->error_code.data;
+      const auto& error_msg = _res.result->error_message;
+      const auto log_abort = [&]
+      { TOBAS_ERROR(stateName(_state), " mission was aborted (code ", static_cast<int>(error_code), "): ", error_msg); };
+      switch (error_code) {
+        case tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED:
+          return;
+        case tobas_mission_msgs::msg::ErrorCode::MANUAL_OVERRIDE:
+          break;
+        case tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT:
+        case tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR:
+          log_abort();
+          handleMissionFailure();
+          return;
+        case tobas_mission_msgs::msg::ErrorCode::NO_ERROR:
+        case tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE:
+        default:
+          log_abort();
+          break;
+      }
+      break;
+    }
+    case rclcpp_action::ResultCode::UNKNOWN:
+    default: {
+      TOBAS_ERROR(stateName(_state), " mission returned an unknown result code: ", static_cast<int>(_res.code));
+      break;
+    }
+  }
+
+  state_ = kNoFailSafe;
+}
+
+void FailsafeExecutorNode::handleMissionFailure()
+{
+  if (state_ == kReturnToLaunch && isLandReady()) {
+    // FIXME: The interface node can get stuck if action goals are sent in quick succession.
+    startMission(kLand);
+    return;
+  }
+
+  // A failed landing does not confirm ground contact. Re-evaluate on the next health update.
+  state_ = kNoFailSafe;
 }
 
 void FailsafeExecutorNode::disarm()
@@ -79,109 +239,12 @@ void FailsafeExecutorNode::disarm()
   set_arm_sc_->async_send_request(req);
 }
 
-void FailsafeExecutorNode::startRTL()
-{
-  mission::ReturnToLaunch rtl;
-  tobas_mission_msgs::msg::MissionItem mission_item;
-  mission_item.type = mission::kReturnToLaunch;
-  mission_item.data = st::toBytes(rtl);
-
-  Action::Goal goal;
-  goal.mission.items.push_back(mission_item);
-  goal.priority.data = tobas_mission_msgs::msg::Priority::DEFENSIVE;
-
-  Client::SendGoalOptions opts;
-  opts.goal_response_callback = [this](const GoalHandle::SharedPtr& _gh)
-  {
-    if (!_gh) {
-      TOBAS_ERROR("RTL mission was rejected by the executor.");
-      startLand();  // FIXME: The interface node can get stuck if action goals are sent in quick succession.
-    }
-  };
-  opts.result_callback = [this](const GoalHandle::WrappedResult& _res)
-  {
-    switch (_res.code) {
-      case rclcpp_action::ResultCode::SUCCEEDED:
-        break;
-      case rclcpp_action::ResultCode::CANCELED:
-        break;
-      case rclcpp_action::ResultCode::ABORTED:
-        switch (_res.result->error_code.data) {
-          case tobas_mission_msgs::msg::ErrorCode::NO_ERROR:
-          case tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED:
-          case tobas_mission_msgs::msg::ErrorCode::MANUAL_OVERRIDE:
-            break;
-          default:
-            TOBAS_ERROR("RTL mission was aborted: ", _res.result->error_message);
-            startLand();
-            break;
-        }
-        break;
-      case rclcpp_action::ResultCode::UNKNOWN:
-      default:
-        TOBAS_ERROR("Unknown result code: ", static_cast<int>(_res.code));
-        startLand();
-        break;
-    }
-  };
-
-  mission_ac_->async_send_goal(goal, opts);
-  state_ = kReturnToLaunch;
-}
-
-void FailsafeExecutorNode::startLand()
-{
-  mission::Land land;
-  tobas_mission_msgs::msg::MissionItem mission_item;
-  mission_item.type = mission::kLand;
-  mission_item.data = st::toBytes(land);
-
-  Action::Goal goal;
-  goal.mission.items.push_back(mission_item);
-  goal.priority.data = tobas_mission_msgs::msg::Priority::DEFENSIVE;
-
-  Client::SendGoalOptions opts;
-  opts.goal_response_callback = [this](const GoalHandle::SharedPtr& _gh)
-  {
-    if (!_gh) {
-      TOBAS_ERROR("Land mission was rejected by the executor.");
-      disarm();
-    }
-  };
-  opts.result_callback = [this](const GoalHandle::WrappedResult& _res)
-  {
-    switch (_res.code) {
-      case rclcpp_action::ResultCode::SUCCEEDED:
-        break;
-      case rclcpp_action::ResultCode::CANCELED:
-        break;
-      case rclcpp_action::ResultCode::ABORTED:
-        switch (_res.result->error_code.data) {
-          case tobas_mission_msgs::msg::ErrorCode::NO_ERROR:
-          case tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED:
-          case tobas_mission_msgs::msg::ErrorCode::MANUAL_OVERRIDE:
-            break;
-          default:
-            TOBAS_ERROR("Land mission was aborted: ", _res.result->error_message);
-            disarm();
-            break;
-        }
-        break;
-      case rclcpp_action::ResultCode::UNKNOWN:
-      default:
-        TOBAS_ERROR("Unknown result code: ", static_cast<int>(_res.code));
-        disarm();
-        break;
-    }
-  };
-
-  mission_ac_->async_send_goal(goal, opts);
-  state_ = kLand;
-}
-
 void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth::ConstSharedPtr& _health)
 {
   using VH = tobas_msgs::msg::VehicleHealth;
+  using LS = tobas_msgs::msg::LandedState;
+
+  health_ = _health;
 
   // Fail-safe does not activate when the vehicle is not armed.
   if (!arming_ || !arming_->data) {
@@ -194,13 +257,11 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
   const auto gnss_fix_lost = (_health->gnss_fix == VH::FAILED);
   const auto gnss_fixed = (_health->gnss_fix == VH::PASSED);
   const auto horizontal_position_accurate = (_health->horizontal_position_accuracy == VH::PASSED);
-  const auto vertical_position_accurate = (_health->vertical_position_accuracy == VH::PASSED);
 
-  const auto landed = (landed_ && landed_->landed);
-  const auto rcin_ok = (!radio_link_lost && rcin_ && rcin_->status == tobas_msgs::msg::RCInput::STATUS_OK);
-  const auto manual_ctrl_enabled = (rcin_ok && rcin_->enable);
-  const auto landing_ready = (!manual_ctrl_enabled && vertical_position_accurate);
-  const auto rtl_ready = (landing_ready && gnss_fixed && horizontal_position_accurate);
+  const auto landed = landed_ && landed_->state == LS::LANDED;
+  const auto manual_ctrl_enabled = isManualControlEnabled();
+  const auto land_ready = isLandReady();
+  const auto rtl_ready = isMissionReady() && gnss_fixed && horizontal_position_accurate;
 
   switch (state_) {
     case kNoFailSafe: {
@@ -210,9 +271,9 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
           TOBAS_WARN("Battery fail-safe activated: disarming because the vehicle is already landed.");
           disarm();
         }
-        else if (landing_ready) {
+        else if (land_ready) {
           TOBAS_WARN("Battery fail-safe activated: starting landing.");
-          startLand();
+          startMission(kLand);
         }
       }
       else if (radio_link_lost) {
@@ -222,11 +283,11 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
         }
         else if (rtl_ready) {
           TOBAS_WARN("Radio fail-safe activated: starting return to launch.");
-          startRTL();
+          startMission(kReturnToLaunch);
         }
-        else if (landing_ready) {
+        else if (land_ready) {
           TOBAS_WARN("Radio fail-safe activated: landing in place because horizontal position is inaccurate.");
-          startLand();
+          startMission(kLand);
         }
       }
       else if (rotor_link_lost) {
@@ -236,11 +297,11 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
         }
         else if (rtl_ready) {
           TOBAS_WARN("Rotor fail-safe activated: starting return to launch.");
-          startRTL();
+          startMission(kReturnToLaunch);
         }
-        else if (landing_ready) {
+        else if (land_ready) {
           TOBAS_WARN("Rotor fail-safe activated: landing in place because horizontal position is inaccurate.");
-          startLand();
+          startMission(kLand);
         }
       }
       else if (gnss_fix_lost) {
@@ -248,9 +309,9 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
           TOBAS_WARN("GNSS fail-safe activated: disarming because the vehicle is already landed.");
           disarm();
         }
-        else if (landing_ready) {
+        else if (land_ready) {
           TOBAS_WARN("GNSS fail-safe activated: landing in place because GNSS lost its 3D fix.");
-          startLand();
+          startMission(kLand);
         }
       }
 
@@ -266,13 +327,13 @@ void FailsafeExecutorNode::vehicleHealthCb(const tobas_msgs::msg::VehicleHealth:
       }
 
       // Update fail-safe state.
-      if (voltage_too_low && landing_ready) {
+      if (voltage_too_low && land_ready) {
         TOBAS_WARN("Battery fail-safe activated during RTL: switching to landing.");
-        startLand();
+        startMission(kLand);
       }
-      else if (gnss_fix_lost && landing_ready) {
+      else if (gnss_fix_lost && land_ready) {
         TOBAS_WARN("GNSS fail-safe activated during RTL: switching to landing.");
-        startLand();
+        startMission(kLand);
       }
 
       break;

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <tobas_drone_core/drone.hpp>
 #include <tobas_kdl/tree_mass_holder.hpp>
 
 namespace tobas::y_axis_tilt_multicopter
@@ -11,7 +12,7 @@ namespace tobas::y_axis_tilt_multicopter
 class TranslationalEoM
 {
 public:
-  explicit TranslationalEoM(const kdl::Tree& _tree);
+  explicit TranslationalEoM(const Drone& _drone, const kdl::Tree& _tree);
 
   void updateInternalDataStructures();
 
@@ -21,7 +22,7 @@ public:
    * To separate the roll system from the other systems, the current pitch and yaw should be used,
    * but their target values are used instead because gimbal lock may make the yaw angle unstable.
    */
-  bool solve(
+  void solve(
     const kdl::Vector& _tar_acc_w,
     double _tar_pitch,
     double _tar_yaw,
@@ -31,8 +32,8 @@ public:
     kdl::Rotation& _rot_out);
 
 private:
+  const Drone& drone_;
   kdl::TreeMassHolder mass_holder_;
-
-  const kdl::Vector grav_W_;
+  double min_thrust_sum_ = 0.0;  ///< [N]
 };
 }  // namespace tobas::y_axis_tilt_multicopter

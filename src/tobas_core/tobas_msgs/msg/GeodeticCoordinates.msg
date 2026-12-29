@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Tobas, Inc.
 
 std_msgs/Header header
+
 float64 latitude   # [deg]
 float64 longitude  # [deg]
 float64 altitude   # [m]

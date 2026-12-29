@@ -77,7 +77,7 @@ void AccelCalibrationThread::run()
   }
 
   // Calculate the bias.
-  const kdl::Vector acc_ref(0, 0, st::kGravity);
+  const auto acc_ref = kdl::Vector::Z(st::kGravity);
   const auto acc_bias = acc_mean - acc_ref;
 
   // Fail if the bias is abnormally large.

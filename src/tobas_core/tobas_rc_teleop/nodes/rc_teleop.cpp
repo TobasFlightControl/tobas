@@ -7,6 +7,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 
 #include <tobas_msgs/msg/arming.hpp>
@@ -100,6 +101,7 @@ private:
   void updateWithIdleCommand(const tobas_msgs::RCInput& _rcin);
   void resetCurrentController(const tobas_msgs::RCInput& _rcin);
   bool isFlightModeApplicable(FlightMode _mode);
+  bool isLanded() const;
 
   void deadbandCb(double _p);
   void armThrottleThresholdCb(double _p);
@@ -126,7 +128,7 @@ RCTeleopNode::RCTeleopNode(const rclcpp::NodeOptions& _options) : super(node::kR
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
 
   set_arm_sc_ = create_client<tobas_msgs::srv::SetArm>(service::kSetArm);
 }
@@ -222,7 +224,7 @@ void RCTeleopNode::updateWithIdleCommand(const tobas_msgs::RCInput& _rcin)
   idle_rcin.yaw = kRCInputMid;
   idle_rcin.throttle = kRcInputMin;
 
-  controllers_.at(cur_mode_)->update(idle_rcin, odom_->odom.odom, landed_->landed);
+  controllers_.at(cur_mode_)->update(idle_rcin, odom_->odom.odom, isLanded());
 }
 
 void RCTeleopNode::resetCurrentController(const tobas_msgs::RCInput& _rcin)
@@ -252,7 +254,7 @@ void RCTeleopNode::resetCurrentController(const tobas_msgs::RCInput& _rcin)
     }
   }
 
-  controllers_.at(_rcin.mode)->reset(_rcin.header.stamp, init_setpoint, landed_->landed);
+  controllers_.at(_rcin.mode)->reset(_rcin.header.stamp, init_setpoint, isLanded());
 }
 
 bool RCTeleopNode::isFlightModeApplicable(FlightMode _mode)
@@ -351,6 +353,11 @@ bool RCTeleopNode::isFlightModeApplicable(FlightMode _mode)
   }
 
   return true;
+}
+
+bool RCTeleopNode::isLanded() const
+{
+  return landed_ && landed_->state == tobas_msgs::msg::LandedState::LANDED;
 }
 
 void RCTeleopNode::deadbandCb(double _p)
@@ -554,7 +561,7 @@ void RCTeleopNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
 
       const auto zero_throt_thresh =
         kRcInputMin + arm_throt_thresh_ + static_cast<int>(is_zero_throt_) * arm_throt_hyst_;
-      if (landed_->landed && _rcin->throttle < zero_throt_thresh) {  // Zero throttle on the ground
+      if (isLanded() && _rcin->throttle < zero_throt_thresh) {  // Zero throttle on the ground
         is_zero_throt_ = true;
 
         // Send an idle command for safety.
@@ -575,7 +582,7 @@ void RCTeleopNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
       }
       else {  // Otherwise, send the command normally.
         is_zero_throt_ = false;
-        controllers_.at(cur_mode_)->update(*_rcin, odom_->odom.odom, landed_->landed);
+        controllers_.at(cur_mode_)->update(*_rcin, odom_->odom.odom, isLanded());
       }
 
       // Update the disarm command start time before exiting.

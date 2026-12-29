@@ -15,7 +15,7 @@ public:
   static constexpr double kDefaultStiffness = 25.0;
   static constexpr double kDefaultDamping = 10.0;
 
-  explicit TreeJntSpacePID(const Tree& _tree, const Vector& _grav = Vector(0, 0, -st::kGravity));
+  explicit TreeJntSpacePID(const Tree& _tree, const Vector& _grav = Vector::Z(-st::kGravity));
 
   void updateInternalDataStructures() override;
 

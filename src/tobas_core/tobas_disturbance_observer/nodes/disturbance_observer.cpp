@@ -202,7 +202,7 @@ void DisturbanceObserverNode::odomCb(const tobas_msgs::OdometryWithCovarianceSta
   const auto& gyro_B = _odom->odom.odom.twist.rot;
   const auto& acc_B = _odom->odom.odom.accel.linear;
   const auto& dgyro_B = _odom->odom.odom.accel.angular;
-  const auto force_W = kdl::Vector(0, 0, weight) + W_Rot_B * (mass * acc_B - trans_sum);
+  const auto force_W = kdl::Vector::Z(weight) + W_Rot_B * (mass * acc_B - trans_sum);
   const auto torque_B = I_B * dgyro_B + gyro_B * (I_B * gyro_B) - rot_sum;
 
   // Create external force message.

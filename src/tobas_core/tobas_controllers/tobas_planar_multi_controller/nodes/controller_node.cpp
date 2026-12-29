@@ -231,7 +231,7 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   if (do_dist_comp_trans_ || do_dist_comp_rot_) {
     dist_force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::disturbanceForceCb, this);
   }
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rotor_liveliness_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivelinessCb, this);
   pos_cmd_sub_ = createSubscriber(topic::kPosVelAccYawCmd, &self::positionCommandCb, this);
@@ -422,8 +422,8 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   // For example, in attitude control with variable-pitch propellers,
   // this keeps pitch-angle sensitivity to gyro constant in low-speed ranges (memo: 3-33).
   const auto thrust_thresh = mass_holder_.getMass() * st::kGravity * throttle_gain_thresh_;
-  const auto land_suspect = (tar_thrust_ < thrust_thresh);
-  const auto gain_throt = land_suspect ? tar_thrust_ / thrust_thresh : 1.0;
+  const auto low_thrust = (tar_thrust_ < thrust_thresh);
+  const auto gain_throt = low_thrust ? tar_thrust_ / thrust_thresh : 1.0;
 
   // Position controller.
   if (pos_cmd_) {
@@ -449,7 +449,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ed = pos_cmd_->vel - cur_rot * cur_vel_B;
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       assert(trans_ctrl_.hor_ki > 0.0);
       assert(trans_ctrl_.ver_ki > 0.0);
       const auto hor_max_ei = trans_ctrl_.hor_max_i_acc / trans_ctrl_.hor_ki;
@@ -535,7 +535,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ep = computeEulerError(cur_rpy, tar_rpy);
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       for (int i = 0; i < 3; ++i) {
         if (ki(i) > 0.0) {
           rot_ctrl_.ei(i) += ep(i) * dt;

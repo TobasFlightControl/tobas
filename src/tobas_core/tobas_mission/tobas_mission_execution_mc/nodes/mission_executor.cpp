@@ -284,7 +284,7 @@ MulticopterMissionExecutorNode::MulticopterMissionExecutorNode(const rclcpp::Nod
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   setpoint_sub_ = createSubscriber(topic::kTrajSetpoint, &self::setpointCb, this);
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
   gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::LatchedStateQoS());
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
@@ -590,7 +590,7 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
   }
 
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The waypoint mission cannot be started because the vehicle is disarmed.";
     _gh->abort(_res);
     return false;
@@ -748,7 +748,7 @@ bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const 
 {
   // Verify that the vehicle is disarmed.
   if (arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The takeoff mission cannot be started because the vehicle is already armed.";
     _gh->abort(_res);
     return false;
@@ -836,8 +836,8 @@ bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const 
     // Create the command.
     const auto traj_point_z = traj_z.get(t);
     command_.pos.set(start_pos.x(), start_pos.y(), traj_point_z.p);
-    command_.vel.set(0.0, 0.0, traj_point_z.v);
-    command_.acc.set(0.0, 0.0, traj_point_z.a);
+    command_.vel = kdl::Vector::Z(traj_point_z.v);
+    command_.acc = kdl::Vector::Z(traj_point_z.a);
     command_.rot.set(0.0, 0.0, start_yaw);
 
     // Publish the command.
@@ -853,8 +853,17 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
 {
   // Verify that the vehicle is armed.
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The land mission cannot be started because the vehicle is disarmed.";
+    _gh->abort(_res);
+    return false;
+  }
+
+  // Check when the land command starts, since the mission may have been accepted before takeoff.
+  using LS = tobas_msgs::msg::LandedState;
+  if (!landed_ || (landed_->state != LS::AIRBORNE && landed_->state != LS::LANDING_SUSPECT)) {
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
+    _res->error_message = "Landing requires an initial state of AIRBORNE or LANDING_SUSPECT.";
     _gh->abort(_res);
     return false;
   }
@@ -880,17 +889,13 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
   const auto start_rot = command_.rot.clone();
 
   // Determine the descent speed.
-  const auto speed = isPositive(_goal.speed) ? _goal.speed : land_cfg_.speed;
+  const auto speed = isPositive(_goal.speed) ? static_cast<double>(_goal.speed) : land_cfg_.speed;
 
   // Generate attitude trajectories.
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
   const auto pitch_duration = std::abs(start_rot.pitch) / kAttitudeRate;
   const traj::LinearSpline traj_roll(start_rot.roll, 0.0, roll_duration);
   const traj::LinearSpline traj_pitch(start_rot.pitch, 0.0, pitch_duration);
-
-  // Create objects used for landing detection.
-  const auto stop_speed_thresh = std::min<double>(speed / 2, 0.2);
-  auto t_last_high_speed = odom_->header.stamp;
 
   // Descend while restoring attitude.
   const auto start_time = now();
@@ -921,34 +926,15 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
       const auto& cur_pos = odom_->odom.odom.frame.p;
       command_.pos.set(cur_pos.x(), cur_pos.y(), tar_z);
     }
-    command_.vel.set(0.0, 0.0, -speed);
+    command_.vel = kdl::Vector::Z(-speed);
     command_.acc.setZero();
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 
     // Publish the command.
     publishCommand(cur_time);
 
-    // Get the latest IMU timestamp.
-    const auto imu_time = odom_->header.stamp;  // Copy
-
-    // Calculate the vertical velocity.
-    const auto cur_vel_W = odom_->odom.odom.frame.M * odom_->odom.odom.twist.vel;
-    const auto& cur_vz = cur_vel_W.z();
-
-    // Calculate the elapsed time since the last high-speed detection.
-    if (std::abs(cur_vz) > stop_speed_thresh) {
-      t_last_high_speed = imu_time;
-    }
-    const auto time_from_last_high_speed = imu_time - t_last_high_speed;
-
-    // Calculate the altitude error.
-    const auto z_error = tar_z - odom_->odom.odom.frame.p.z();
-
-    // Stop the motors and exit when any of the following conditions is met.
-    // 1. Ground reaction force close to the vehicle weight is detected by the common landing detection algorithm.
-    // 2. The absolute vertical velocity remains small for a while: https://ardupilot.org/copter/docs/land-mode.html
-    // 3. The target altitude differs greatly from the estimated altitude as a last resort.
-    if (landed_->landed || time_from_last_high_speed > 1s || z_error < -10.0) {
+    // Disarm only after the detector confirms landing during this command.
+    if (landed_->state == LS::LANDED) {
       TOBAS_INFO("Landing detected. Stopping motors.");
       if (!armRotors(false)) {
         _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;

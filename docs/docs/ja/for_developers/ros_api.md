@@ -390,24 +390,10 @@ std_msgs/Header header
 		int32 sec
 		uint32 nanosec
 	string frame_id
-float64 latitude
-float64 longitude
-float64 altitude
-```
 
-#### landed (tobas_msgs/LandedState)
-
-着陸判定の結果を配信します．
-`landed`が`true`なら着陸していると判定されています．
-ロータのアーム状態は`arming`で別途確認できます．
-
-```txt
-std_msgs/Header header
-	builtin_interfaces/Time stamp
-		int32 sec
-		uint32 nanosec
-	string frame_id
-bool landed
+float64 latitude   # [deg]
+float64 longitude  # [deg]
+float64 altitude   # [m]
 ```
 
 #### magnetic_field_ref (tobas_msgs/MagneticField)
