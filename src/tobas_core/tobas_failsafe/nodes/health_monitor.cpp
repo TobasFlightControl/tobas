@@ -557,10 +557,13 @@ void HealthMonitorNode::battCb(const tobas_msgs::msg::Battery::ConstSharedPtr& _
   // Calculate voltage compensated for the drop caused by internal resistance.
   const auto voltage = _battery->voltage + eprop->battery.internal_resistance * _battery->current;
 
-  // Determine the initial state.
+  // Start the voltage time windows at the first sample, even if the next sample crosses a threshold.
+  const auto& cur_time = _battery->header.stamp;
   if (!battery_) {
     battery_ = _battery;
     batt_voltage_ok_ = voltage > eprop->battery.nominal_voltage;
+    t_last_voltage_ok_ = cur_time;
+    t_last_voltage_ng_ = cur_time;
     return;
   }
 
@@ -568,7 +571,6 @@ void HealthMonitorNode::battCb(const tobas_msgs::msg::Battery::ConstSharedPtr& _
   battery_ = _battery;
 
   // Switch state robustly using hysteresis and a time window.
-  const auto& cur_time = _battery->header.stamp;
   if (batt_voltage_ok_) {
     // Update the last time the voltage was above the threshold.
     if (voltage > eprop->battery.sag_voltage) {
@@ -651,6 +653,11 @@ void HealthMonitorNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
   constexpr auto kGnssFixRecoveryTimeThresh = 3s;
   const auto fix_available = (_gnss->fix_type >= tobas_msgs::msg::Gnss::FIX_3D);
   const auto& cur_time = _gnss->header.stamp;
+
+  // Require the full recovery interval even if the first sample already has a 3D fix.
+  if (!gnss_) {
+    t_last_gnss_no_fix_ = cur_time;
+  }
 
   gnss_ = _gnss;
 
