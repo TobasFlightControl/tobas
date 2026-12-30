@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <tobas_constants/ros.hpp>
+#include <tobas_kdl/conversion/coordinates.hpp>
 #include <tobas_kdl/tree_fk_solver_pos_all.hpp>
 #include <tobas_kdl/tree_inertia_solver.hpp>
 #include <tobas_node/node.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
+#include <tobas_tools/fixed_wing.hpp>
 #include <tobas_tools/tree_joint_state_converter.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
@@ -194,14 +196,37 @@ void DisturbanceObserverNode::odomCb(const tobas_msgs::OdometryWithCovarianceSta
     rot_sum += (B_Pos_G2P * axis_B - (d * cm) * axis_B) * thrust;
   }
 
+  // Calculate aerodynamics forces.
+  // TODO: Also consider moment
+  kdl::Vector vel_frd;
+  kdl::vectorFluToFrd(_odom->odom.odom.twist.vel, vel_frd);
+  const auto alpha = angleOfAttack(vel_frd.x(), vel_frd.z());
+  const auto beta = angleOfSideSlip(vel_frd.x(), vel_frd.y(), vel_frd.z());
+  const auto aerodynamics = drone_->fixed_wing->aerodynamics;
+  const auto C_L = aerodynamics.c_lift_0 + aerodynamics.c_lift_alpha * alpha;
+  const auto C_D =
+    aerodynamics.c_drag_0 + aerodynamics.c_drag_alpha * alpha + aerodynamics.c_drag_alpha2 * alpha * alpha;
+  const auto b = drone_->fixed_wing->vehicle.wing_span;
+  kdl::Vector gyro_frd;
+  kdl::vectorFluToFrd(_odom->odom.odom.twist.rot, gyro_frd);
+  const auto V = vel_frd.norm();
+  const auto C_Y = aerodynamics.c_side_beta * beta + aerodynamics.c_side_p * gyro_frd.x() * b / (2.0 * V) +
+                   aerodynamics.c_side_r * gyro_frd.z() * b / (2.0 * V);
+  const auto C_X = C_L * std::sin(alpha) - C_D * std::cos(alpha);
+  const auto C_Z = -C_L * std::cos(alpha) - C_D * std::sin(alpha);
+  const auto q = dynamicPressure(st::kStandardAirDensity, V);
+  const auto S = drone_->fixed_wing->vehicle.wing_surface;
+  const auto aerodynamic_forces_frd = kdl::Vector(q * S * C_X, q * S * C_Y, q * S * C_Z);
+  kdl::Vector aerodynamic_forces_flu;
+  kdl::vectorFluToFrd(aerodynamic_forces_frd, aerodynamic_forces_flu);
+
   // Calculate external force.
-  // TODO: Also consider fixed-wing forces.
   // FIXME: DGyro numerical errors reduce external torque accuracy.
   const auto& W_Rot_B = _odom->odom.odom.frame.M;
   const auto& gyro_B = _odom->odom.odom.twist.rot;
   const auto& acc_B = _odom->odom.odom.accel.linear;
   const auto& dgyro_B = _odom->odom.odom.accel.angular;
-  const auto force_W = kdl::Vector(0, 0, weight) + W_Rot_B * (mass * acc_B - trans_sum);
+  const auto force_W = kdl::Vector(0, 0, weight) + W_Rot_B * (mass * acc_B - trans_sum - aerodynamic_forces_flu);
   const auto torque_B = I_B * dgyro_B + gyro_B * (I_B * gyro_B) - rot_sum;
 
   // Create external force message.
