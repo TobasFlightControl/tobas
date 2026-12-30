@@ -204,6 +204,9 @@ void RCInputHandlerNode::sbusCb(const tobas_msgs::msg::Sbus::ConstSharedPtr& _sb
   if (_sbus->frame_lost) {
     rcin_msg->status = tobas_msgs::msg::RCInput::STATUS_FRAME_LOST;
   }
+  else if (_sbus->failsafe) {
+    rcin_msg->status = tobas_msgs::msg::RCInput::STATUS_FAILSAFE;
+  }
   else {
     rcin_msg->status = tobas_msgs::msg::RCInput::STATUS_OK;
 

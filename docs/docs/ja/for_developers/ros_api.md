@@ -270,8 +270,13 @@ tobas_kdl_msgs/Vector mag  # [-]
 RC 入力を操縦用の値に変換して配信します．
 `status`が`STATUS_OK`のとき，`roll`，`pitch`，`throttle`，`yaw`にはそれぞれ −1 から 1 の範囲に変換した操作量が入ります．
 `mode`と`sub_mode`は飛行モード，`enable`は手動操縦の有効・無効，`kill`はキルスイッチ，`gpsw`は汎用スイッチの状態を表します．
-フレームが欠落した場合は`STATUS_FRAME_LOST`，受信がタイムアウトした場合は`STATUS_TIMEOUT`になります．
-この場合，操作量やスイッチの値は使用しないでください．
+フレームが欠落した場合は`STATUS_FRAME_LOST`，受信機がフェイルセーフを通知した場合は`STATUS_FAILSAFE`，S.BUS の受信がタイムアウトした場合は`STATUS_TIMEOUT`になります．
+受信機がフレーム欠落とフェイルセーフを同時に通知した場合は`STATUS_FRAME_LOST`を優先します．
+`STATUS_OK`以外のメッセージの操作量やスイッチの値は使用しないでください．
+
+無線リンクの監視が有効な場合，最後の正常な RC 入力から 500 ms を超えると，次の定期チェックで通信断と判定します．
+`STATUS_FRAME_LOST`と`STATUS_TIMEOUT`が交互に届く場合や，メッセージの配信自体が止まった場合も同じです．
+`STATUS_FAILSAFE`を受信すると直ちに通信断と判定し，次の正常な RC 入力まで通信断の状態を維持します．
 
 ```txt
 std_msgs/Header header
@@ -283,8 +288,9 @@ std_msgs/Header header
 uint8 status
 uint8 STATUS_OK = 0
 uint8 STATUS_FRAME_LOST = 1
-uint8 STATUS_TIMEOUT = 2
-uint8 STATUS_OTHER = 3
+uint8 STATUS_FAILSAFE = 2
+uint8 STATUS_TIMEOUT = 3
+uint8 STATUS_OTHER = 4
 
 float64 roll      # CH1: [-1, 1]
 float64 pitch     # CH2: [-1, 1]

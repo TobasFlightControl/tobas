@@ -170,7 +170,6 @@ private:
 
   std::mutex execution_mutex_;
   bool is_executing_ = false;
-  bool is_manual_ctrl_enabled_ = false;
   uint8_t mission_priority_ = tobas_mission_msgs::msg::Priority::NORMAL;
   std::optional<kdl::Vector> launch_point_;
 
@@ -203,6 +202,7 @@ private:
   tobas_msgs::msg::LandedState::ConstSharedPtr landed_;
   tobas_msgs::msg::VehicleHealth::ConstSharedPtr health_;
   tobas_msgs::msg::GeodeticCoordinates::ConstSharedPtr gnss_origin_;
+  tobas_msgs::RCInput::ConstSharedPtr rcin_;
 
   ros2::PublisherPtr<tobas_command_msgs::Angle> angle_pub_;
   ros2::PublisherPtr<tobas_command_msgs::PosVelAcc> pva_pub_;
@@ -222,6 +222,7 @@ private:
   ros2::ActionServerPtr<Action> as_;
 
   void getStaticRosParams();
+  bool isManualControlEnabled() const;
 
   /** Initialize the command from the setpoint if it exists, otherwise from the current state. */
   void initializeCommand();
@@ -321,6 +322,13 @@ void MulticopterMissionExecutorNode::getStaticRosParams()
   land_cfg_.speed = getDoubleParam("land/speed");
 
   rtl_cfg_.min_alt = getDoubleParam("rtl/min_altitude");
+}
+
+bool MulticopterMissionExecutorNode::isManualControlEnabled() const
+{
+  // Requiring PASSED would let missions start during manual flight when monitoring is disabled (IGNORED).
+  // Honor the last valid enable switch state even if RC updates stop.
+  return health_ && health_->radio_link != VH::FAILED && rcin_ && rcin_->enable;
 }
 
 void MulticopterMissionExecutorNode::initializeCommand()
@@ -1140,10 +1148,24 @@ void MulticopterMissionExecutorNode::gnssOriginCb(
 
 void MulticopterMissionExecutorNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
 {
-  is_manual_ctrl_enabled_ = (_rcin->status == tobas_msgs::msg::RCInput::STATUS_OK && _rcin->enable);
+  switch (_rcin->status) {
+    case tobas_msgs::msg::RCInput::STATUS_OK:
+      // FRAME_LOST and TIMEOUT leave enable at its default of false.
+      // Caching either message could let `handleGoal()` accept a mission while the pilot still has manual control.
+      rcin_ = _rcin;
 
-  if (is_executing_ && is_manual_ctrl_enabled_) {
-    status_ = Status::kManualOverride;
+      // Latch the override here so the mission loop detects it
+      // even if the pilot switches manual control off again before the next call to `handleExternalRequest()`.
+      if (is_executing_ && isManualControlEnabled()) {
+        status_ = Status::kManualOverride;
+      }
+
+      break;
+    case tobas_msgs::msg::RCInput::STATUS_FAILSAFE:
+      // Clear the input immediately so a stale enable signal cannot trigger a manual override.
+      rcin_.reset();
+
+      break;
   }
 }
 
@@ -1189,7 +1211,7 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
   }
 
   // Reject the mission if manual control is enabled.
-  if (is_manual_ctrl_enabled_) {
+  if (isManualControlEnabled()) {
     TOBAS_WARN("Mission cannot be executed while manual control is enabled.");
     return rclcpp_action::GoalResponse::REJECT;
   }

@@ -105,9 +105,9 @@ FailsafeExecutorNode::FailsafeExecutorNode(const rclcpp::NodeOptions& _options)
 
 bool FailsafeExecutorNode::isManualControlEnabled() const
 {
-  const auto radio_link_alive = health_ && health_->radio_link != tobas_msgs::msg::VehicleHealth::FAILED;
-  const auto rc_enabled = rcin_ && rcin_->status == tobas_msgs::msg::RCInput::STATUS_OK && rcin_->enable;
-  return radio_link_alive && rc_enabled;
+  // Only FAILED overrides the enable switch.
+  // When monitoring is disabled (IGNORED), the last valid switch state still applies even if RC updates stop.
+  return health_ && health_->radio_link != tobas_msgs::msg::VehicleHealth::FAILED && rcin_ && rcin_->enable;
 }
 
 bool FailsafeExecutorNode::isMissionReady() const
@@ -383,7 +383,12 @@ void FailsafeExecutorNode::armingCb(const tobas_msgs::msg::Arming::ConstSharedPt
 
 void FailsafeExecutorNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
 {
-  rcin_ = _rcin;
+  if (_rcin->status == tobas_msgs::msg::RCInput::STATUS_OK) {
+    rcin_ = _rcin;
+  }
+  else if (_rcin->status == tobas_msgs::msg::RCInput::STATUS_FAILSAFE) {
+    rcin_.reset();
+  }
 }
 
 void FailsafeExecutorNode::landedCb(const tobas_msgs::msg::LandedState::ConstSharedPtr& _landed)
