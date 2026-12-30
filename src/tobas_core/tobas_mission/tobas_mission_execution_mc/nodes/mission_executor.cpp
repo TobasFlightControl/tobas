@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -167,6 +168,7 @@ private:
     double min_alt;  ///< [m]
   } rtl_cfg_;
 
+  std::mutex execution_mutex_;
   bool is_executing_ = false;
   bool is_manual_ctrl_enabled_ = false;
   uint8_t mission_priority_ = tobas_mission_msgs::msg::Priority::NORMAL;
@@ -504,7 +506,6 @@ bool MulticopterMissionExecutorNode::handleExternalRequest(const GoalHandlePtr& 
     case Status::kNoProblem:
       return true;
     case Status::kMissionSuperseded:
-      brake();
       _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED;
       _res->error_message = "The mission was superseded by a new mission.";
       _gh->abort(_res);
@@ -1151,6 +1152,11 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
 {
   TOBAS_INFO("A new mission has been uploaded.");
 
+  if (_goal->mission.items.empty()) {
+    TOBAS_WARN("The mission has no commands.");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+
   // Check mission priority.
   const auto& new_priority = _goal->priority.data;
   if (new_priority > tobas_mission_msgs::msg::Priority::DEFENSIVE) {
@@ -1357,18 +1363,17 @@ rclcpp_action::CancelResponse MulticopterMissionExecutorNode::handleCancel(const
 
 void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
 {
-  // Wait until the previous mission is finished.
-  rclcpp::Rate rate(kCommandRate);
-  while (rclcpp::ok() && is_executing_) {
-    rate.sleep();
-  }
+  // Only one mission execution thread may update command at a time.
+  const std::lock_guard lock(execution_mutex_);
 
-  // Now the new mission is in execution.
+  // A replacement mission starts from the last command, which may be newer than the setpoint.
+  const bool inherit_command = status_ == Status::kMissionSuperseded && arming_->data;
   is_executing_ = true;
   status_ = Status::kNoProblem;
 
-  // Initialize the command.
-  initializeCommand();
+  if (!inherit_command) {
+    initializeCommand();
+  }
 
   // Create result.
   const auto res = std::make_shared<Result>();
