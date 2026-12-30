@@ -19,11 +19,9 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-include_directories(include)
-
-tobas_add_static_library(
+tobas_add_shared_library(
   ${PROJECT_NAME}
-  SOURCE_GLOBS src/*.cpp
+  SOURCE_GLOBS nodes/*.cpp
   LINK_LIBRARIES
     tobas_geographic::tobas_geographic
     tobas_trajectory_generation::tobas_trajectory_generation
@@ -34,11 +32,10 @@ tobas_add_static_library(
     tobas_mission_msgs::tobas_mission_msgs
 )
 
-tobas_add_shared_library(${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
-tobas_register_nodes(${PROJECT_NAME}_node "tobas::mission::MulticopterMissionExecutorNode=mission_executor")
+tobas_register_nodes(${PROJECT_NAME} "tobas::mission::MulticopterMissionExecutorNode=mission_executor")
 
 install(
-  TARGETS ${PROJECT_NAME}_node
+  TARGETS ${PROJECT_NAME}
   EXPORT ${PROJECT_NAME}
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib

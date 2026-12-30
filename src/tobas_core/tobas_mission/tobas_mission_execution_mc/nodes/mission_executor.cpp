@@ -21,6 +21,7 @@
 #include <tobas_std_tools/byte.hpp>
 #include <tobas_trajectory_generation/offline/catmull_rom.hpp>
 #include <tobas_trajectory_generation/offline/jerk_limited.hpp>
+#include <tobas_trajectory_generation/offline/jerk_limited_velocity.hpp>
 #include <tobas_trajectory_generation/offline/linear.hpp>
 
 #include <tobas_command_msgs_adapter/angle.hpp>
@@ -36,8 +37,6 @@
 #include <tobas_msgs_adapter/odometry_stamped.hpp>
 #include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
 #include <tobas_msgs_adapter/rc_input.hpp>
-
-#include "tobas_mission_execution_mc/stop_trajectory_generator.hpp"
 
 using namespace std::chrono_literals;
 using VH = tobas_msgs::msg::VehicleHealth;
@@ -446,20 +445,12 @@ void MulticopterMissionExecutorNode::brake(bool _do_horizontal_control)
   const Eigen::Vector2d pxy0(command_.pos.x(), command_.pos.y());
   const Eigen::Vector2d vxy0(command_.vel.x(), command_.vel.y());
   const Eigen::Vector2d axy0(command_.acc.x(), command_.acc.y());
-  const auto vxy0_norm = vxy0.norm();
-  const auto axy0_norm = axy0.norm();
+  const auto vxy0_norm = _do_horizontal_control ? vxy0.norm() : 0.0;
   const auto dir_xy = vxy0_norm > 0.0 ? (vxy0 / vxy0_norm).eval() : Eigen::Vector2d::Zero();
-  const StopTrajectory traj_xy(
-    0.0, vxy0_norm, axy0_norm * math::sign(vxy0.dot(axy0)), wp_cfg_.max_hor_acc, wp_cfg_.max_hor_jerk);
-
-  const auto pz0 = command_.pos.z();  // Must be copy.
-  const auto vz0 = command_.vel.z();  // Must be copy.
-  const auto az0 = command_.acc.z();  // Must be copy.
-  const auto vz0_norm = std::abs(vz0);
-  const auto az0_norm = std::abs(az0);
-  const auto dir_z = math::sign(vz0);
-  const StopTrajectory traj_z(
-    0.0, vz0_norm, az0_norm * math::sign(vz0 * az0), wp_cfg_.max_ver_acc, wp_cfg_.max_ver_jerk);
+  const traj::JerkLimitedVelocityTrajectory traj_xy(
+    0.0, vxy0_norm, axy0.dot(dir_xy), 0.0, 0.0, wp_cfg_.max_hor_jerk, wp_cfg_.max_hor_acc);
+  const traj::JerkLimitedVelocityTrajectory traj_z(
+    command_.pos.z(), command_.vel.z(), command_.acc.z(), 0.0, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
 
   // Get the duration.
   constexpr double kMinBrakeDuration = 0.1;  // [s]
@@ -488,23 +479,20 @@ void MulticopterMissionExecutorNode::brake(bool _do_horizontal_control)
     const Eigen::Vector2d vxy = traj_point_xy.v * dir_xy;
     const Eigen::Vector2d axy = traj_point_xy.a * dir_xy;
     const auto traj_point_z = traj_z.get(t);
-    const auto pz = pz0 + traj_point_z.p * dir_z;
-    const auto vz = traj_point_z.v * dir_z;
-    const auto az = traj_point_z.a * dir_z;
 
     // During altitude-only braking, match horizontal position and velocity to odometry to minimize tracking errors.
     if (_do_horizontal_control) {
-      command_.pos.set(pxy.x(), pxy.y(), pz);
-      command_.vel.set(vxy.x(), vxy.y(), vz);
+      command_.pos.set(pxy.x(), pxy.y(), traj_point_z.p);
+      command_.vel.set(vxy.x(), vxy.y(), traj_point_z.v);
     }
     else {
       const auto& odom = odom_->odom.odom;
       const auto& cur_pos = odom.frame.p;
       const auto cur_vel = odom.frame.M * odom.twist.vel;
-      command_.pos.set(cur_pos.x(), cur_pos.y(), pz);
-      command_.vel.set(cur_vel.x(), cur_vel.y(), vz);
+      command_.pos.set(cur_pos.x(), cur_pos.y(), traj_point_z.p);
+      command_.vel.set(cur_vel.x(), cur_vel.y(), traj_point_z.v);
     }
-    command_.acc.set(axy.x(), axy.y(), az);
+    command_.acc.set(axy.x(), axy.y(), traj_point_z.a);
 
     // Publish the command.
     publishCommand(cur_time);
@@ -946,9 +934,10 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
   const auto start_pos = command_.pos.clone();
   const auto start_rot = command_.rot.clone();
 
-  // Start at rest and reduce the velocity relative to the descending reference to zero.
+  // Accelerate from rest to the requested descent speed.
   const auto speed = isPositive(_goal.speed) ? static_cast<double>(_goal.speed) : land_cfg_.speed;
-  const StopTrajectory traj_z(0.0, speed, 0.0, wp_cfg_.max_ver_acc, wp_cfg_.max_ver_jerk);
+  const traj::JerkLimitedVelocityTrajectory traj_z(
+    start_pos.z(), 0.0, 0.0, -speed, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
 
   // Generate attitude trajectories.
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
@@ -976,22 +965,19 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     // Calculate the target pose at the current time.
     const auto t = (cur_time - start_time).seconds();
     const auto point_z = traj_z.get(t);
-    const auto tar_pz = start_pos.z() - speed * t + point_z.p;
-    const auto tar_vz = point_z.v - speed;
-    const auto tar_az = point_z.a;
     if (do_horizontal_control) {
-      command_.pos.set(start_pos.x(), start_pos.y(), tar_pz);
-      command_.vel.set(0.0, 0.0, tar_vz);
+      command_.pos.set(start_pos.x(), start_pos.y(), point_z.p);
+      command_.vel.set(0.0, 0.0, point_z.v);
     }
     else {
       // Follow the current horizontal estimate so the horizontal position error remains zero.
       const auto& odom = odom_->odom.odom;
       const auto& cur_pos = odom.frame.p;
       const auto cur_vel = odom.frame.M * odom.twist.vel;
-      command_.pos.set(cur_pos.x(), cur_pos.y(), tar_pz);
-      command_.vel.set(cur_vel.x(), cur_vel.y(), tar_vz);
+      command_.pos.set(cur_pos.x(), cur_pos.y(), point_z.p);
+      command_.vel.set(cur_vel.x(), cur_vel.y(), point_z.v);
     }
-    command_.acc.set(0.0, 0.0, tar_az);
+    command_.acc.set(0.0, 0.0, point_z.a);
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 
     // Publish the command.
