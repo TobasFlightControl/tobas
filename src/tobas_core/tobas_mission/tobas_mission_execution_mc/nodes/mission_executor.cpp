@@ -230,8 +230,8 @@ private:
   /** Arm or disarm rotors synchronously. */
   bool armRotors(bool _arming);
 
-  /** Smoothly stop from the current command, optionally braking only the vertical axis. */
-  void brake(bool _do_horizontal_control = true);
+  /** Smoothly stop from the current command. */
+  void brake();
 
   /**
    * Handle shutdown appropriately in response to external requests.
@@ -439,13 +439,13 @@ bool MulticopterMissionExecutorNode::armRotors(bool _arming)
   return true;
 }
 
-void MulticopterMissionExecutorNode::brake(bool _do_horizontal_control)
+void MulticopterMissionExecutorNode::brake()
 {
   // Generate trajectories.
   const Eigen::Vector2d pxy0(command_.pos.x(), command_.pos.y());
   const Eigen::Vector2d vxy0(command_.vel.x(), command_.vel.y());
   const Eigen::Vector2d axy0(command_.acc.x(), command_.acc.y());
-  const auto vxy0_norm = _do_horizontal_control ? vxy0.norm() : 0.0;
+  const auto vxy0_norm = vxy0.norm();
   const auto dir_xy = vxy0_norm > 0.0 ? (vxy0 / vxy0_norm).eval() : Eigen::Vector2d::Zero();
   const traj::JerkLimitedVelocityTrajectory traj_xy(
     0.0, vxy0_norm, axy0.dot(dir_xy), 0.0, 0.0, wp_cfg_.max_hor_jerk, wp_cfg_.max_hor_acc);
@@ -480,18 +480,8 @@ void MulticopterMissionExecutorNode::brake(bool _do_horizontal_control)
     const Eigen::Vector2d axy = traj_point_xy.a * dir_xy;
     const auto traj_point_z = traj_z.get(t);
 
-    // During altitude-only braking, match horizontal position and velocity to odometry to minimize tracking errors.
-    if (_do_horizontal_control) {
-      command_.pos.set(pxy.x(), pxy.y(), traj_point_z.p);
-      command_.vel.set(vxy.x(), vxy.y(), traj_point_z.v);
-    }
-    else {
-      const auto& odom = odom_->odom.odom;
-      const auto& cur_pos = odom.frame.p;
-      const auto cur_vel = odom.frame.M * odom.twist.vel;
-      command_.pos.set(cur_pos.x(), cur_pos.y(), traj_point_z.p);
-      command_.vel.set(cur_vel.x(), cur_vel.y(), traj_point_z.v);
-    }
+    command_.pos.set(pxy.x(), pxy.y(), traj_point_z.p);
+    command_.vel.set(vxy.x(), vxy.y(), traj_point_z.v);
     command_.acc.set(axy.x(), axy.y(), traj_point_z.a);
 
     // Publish the command.
@@ -923,21 +913,26 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     return false;
   }
 
+  // Get the initial target state.
+  const auto start_pos = command_.pos.clone();
+  const auto start_rot = command_.rot.clone();
+
+  // If horizontal position is unreliable at the start of landing, use altitude control only until touchdown.
   auto do_horizontal_control = (health_->horizontal_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED);
   if (!do_horizontal_control) {
     TOBAS_WARN("Horizontal position is unavailable. Landing with altitude control only.");
   }
 
-  brake(do_horizontal_control);
-
-  // Get the initial target state.
-  const auto start_pos = command_.pos.clone();
-  const auto start_rot = command_.rot.clone();
-
-  // Accelerate from rest to the requested descent speed.
+  // Brake horizontally while transitioning to the requested descent speed.
+  const Eigen::Vector2d vxy0(command_.vel.x(), command_.vel.y());
+  const Eigen::Vector2d axy0(command_.acc.x(), command_.acc.y());
+  const auto vxy0_norm = do_horizontal_control ? vxy0.norm() : 0.0;
+  const auto dir_xy = vxy0_norm > 0.0 ? (vxy0 / vxy0_norm).eval() : Eigen::Vector2d::Zero();
+  const traj::JerkLimitedVelocityTrajectory traj_xy(
+    0.0, vxy0_norm, axy0.dot(dir_xy), 0.0, 0.0, wp_cfg_.max_hor_jerk, wp_cfg_.max_hor_acc);
   const auto speed = isPositive(_goal.speed) ? static_cast<double>(_goal.speed) : land_cfg_.speed;
   const traj::JerkLimitedVelocityTrajectory traj_z(
-    start_pos.z(), 0.0, 0.0, -speed, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
+    start_pos.z(), command_.vel.z(), command_.acc.z(), -speed, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
 
   // Generate attitude trajectories.
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
@@ -966,8 +961,10 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     const auto t = (cur_time - start_time).seconds();
     const auto point_z = traj_z.get(t);
     if (do_horizontal_control) {
-      command_.pos.set(start_pos.x(), start_pos.y(), point_z.p);
-      command_.vel.set(0.0, 0.0, point_z.v);
+      const auto point_xy = traj_xy.get(t);
+      command_.pos.set(start_pos.x() + point_xy.p * dir_xy.x(), start_pos.y() + point_xy.p * dir_xy.y(), point_z.p);
+      command_.vel.set(point_xy.v * dir_xy.x(), point_xy.v * dir_xy.y(), point_z.v);
+      command_.acc.set(point_xy.a * dir_xy.x(), point_xy.a * dir_xy.y(), point_z.a);
     }
     else {
       // Follow the current horizontal estimate so the horizontal position error remains zero.
@@ -976,8 +973,8 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
       const auto cur_vel = odom.frame.M * odom.twist.vel;
       command_.pos.set(cur_pos.x(), cur_pos.y(), point_z.p);
       command_.vel.set(cur_vel.x(), cur_vel.y(), point_z.v);
+      command_.acc.set(0.0, 0.0, point_z.a);
     }
-    command_.acc.set(0.0, 0.0, point_z.a);
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 
     // Publish the command.
