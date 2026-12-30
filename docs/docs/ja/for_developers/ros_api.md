@@ -870,7 +870,7 @@ tobas_msgs/RotorThrust[] thrusts
 `priority`を持つ指令では，`priority.data`に優先度を指定します．
 優先度は通常指令の`NORMAL`，防御的な指令の`DEFENSIVE`，手動指令の`MANUAL`の順に高くなります．
 制御器は，直前に受け付けた指令と同じか，それより高い優先度の指令を受け付けます．
-最後に指令を受け付けてから 500 ms を超えると，より低い優先度の指令も受け付けます．
+最後に指令を受け付けてから 200 ms を超えると，より低い優先度の指令も受け付けます．
 
 #### command/accel (tobas_command_msgs/Accel)
 

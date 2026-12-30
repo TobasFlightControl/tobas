@@ -17,7 +17,7 @@ CommandPriorityHandler::CommandPriorityHandler()
 
 bool CommandPriorityHandler::update(uint8_t _new_priority, const rclcpp::Time& _cur_time)
 {
-  constexpr auto kHighestLevelTimeout = 500ms;
+  constexpr auto kHighestLevelTimeout = 200ms;
 
   if (_new_priority >= cur_priority_ || _cur_time - t_last_highest_priority_ > kHighestLevelTimeout) {
     if (_new_priority > cur_priority_) {
