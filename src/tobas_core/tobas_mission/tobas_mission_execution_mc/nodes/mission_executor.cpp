@@ -231,8 +231,8 @@ private:
   /** Arm or disarm rotors synchronously. */
   bool armRotors(bool _arming);
 
-  /** Smoothly stop from the current command. */
-  void brake();
+  /** Smoothly stop from the current command, optionally braking only the vertical axis. */
+  void brake(bool _do_horizontal_control = true);
 
   /**
    * Handle shutdown appropriately in response to external requests.
@@ -440,7 +440,7 @@ bool MulticopterMissionExecutorNode::armRotors(bool _arming)
   return true;
 }
 
-void MulticopterMissionExecutorNode::brake()
+void MulticopterMissionExecutorNode::brake(bool _do_horizontal_control)
 {
   // Generate trajectories.
   const Eigen::Vector2d pxy0(command_.pos.x(), command_.pos.y());
@@ -491,8 +491,19 @@ void MulticopterMissionExecutorNode::brake()
     const auto pz = pz0 + traj_point_z.p * dir_z;
     const auto vz = traj_point_z.v * dir_z;
     const auto az = traj_point_z.a * dir_z;
-    command_.pos.set(pxy.x(), pxy.y(), pz);
-    command_.vel.set(vxy.x(), vxy.y(), vz);
+
+    // During altitude-only braking, match horizontal position and velocity to odometry to minimize tracking errors.
+    if (_do_horizontal_control) {
+      command_.pos.set(pxy.x(), pxy.y(), pz);
+      command_.vel.set(vxy.x(), vxy.y(), vz);
+    }
+    else {
+      const auto& odom = odom_->odom.odom;
+      const auto& cur_pos = odom.frame.p;
+      const auto cur_vel = odom.frame.M * odom.twist.vel;
+      command_.pos.set(cur_pos.x(), cur_pos.y(), pz);
+      command_.vel.set(cur_vel.x(), cur_vel.y(), vz);
+    }
     command_.acc.set(axy.x(), axy.y(), az);
 
     // Publish the command.
@@ -924,23 +935,20 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     return false;
   }
 
-  auto use_horizontal_position = (health_->horizontal_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED);
-
-  if (use_horizontal_position) {
-    TOBAS_INFO("Landing with 3D position control.");
-    brake();
-  }
-  else {
-    // Do not brake using an unreliable horizontal position estimate.
+  auto do_horizontal_control = (health_->horizontal_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED);
+  if (!do_horizontal_control) {
     TOBAS_WARN("Horizontal position is unavailable. Landing with altitude control only.");
   }
+
+  brake(do_horizontal_control);
 
   // Get the initial target state.
   const auto start_pos = command_.pos.clone();
   const auto start_rot = command_.rot.clone();
 
-  // Determine the descent speed.
+  // Start at rest and reduce the velocity relative to the descending reference to zero.
   const auto speed = isPositive(_goal.speed) ? static_cast<double>(_goal.speed) : land_cfg_.speed;
+  const StopTrajectory traj_z(0.0, speed, 0.0, wp_cfg_.max_ver_acc, wp_cfg_.max_ver_jerk);
 
   // Generate attitude trajectories.
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
@@ -951,7 +959,7 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
   // Descend while restoring attitude.
   const auto start_time = now();
   rclcpp::Rate rate(kCommandRate, get_clock());
-  while (rclcpp::ok()) {
+  for (auto cur_time = start_time; rclcpp::ok(); cur_time = now()) {
     // Check whether the mission can continue.
     if (!handleExternalRequest(_gh, _res)) {
       return false;
@@ -960,25 +968,30 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
       return false;
     }
 
-    if (use_horizontal_position && health_->horizontal_position_accuracy != tobas_msgs::msg::VehicleHealth::PASSED) {
+    if (do_horizontal_control && health_->horizontal_position_accuracy != tobas_msgs::msg::VehicleHealth::PASSED) {
       TOBAS_WARN("Horizontal position became inaccurate. Switching to altitude-only landing.");
-      use_horizontal_position = false;
+      do_horizontal_control = false;
     }
 
     // Calculate the target pose at the current time.
-    const auto cur_time = now();
     const auto t = (cur_time - start_time).seconds();
-    const auto tar_z = start_pos.z() - speed * t;
-    if (use_horizontal_position) {
-      command_.pos.set(start_pos.x(), start_pos.y(), tar_z);
+    const auto point_z = traj_z.get(t);
+    const auto tar_pz = start_pos.z() - speed * t + point_z.p;
+    const auto tar_vz = point_z.v - speed;
+    const auto tar_az = point_z.a;
+    if (do_horizontal_control) {
+      command_.pos.set(start_pos.x(), start_pos.y(), tar_pz);
+      command_.vel.set(0.0, 0.0, tar_vz);
     }
     else {
       // Follow the current horizontal estimate so the horizontal position error remains zero.
-      const auto& cur_pos = odom_->odom.odom.frame.p;
-      command_.pos.set(cur_pos.x(), cur_pos.y(), tar_z);
+      const auto& odom = odom_->odom.odom;
+      const auto& cur_pos = odom.frame.p;
+      const auto cur_vel = odom.frame.M * odom.twist.vel;
+      command_.pos.set(cur_pos.x(), cur_pos.y(), tar_pz);
+      command_.vel.set(cur_vel.x(), cur_vel.y(), tar_vz);
     }
-    command_.vel = kdl::Vector::Z(-speed);
-    command_.acc.setZero();
+    command_.acc.set(0.0, 0.0, tar_az);
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 
     // Publish the command.
