@@ -765,6 +765,14 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& goal, const GoalHan
     return false;
   }
 
+  // Check here because the mission may have been accepted before takeoff.
+  if (!landed_ || landed_->landed) {
+    res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    res->error_message = "Landing requires the vehicle to be airborne.";
+    gh->abort(res);
+    return false;
+  }
+
   // Pause before starting.
   brake();
 
@@ -780,10 +788,6 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& goal, const GoalHan
   const auto pitch_duration = std::abs(start_rot.pitch) / kAttitudeRate;
   const traj::LinearSpline traj_roll(start_rot.roll, 0.0, roll_duration);
   const traj::LinearSpline traj_pitch(start_rot.pitch, 0.0, pitch_duration);
-
-  // Create objects used for landing detection.
-  const auto stop_speed_thresh = std::min<double>(speed / 2, 0.2);
-  auto t_last_high_speed = odom_->header.stamp;
 
   // Descend while restoring attitude.
   const auto start_time = now();
@@ -806,27 +810,8 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& goal, const GoalHan
     // Publish the command.
     publishCommand(cur_time);
 
-    // Get the latest IMU timestamp.
-    const auto imu_time = odom_->header.stamp;  // Copy
-
-    // Calculate the vertical velocity.
-    const auto cur_vel_W = odom_->odom.odom.frame.M * odom_->odom.odom.twist.vel;
-    const auto& cur_vz = cur_vel_W.z();
-
-    // Calculate the elapsed time since the last high-speed detection.
-    if (std::abs(cur_vz) > stop_speed_thresh) {
-      t_last_high_speed = imu_time;
-    }
-    const auto time_from_last_high_speed = imu_time - t_last_high_speed;
-
-    // Calculate the altitude error.
-    const auto z_error = tar_z - odom_->odom.odom.frame.p.z();
-
-    // Stop the motors and exit when any of the following conditions is met.
-    // 1. Ground reaction force close to the vehicle weight is detected by the common landing detection algorithm.
-    // 2. The absolute vertical velocity remains small for a while: https://ardupilot.org/copter/docs/land-mode.html
-    // 3. The target altitude differs greatly from the estimated altitude as a last resort.
-    if (landed_->landed || time_from_last_high_speed > 1s || z_error < -10.0) {
+    // Only a new landing confirmation can stop the motors.
+    if (landed_->landed) {
       TOBAS_INFO("Landing detected. Stopping motors.");
       if (!armRotors(false)) {
         res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
