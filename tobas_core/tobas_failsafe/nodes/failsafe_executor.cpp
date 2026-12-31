@@ -140,15 +140,23 @@ void FailsafeExecutorNode::startLand()
   goal.mission.items.push_back(mission_item);
   goal.priority.data = tobas_mission_msgs::msg::Priority::DEFENSIVE;
 
+  // A failed Land does not confirm touchdown. Re-evaluate on the next health update.
+  const auto on_failure = [this]()
+  {
+    if (state_ == kLand) {
+      state_ = kNoFailSafe;
+    }
+  };
+
   Client::SendGoalOptions opts;
-  opts.goal_response_callback = [this](const GoalHandle::SharedPtr& gh)
+  opts.goal_response_callback = [this, on_failure](const GoalHandle::SharedPtr& gh)
   {
     if (!gh) {
       TOBAS_ERROR("Land mission was rejected by the executor.");
-      disarm();
+      on_failure();
     }
   };
-  opts.result_callback = [this](const GoalHandle::WrappedResult& res)
+  opts.result_callback = [this, on_failure](const GoalHandle::WrappedResult& res)
   {
     switch (res.code) {
       case rclcpp_action::ResultCode::SUCCEEDED:
@@ -163,14 +171,14 @@ void FailsafeExecutorNode::startLand()
             break;
           default:
             TOBAS_ERROR("Land mission was aborted: ", res.result->error_message);
-            disarm();
+            on_failure();
             break;
         }
         break;
       case rclcpp_action::ResultCode::UNKNOWN:
       default:
         TOBAS_ERROR("Unknown result code: ", (int)res.code);
-        disarm();
+        on_failure();
         break;
     }
   };
