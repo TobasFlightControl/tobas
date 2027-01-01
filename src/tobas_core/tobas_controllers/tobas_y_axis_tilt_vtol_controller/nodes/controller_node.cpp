@@ -238,8 +238,8 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
     createPublisher<tobas_debug_msgs::YAxisTiltVtolControllerFeedback>(topic::kYAxisTiltVtolCtrlFeedback);
 
   // Register subscribers.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   air_pressure_sub_ = createSubscriber(topic::kAirPressure, &self::airPressureCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
