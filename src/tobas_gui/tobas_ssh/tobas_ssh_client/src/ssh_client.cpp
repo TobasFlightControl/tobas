@@ -3,7 +3,7 @@
 
 #include "tobas_ssh_client/ssh_client.hpp"
 
-#include <rclcpp/qos.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 using namespace tobas_ssh_msgs::srv;
 using namespace tobas_ssh_msgs::action;
@@ -29,7 +29,7 @@ SshClient::SshClient(rclcpp::Node::SharedPtr _node)
 {
   endpoint_sub_ = node_->create_subscription<std_msgs::msg::String>(
     "ssh/endpoint",
-    rclcpp::QoS(1).transient_local().reliable(),
+    ros2::qos::LatchedStateQoS(),
     [this](const std_msgs::msg::String::ConstSharedPtr& _msg)
     {
       const std::lock_guard lock(mutex_);
@@ -37,16 +37,16 @@ SshClient::SshClient(rclcpp::Node::SharedPtr _node)
     });
 }
 
-std::string SshClient::endpoint() const
-{
-  const std::lock_guard lock(mutex_);
-  return endpoint_;
-}
-
 bool SshClient::waitForLocalServer()
 {
   // The endpoint configuration service is always available, so use it to detect the server.
   return set_endpoint_sc_.waitForService();
+}
+
+std::string SshClient::endpoint() const
+{
+  const std::lock_guard lock(mutex_);
+  return endpoint_;
 }
 
 bool SshClient::setEndpoint(const std::string& _host, const std::string& _user)

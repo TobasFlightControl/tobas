@@ -114,14 +114,6 @@ private:
     MSB_MASK = 0xFF00,
   };
 
-  enum SignBits : int
-  {
-    SIGNED_8_BIT = 8,
-    SIGNED_12_BIT = 12,
-    SIGNED_16_BIT = 16,
-    SIGNED_24_BIT = 24,
-  };
-
   /** Matches the wait times in `bmm350_defs.h` from the Bosch BMM350 SensorAPI. */
   enum TimingUs : uint32_t
   {
@@ -173,40 +165,40 @@ private:
 
   struct MagCompensation
   {
-    float offset_x = {};
-    float offset_y = {};
-    float offset_z = {};
-    float t_offs = {};
+    float offset_x;
+    float offset_y;
+    float offset_z;
+    float t_offs;
 
-    float sens_x = {};
-    float sens_y = {};
-    float sens_z = {};
-    float t_sens = {};
+    float sens_x;
+    float sens_y;
+    float sens_z;
+    float t_sens;
 
-    float tco_x = {};
-    float tco_y = {};
-    float tco_z = {};
+    float tco_x;
+    float tco_y;
+    float tco_z;
 
-    float tcs_x = {};
-    float tcs_y = {};
-    float tcs_z = {};
+    float tcs_x;
+    float tcs_y;
+    float tcs_z;
 
-    float t0 = 23.0f;
+    float t0;
 
-    float cross_x_y = {};
-    float cross_y_x = {};
-    float cross_z_x = {};
-    float cross_z_y = {};
+    float cross_x_y;
+    float cross_y_x;
+    float cross_z_x;
+    float cross_z_y;
   };
 
   struct PmuCmdStatus0
   {
-    uint8_t pmu_cmd_busy = {};
-    uint8_t odr_ovwr = {};
-    uint8_t avr_ovwr = {};
-    uint8_t pwr_mode_is_normal = {};
-    uint8_t cmd_is_illegal = {};
-    uint8_t pmu_cmd_value = {};
+    uint8_t pmu_cmd_busy;
+    uint8_t odr_ovwr;
+    uint8_t avr_ovwr;
+    uint8_t pwr_mode_is_normal;
+    uint8_t cmd_is_illegal;
+    uint8_t pmu_cmd_value;
   };
 
   bool enterSuspendMode();
@@ -214,8 +206,7 @@ private:
   bool setPowerMode(uint8_t _mode);
   bool checkWhoAmI();
   bool applyConfiguration();
-  static bool isValidOdr(uint8_t _odr);
-  static bool isValidAveraging(uint8_t _averaging);
+
   bool configure();
   bool magneticResetAndWait();
   bool getPmuCmdStatus0(PmuCmdStatus0& _status);
@@ -269,17 +260,12 @@ private:
    */
   float compensateZ(float _x, float _y, float _z, float _temperature) const;
 
-  /** Sign-extend as an `n`-bit signed value. */
-  static int32_t fixSign(uint32_t _raw, int _bits);
-  /** Wait in microseconds. */
-  static void delayUs(uint32_t _period_us);
-
-  linux::I2Cdev i2c_;
-  uint16_t otp_data_[32]{};
-  MagCompensation mag_comp_{};
+  linux::I2cDev i2c_;
+  uint16_t otp_data_[32];
+  MagCompensation mag_comp_;
   uint8_t raw_data_[MAG_TEMP_DATA_LEN];
   RawMagData raw_;
-  uint8_t axis_en_ = {};
+  uint8_t axis_en_;
   ODR odr_ = ODR_100Hz;
   Averaging averaging_ = AVG_4;
 };

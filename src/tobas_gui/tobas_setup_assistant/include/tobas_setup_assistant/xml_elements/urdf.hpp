@@ -12,6 +12,10 @@
 
 namespace tobas::gui::sa::xml
 {
+void addXacroArguments(tinyxml2::XMLElement* _robot);
+
+void applyMassScaleFactor(tinyxml2::XMLElement* _robot);
+
 void addBatteryPlugin(
   tinyxml2::XMLElement* _robot,
   const std::string& _ns,

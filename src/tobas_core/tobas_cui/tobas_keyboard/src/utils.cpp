@@ -10,19 +10,19 @@ namespace tobas::keyboard
 XkbControlsPtr getKeyboardControls()
 {
   // Open display.
-  const auto display = XOpenDisplay(nullptr);
+  const auto display = ::XOpenDisplay(nullptr);
   if (!display) {
     return nullptr;
   }
 
   // Get keyboard map.
-  const auto kb = XkbGetMap(display, XkbAllComponentsMask, XkbUseCoreKbd);
+  const auto kb = ::XkbGetMap(display, XkbAllComponentsMask, XkbUseCoreKbd);
   if (!kb) {
     return nullptr;
   }
 
   // Get keyboard controls.
-  if (XkbGetControls(display, XkbAllControlsMask, kb) != Success) {
+  if (::XkbGetControls(display, XkbAllControlsMask, kb) != Success) {
     return nullptr;
   }
 

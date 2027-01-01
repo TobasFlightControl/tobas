@@ -3,9 +3,10 @@
 
 #pragma once
 
+#include <sys/types.h>
+
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 
 namespace tobas::ublox
 {
@@ -28,8 +29,17 @@ public:
   virtual ~UbxTransport() = default;
 
   virtual bool initialize() noexcept = 0;
-  virtual std::optional<uint8_t> receiveByte() noexcept = 0;
-  virtual bool send(const uint8_t* _data, size_t _length) noexcept = 0;
+
+  /**
+   * Send `_length` bytes synchronously and receive up to `_length` bytes into `_rx_data`.
+   * Both buffers must hold `_length` bytes.
+   * With `_tx_data == nullptr`, poll for incoming data without transmitting user data.
+   * Receive available data without waiting for a reply.
+   *
+   * @return The received byte count (possibly zero), or -1 on failure.
+   */
+  virtual ssize_t transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept = 0;
+
   virtual Interface interface() const noexcept = 0;
 };
 }  // namespace tobas::ublox

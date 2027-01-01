@@ -21,6 +21,17 @@
 
 namespace tobas::gui::ub::ui
 {
+namespace
+{
+void arrangeVisualGeometryTypeFrames(const std::map<QString, QFrame*>& _map, const QString& _type)
+{
+  for (const auto& pair : _map) {
+    pair.second->hide();
+  }
+  _map.at(_type)->show();
+}
+}  // namespace
+
 UpdateLinkDialog::UpdateLinkDialog(UrdfBuilderPanel* _main)
   : super(_main)
   , settings_store_("tobas", "urdf_builder")
@@ -141,6 +152,69 @@ void UpdateLinkDialog::onCollisionGeometryTypeComboBoxIndexChanged(int)
   emitChanged();
 }
 
+void UpdateLinkDialog::onJointParentComboBoxIndexChanged(int)
+{
+  qDebug() << "UpdateLinkDialog::onJointParentComboBoxIndexChanged";
+
+  readFromUI(link_vm_->joint());
+
+  emitChanged();
+}
+
+void UpdateLinkDialog::onJointTypeComboBoxIndexChanged(int)
+{
+  qDebug() << "UpdateLinkDialog::onJointTypeComboBoxIndexChanged";
+
+  readFromUI(link_vm_->joint());
+
+  const auto& joint = link_vm_->joint();
+  ui_->JointLimitGroupBox->setVisible(joint->limitsEnabled());
+
+  // Do not show Axis or Dynamics for fixed joints.
+  if (joint->isFixed()) {
+    ui_->JointAxisGroupBox->setVisible(false);
+    ui_->JointDynamicsGroupBox->setVisible(false);
+  }
+  else {
+    ui_->JointAxisGroupBox->setVisible(true);
+    ui_->JointDynamicsGroupBox->setVisible(true);
+  }
+
+  emitChanged();
+}
+
+void UpdateLinkDialog::onJointSpinBoxValueChanged(double)
+{
+  qDebug() << "UpdateLinkDialog::onJointSpinBoxValueChanged";
+
+  readFromUI(link_vm_->joint());
+  emitChanged();
+}
+
+void UpdateLinkDialog::onVisualSpinBoxValueChanged(double)
+{
+  qDebug() << "UpdateLinkDialog::onVisualSpinBoxValueChanged";
+
+  readFromUI(visual_vm_);
+  emitChanged();
+}
+
+void UpdateLinkDialog::onCollisionSpinBoxValueChanged(double)
+{
+  qDebug() << "UpdateLinkDialog::onCollisionSpinBoxValueChanged";
+
+  readFromUI(collision_vm_);
+  emitChanged();
+}
+
+void UpdateLinkDialog::onInertialSpinBoxValueChanged(double)
+{
+  qDebug() << "UpdateLinkDialog::onInertialSpinBoxValueChanged";
+
+  readFromUI(link_vm_->inertial());
+  emitChanged();
+}
+
 void UpdateLinkDialog::onLinkNameLineEditTextChanged(const QString& _text)
 {
   qDebug().nospace() << "UpdateLinkDialog::onLinkNameLineEditTextChanged(" << _text << ")";
@@ -217,69 +291,6 @@ void UpdateLinkDialog::onMaterialTexturePathLineEditTextChanged(const QString& _
   visual_vm_->material()->textureFileName(_text);
   link_vm_->sync();
 
-  emitChanged();
-}
-
-void UpdateLinkDialog::onJointParentComboBoxIndexChanged(int)
-{
-  qDebug() << "UpdateLinkDialog::onJointParentComboBoxIndexChanged";
-
-  readFromUI(link_vm_->joint());
-
-  emitChanged();
-}
-
-void UpdateLinkDialog::onJointTypeComboBoxIndexChanged(int)
-{
-  qDebug() << "UpdateLinkDialog::onJointTypeComboBoxIndexChanged";
-
-  readFromUI(link_vm_->joint());
-
-  const auto& joint = link_vm_->joint();
-  ui_->JointLimitGroupBox->setVisible(joint->limitsEnabled());
-
-  // Do not show Axis or Dynamics for fixed joints.
-  if (joint->isFixed()) {
-    ui_->JointAxisGroupBox->setVisible(false);
-    ui_->JointDynamicsGroupBox->setVisible(false);
-  }
-  else {
-    ui_->JointAxisGroupBox->setVisible(true);
-    ui_->JointDynamicsGroupBox->setVisible(true);
-  }
-
-  emitChanged();
-}
-
-void UpdateLinkDialog::onJointSpinBoxValueChanged(double)
-{
-  qDebug() << "UpdateLinkDialog::onJointSpinBoxValueChanged";
-
-  readFromUI(link_vm_->joint());
-  emitChanged();
-}
-
-void UpdateLinkDialog::onVisualSpinBoxValueChanged(double)
-{
-  qDebug() << "UpdateLinkDialog::onVisualSpinBoxValueChanged";
-
-  readFromUI(visual_vm_);
-  emitChanged();
-}
-
-void UpdateLinkDialog::onCollisionSpinBoxValueChanged(double)
-{
-  qDebug() << "UpdateLinkDialog::onCollisionSpinBoxValueChanged";
-
-  readFromUI(collision_vm_);
-  emitChanged();
-}
-
-void UpdateLinkDialog::onInertialSpinBoxValueChanged(double)
-{
-  qDebug() << "UpdateLinkDialog::onInertialSpinBoxValueChanged";
-
-  readFromUI(link_vm_->inertial());
   emitChanged();
 }
 
@@ -884,13 +895,5 @@ void UpdateLinkDialog::blockSignals(bool _block)
 void UpdateLinkDialog::emitChanged()
 {
   Q_EMIT Changed();
-}
-
-void UpdateLinkDialog::arrangeVisualGeometryTypeFrames(const std::map<QString, QFrame*>& _map, const QString& _type)
-{
-  for (const auto& pair : _map) {
-    pair.second->hide();
-  }
-  _map.at(_type)->show();
 }
 }  // namespace tobas::gui::ub::ui

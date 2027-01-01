@@ -4,6 +4,8 @@
   <arg name="localhost_only" default="true" />
   <arg name="use_sim_time" default="true" />
   <arg name="user_debug" default="false" />
+  <arg name="mass_scale_factor" default="1.0" />
+  <arg name="thrust_scale_factor" default="1.0" />
   <arg name="world_path" default="$(find-pkg-share tobas_gazebo_sim)/worlds/empty.world" />
   <arg name="headless" default="false" />
   <arg name="verbose" default="3" />
@@ -20,16 +22,24 @@
   <arg name="pitch" default="0.0" description="Initial pitch angle in radians." />
   <arg name="yaw" default="0.0" description="Initial yaw angle in radians." />
 
-  <!-- Set environment variables -->
-  <!-- NOTE: Must be set at the top level (outside any scoped <group>) to affect all nodes/includes. -->
-  <set_env name="ROS_AUTOMATIC_DISCOVERY_RANGE" value="LOCALHOST" if="$(var localhost_only)" />
+  <!-- Keep these settings in effect for all subsequent nodes and includes. -->
+  <group if="$(var localhost_only)" scoped="false">
+    <set_env name="ROS_AUTOMATIC_DISCOVERY_RANGE" value="LOCALHOST" />
+    <set_env
+      name="CYCLONEDDS_URI"
+      value="&lt;CycloneDDS>&lt;Domain>&lt;General>&lt;Interfaces>&lt;NetworkInterface name='lo'/>&lt;/Interfaces>&lt;/General>&lt;/Domain>&lt;/CycloneDDS>"
+    />
+  </group>
 
   <!-- Set common parameters -->
   <set_parameter name="use_sim_time" value="$(var use_sim_time)" />
 
   <!-- Parse drone.xacro -->
   <arg name="xacro_path" default="$(find-pkg-share {{ config_pkg_name }})/urdf/drone.xacro" />
-  <arg name="urdf_text" default="$(command 'xacro $(var xacro_path) DEBUG:=$(var user_debug) ID:=$(var id)')" />
+  <arg
+    name="urdf_text"
+    default="$(command 'xacro $(var xacro_path) ID:=$(var id) DEBUG:=$(var user_debug) MASS_SCALE_FACTOR:=$(var mass_scale_factor) THRUST_SCALE_FACTOR:=$(var thrust_scale_factor)')"
+  />
 
   <!-- Launch a Gazebo world -->
   <include file="$(find-pkg-share tobas_gazebo_sim)/launch/gazebo.launch.xml">

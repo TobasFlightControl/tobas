@@ -11,6 +11,7 @@
 #include <tobas_eigen_tools/kinematics.hpp>
 #include <tobas_kdl/tree_mass_holder.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 #include <tobas_tools/command_priority_handler.hpp>
@@ -39,6 +40,18 @@
 
 namespace tobas::planar_multicopter
 {
+namespace
+{
+kdl::Vector computeEulerError(const kdl::Euler& _cur_rpy, const kdl::Euler& _tar_rpy)
+{
+  // Note that a straight line connecting two Euler angles is not the shortest distance in rotation.
+  const auto roll_err = algo::wrapPi(_tar_rpy.roll - _cur_rpy.roll);
+  const auto pitch_err = algo::wrapPi(_tar_rpy.pitch - _cur_rpy.pitch);
+  const auto yaw_err = algo::wrapPi(_tar_rpy.yaw - _cur_rpy.yaw);
+  return { roll_err, pitch_err, yaw_err };
+}
+}  // namespace
+
 class ControllerNode : public BaseNode
 {
   using self = ControllerNode;
@@ -133,7 +146,6 @@ private:
   void updateInternalDataStructures();
   bool isCommandAccepted(const tobas_command_msgs::msg::Priority& _priority);
   void startSmoothTargetAttitude();
-  static kdl::Vector computeEulerError(const kdl::Euler& _cur_rpy, const kdl::Euler& _tar_rpy);
 
   // Parameter callbacks
   void horizontalNaturalFreqCb(double _p);
@@ -210,8 +222,8 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   feedback_pub_ = createPublisher<tobas_debug_msgs::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
 
   // Register subscribers.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   if (use_additional_acceleration_) {
     additional_accel_sub_ = createSubscriber(topic::kAdditionalAccel, &self::additionalAccelCb, this);
@@ -219,7 +231,7 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   if (do_dist_comp_trans_ || do_dist_comp_rot_) {
     dist_force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::disturbanceForceCb, this);
   }
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rotor_liveliness_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivelinessCb, this);
   pos_cmd_sub_ = createSubscriber(topic::kPosVelAccYawCmd, &self::positionCommandCb, this);
@@ -274,15 +286,6 @@ void ControllerNode::startSmoothTargetAttitude()
 
   smooth_tar_roll_ = true;
   smooth_tar_pitch_ = true;
-}
-
-kdl::Vector ControllerNode::computeEulerError(const kdl::Euler& _cur_rpy, const kdl::Euler& _tar_rpy)
-{
-  // Note that a straight line connecting two Euler angles is not the shortest distance in rotation.
-  const auto roll_err = algo::wrapPi(_tar_rpy.roll - _cur_rpy.roll);
-  const auto pitch_err = algo::wrapPi(_tar_rpy.pitch - _cur_rpy.pitch);
-  const auto yaw_err = algo::wrapPi(_tar_rpy.yaw - _cur_rpy.yaw);
-  return { roll_err, pitch_err, yaw_err };
 }
 
 void ControllerNode::horizontalNaturalFreqCb(double _p)
@@ -419,8 +422,8 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   // For example, in attitude control with variable-pitch propellers,
   // this keeps pitch-angle sensitivity to gyro constant in low-speed ranges (memo: 3-33).
   const auto thrust_thresh = mass_holder_.getMass() * st::kGravity * throttle_gain_thresh_;
-  const auto land_suspect = (tar_thrust_ < thrust_thresh);
-  const auto gain_throt = land_suspect ? tar_thrust_ / thrust_thresh : 1.0;
+  const auto low_thrust = (tar_thrust_ < thrust_thresh);
+  const auto gain_throt = low_thrust ? tar_thrust_ / thrust_thresh : 1.0;
 
   // Position controller.
   if (pos_cmd_) {
@@ -446,7 +449,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ed = pos_cmd_->vel - cur_rot * cur_vel_B;
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       assert(trans_ctrl_.hor_ki > 0.0);
       assert(trans_ctrl_.ver_ki > 0.0);
       const auto hor_max_ei = trans_ctrl_.hor_max_i_acc / trans_ctrl_.hor_ki;
@@ -504,9 +507,9 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto head_wn = rot_ctrl_.head_wn * gain_throt;
     const auto atti_angle_gain = atti_wn / rot_ctrl_.atti_zeta / 2;
     const auto head_angle_gain = head_wn / rot_ctrl_.head_zeta / 2;
+    const kdl::Vector angle_gain(atti_angle_gain, atti_angle_gain, head_angle_gain);
     const auto atti_ki = rot_ctrl_.atti_ki * gain_throt;
     const auto head_ki = rot_ctrl_.head_ki * gain_throt;
-    const kdl::Vector angle_gain(atti_angle_gain, atti_angle_gain, head_angle_gain);
     const kdl::Vector ki(atti_ki, atti_ki, head_ki);
 
     // Determine target attitude.
@@ -532,7 +535,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ep = computeEulerError(cur_rpy, tar_rpy);
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       for (int i = 0; i < 3; ++i) {
         if (ki(i) > 0.0) {
           rot_ctrl_.ei(i) += ep(i) * dt;

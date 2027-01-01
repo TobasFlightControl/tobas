@@ -5,6 +5,7 @@
 
 #include <QHBoxLayout>
 #include <QSignalBlocker>
+#include <QString>
 #include <QStyle>
 
 #include <tobas_std_tools/check.hpp>

@@ -7,11 +7,11 @@
 Setup Assistant で設定したとおりに実機を作成します．
 
 <!-- TODO: Navio2のような詳細な手順 -->
-<!-- cf. https://docs.emlid.com/navio2/hardware-setup/ -->
-<!-- cf. https://docs.emlid.com/navio2/ardupilot/typical-setup-schemes/ -->
+<!-- Ref: https://docs.emlid.com/navio2/hardware-setup/ -->
+<!-- Ref: https://docs.emlid.com/navio2/ardupilot/typical-setup-schemes/ -->
 
-<img src="../../../assets/hardware_setup/f450_1.png" alt="f450_1" width="49%"/>
-<img src="../../../assets/hardware_setup/f450_2.png" alt="f450_2" width="49%"/>
+![f450_1](../../assets/hardware_setup/f450_1.png){ width="49%" }
+![f450_2](../../assets/hardware_setup/f450_2.png){ width="49%" }
 
 !!! note
 
@@ -79,7 +79,8 @@ GPSw (General Purpose Switch) はユーザが自由に使えるスイッチで�
 
 ターミナルで以下を実行し，Cyclone DDS を指定して Tobas GCS を起動します．
 
-```bash
+```console
+$ source /opt/ros/lyrical/setup.bash
 $ ros2 launch tobas_gcs gcs.launch.py
 ```
 
@@ -115,8 +116,8 @@ $ ros2 launch tobas_gcs gcs.launch.py
 1. 完了したら`Finish`をクリックしてください．推定された楕円体が青色，歪み補正後の点群が緑色で表示されます．
    青色の楕円体が白色の点群に重なっており，緑色の点群が原点周りに球を描いていれば成功です．
 
-<img src="../../../assets/hardware_setup/mag_calibration_1.png" alt="mag_calibration_1" width="49%"/>
-<img src="../../../assets/hardware_setup/mag_calibration_2.png" alt="mag_calibration_2" width="49%"/>
+![mag_calibration_1](../../assets/hardware_setup/mag_calibration_1.png){ width="49%" }
+![mag_calibration_2](../../assets/hardware_setup/mag_calibration_2.png){ width="49%" }
 
 ### Radio Calibration
 
@@ -158,7 +159,7 @@ $ ros2 launch tobas_gcs gcs.launch.py
 
 ### Joint Test
 
-機体がチルトロータや固定翼機の操舵面のような PWM 駆動関節を持つ場合は，それぞれの関節の位置指令テストを行うことができます．
+機体がチルトロータや固定翼機の操舵面のような駆動関節を持つ場合は，それぞれの関節の位置指令テストを行うことができます．
 今回の機体はプロペラ以外の可動関節をもたないためスキップします．
 
 ## FC の電源を切る
@@ -175,4 +176,5 @@ $ ros2 launch tobas_gcs gcs.launch.py
 ---
 
 これで作業は完了です．
+Tobas GCS を閉じ，機体の電源を落としてください．
 次のステップではいよいよ機体を飛ばしてみます．

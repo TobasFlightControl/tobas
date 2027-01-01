@@ -10,7 +10,6 @@
 #include <QTimer>
 #include <QTreeWidgetItem>
 #include <rviz_common/panel.hpp>
-#include <urdf/model.hpp>
 
 #include "../ogre_helpers/ogre_controller.hpp"
 #include "../view_model/urdf_view_model.hpp"
@@ -92,7 +91,5 @@ private:
   bool isValid();
   bool isRobotNameValid();
   bool isJointsValid();
-
-  static void collectUncheckedLinks(QTreeWidgetItem* _item, QSet<QString>& _set);
 };
 }  // namespace tobas::gui::ub::ui

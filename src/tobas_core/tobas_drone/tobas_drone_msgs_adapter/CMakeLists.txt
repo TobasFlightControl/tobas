@@ -4,15 +4,15 @@ project(tobas_drone_msgs_adapter)
 set(AMENT_DEPENDENCIES tobas_drone_core tobas_drone_msgs tobas_std_msgs_adapter tobas_kdl_msgs_adapter)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(${PROJECT_NAME} INTERFACE)
-target_link_libraries(
+tobas_add_interface_library(
   ${PROJECT_NAME}
-  INTERFACE tobas_drone_core::tobas_drone_core tobas_drone_msgs::tobas_drone_msgs
-            tobas_std_msgs_adapter::tobas_std_msgs_adapter tobas_kdl_msgs_adapter::tobas_kdl_msgs_adapter
+  LINK_LIBRARIES tobas_drone_core::tobas_drone_core tobas_drone_msgs::tobas_drone_msgs
+                 tobas_std_msgs_adapter::tobas_std_msgs_adapter tobas_kdl_msgs_adapter::tobas_kdl_msgs_adapter
 )
 
 install(

@@ -3,24 +3,25 @@
 
 #include "tobas_gcs/gcs.hpp"
 
-#include <memory>
+#include <algorithm>
+#include <chrono>
+#include <optional>
 #include <ranges>
 #include <utility>
 
 #include <QAbstractItemView>
+#include <QDebug>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
-#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 #include <QVariant>
 
 #include <tobas_constants/path.hpp>
-#include <tobas_constants/ros.hpp>
 #include <tobas_cyclonedds_config/cyclonedds_config.hpp>
 #include <tobas_gui_common/constants.hpp>
 #include <tobas_gui_common/load_project_dialog.hpp>
@@ -29,7 +30,6 @@
 #include <tobas_qt_tools/event.hpp>
 #include <tobas_qt_tools/message.hpp>
 #include <tobas_qt_tools/path.hpp>
-#include <tobas_qt_tools/util.hpp>
 #include <tobas_qt_tools/widgets/progress_dialog.hpp>
 #include <tobas_qt_tools/widgets/wait_spinner.hpp>
 #include <tobas_rqt_bridge/wait_for_message.hpp>
@@ -63,38 +63,13 @@ QString endpointText(const DiscoveredFlightController& _fc)
   const auto config = isVehicleConfigured(_fc) ? *_fc.drone + "/" + *_fc.id : QString("unconfigured");
   return _fc.hostname + " (" + _fc.address + ") [" + config + ']';
 }
-
-rclcpp::Context::SharedPtr createRosContext(const QString& _static_peer, std::vector<std::string> _ros_args)
-{
-  TOBAS_CHECK(qputenv("ROS_STATIC_PEERS", _static_peer.toUtf8()));
-
-  std::vector<char*> ros_argv;
-  for (auto& arg : _ros_args) {
-    ros_argv.push_back(arg.data());
-  }
-
-  rclcpp::InitOptions context_options;
-  context_options.shutdown_on_signal = false;
-  context_options.auto_initialize_logging(false);
-  context_options.set_domain_id(comm::kDomainId);
-
-  const auto context = std::make_shared<rclcpp::Context>();
-  context->init(static_cast<int>(ros_argv.size()), ros_argv.data(), context_options);
-
-  return context;
-}
 }  // namespace
 
 GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _local_node, int _argc, char* _argv[])
-  : ssh_client_(_local_node), remote_proj_builder_(_local_node)
+  : remote_node_manager_(_argc, _argv), ssh_client_(_local_node), remote_proj_builder_(_local_node)
 {
-  for (int i = 0; i < _argc; ++i) {
-    ros_args_.emplace_back(_argv[i]);
-  }
-
   // Applications
-  sensor_calib_ = new sc::SensorCalibrationWidget(bridge_, cur_vehicle_.drone);
-  actuator_test_ = new at::ActuatorTestWidget(bridge_, cur_vehicle_.tree, cur_vehicle_.drone);
+  hardware_setup_ = new hws::HardwareSetupWidget(bridge_, cur_vehicle_.tree, cur_vehicle_.drone);
   control_system_ = new ctrl::ControlSystemWidget(bridge_, cur_vehicle_.drone);
   param_tuning_ = new param::ParameterTuningWidget();
   flight_log_ = new log::FlightLogWidget(_local_node, bridge_);
@@ -102,8 +77,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
   simulation_ = new sim::SimulationWidget(bridge_);
 
   const auto rsrc_dir = QString::fromStdString(getResourceDir() / "tool");
-  const auto sensor_calib_btn = new AppButton("Sensor Calib", rsrc_dir + "/sensor_calibration.svg");
-  const auto actuator_test_btn = new AppButton("Actuator Test", rsrc_dir + "/actuator_test.svg");
+  const auto hardware_setup_btn = new AppButton("Hardware Setup", rsrc_dir + "/hardware_setup.svg");
   const auto control_system_btn = new AppButton("Control System", rsrc_dir + "/control_system.svg");
   const auto param_tuning_btn = new AppButton("Param Tuning", rsrc_dir + "/parameter_tuning.svg");
   const auto flight_log_btn = new AppButton("Flight Log", rsrc_dir + "/flight_log.svg");
@@ -112,8 +86,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
 
   int app_btn_id = 0;
   app_btn_group_ = new QButtonGroup(this);
-  app_btn_group_->addButton(sensor_calib_btn, app_btn_id++);
-  app_btn_group_->addButton(actuator_test_btn, app_btn_id++);
+  app_btn_group_->addButton(hardware_setup_btn, app_btn_id++);
   app_btn_group_->addButton(control_system_btn, app_btn_id++);
   app_btn_group_->addButton(param_tuning_btn, app_btn_id++);
   app_btn_group_->addButton(flight_log_btn, app_btn_id++);
@@ -121,8 +94,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
   app_btn_group_->addButton(simulation_btn, app_btn_id++);
 
   app_sw_ = new qt::StackedWidget();
-  app_sw_->addWidget(sensor_calib_);
-  app_sw_->addWidget(actuator_test_);
+  app_sw_->addWidget(hardware_setup_);
   app_sw_->addWidget(control_system_);
   app_sw_->addWidget(param_tuning_);
   app_sw_->addWidget(flight_log_);
@@ -138,7 +110,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
   // Package manager
   proj_path_ = new QLineEdit();
   proj_path_->setReadOnly(true);
-  proj_path_->setFixedWidth(280);
+  proj_path_->setFixedWidth(400);
   proj_path_->setPlaceholderText("Click to select a project...");
   proj_path_->setCursor(Qt::PointingHandCursor);
   proj_path_->installEventFilter(this);
@@ -168,8 +140,7 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
 
   const auto header_cols = new QHBoxLayout();
   header_cols->setSpacing(0);
-  header_cols->addWidget(sensor_calib_btn);
-  header_cols->addWidget(actuator_test_btn);
+  header_cols->addWidget(hardware_setup_btn);
   header_cols->addWidget(control_system_btn);
   header_cols->addWidget(param_tuning_btn);
   header_cols->addWidget(flight_log_btn);
@@ -179,10 +150,9 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
   header_cols->addWidget(remote_conn_);
   header_cols->addLayout(configuration);
 
-  const auto rows = new QVBoxLayout(this);
-  rows->setContentsMargins(0, 0, 0, 0);
-  rows->addLayout(header_cols, 0);
-  rows->addWidget(app_sw_, 1);
+  const auto root_rows = new QVBoxLayout(this);
+  root_rows->addLayout(header_cols, 0);
+  root_rows->addWidget(app_sw_, 1);
 
   // Connection
   connect(app_btn_group_, &QButtonGroup::idClicked, app_sw_, &QStackedWidget::setCurrentIndex);
@@ -201,7 +171,6 @@ GroundControlStationWidget::GroundControlStationWidget(rclcpp::Node::SharedPtr _
 
   resetFlightControllerPlaceholder();
   reset();
-  fc_scanner_->start();
 }
 
 bool GroundControlStationWidget::eventFilter(QObject* _watched, QEvent* _event)
@@ -239,8 +208,9 @@ void GroundControlStationWidget::reset()
     remote_conn_->stop();
   }
 
-  sensor_calib_->reset();
-  actuator_test_->reset();
+  fc_scanner_->reset();
+
+  hardware_setup_->reset();
   control_system_->reset();
   param_tuning_->reset();
   flight_log_->reset();
@@ -256,37 +226,11 @@ void GroundControlStationWidget::reset()
   qt::processAllQueuedEvents();
 }
 
-void GroundControlStationWidget::initializeRos()
-{
-  qDebug() << "GroundControlStationWidget::initializeRos";
-
-  const auto context = createRosContext(currentAddress(), ros_args_);
-  remote_node_manager_.emplace(context, "gcs_remote_interface");
-}
-
-void GroundControlStationWidget::deinitializeRos()
-{
-  qDebug() << "GroundControlStationWidget::deinitializeRos";
-
-  bridge_.clearRosInterfaces();
-  sensor_calib_->clearRosInterfaces();
-  actuator_test_->clearRosInterfaces();
-  control_system_->clearRosInterfaces();
-  param_tuning_->clearRosInterfaces();
-  flight_log_->clearRosInterfaces();
-  simulation_->clearRosInterfaces();
-
-  if (remote_node_manager_) {
-    remote_node_manager_->shutdown();
-  }
-  remote_node_manager_.reset();
-}
-
 std::expected<void, QString> GroundControlStationWidget::connectToVehicle(const QString& _drone, const QString& _id)
 {
   qDebug().nospace() << "GroundControlStationWidget::connectToVehicle(" << _drone << ", " << _id << ")";
 
-  const auto remote_node = remote_node_manager_->node();
+  const auto remote_node = remote_node_manager_.node();
   const auto ns = path::join('/', _drone.toStdString(), _id.toStdString());
 
   const auto kWaitForVehicleConfiguration = 10s;
@@ -296,13 +240,11 @@ std::expected<void, QString> GroundControlStationWidget::connectToVehicle(const 
   }
   cur_vehicle_ = std::move(*vehicle);
 
-  sensor_calib_->updateInternalDataStructures();
-  actuator_test_->updateInternalDataStructures();
+  hardware_setup_->updateInternalDataStructures();
   control_system_->updateInternalDataStructures();
 
   bridge_.initializeRosInterfaces(remote_node, ns);
-  sensor_calib_->initializeRosInterfaces(remote_node, ns);
-  actuator_test_->initializeRosInterfaces(remote_node, ns);
+  hardware_setup_->initializeRosInterfaces(remote_node, ns, simulation_->isRunning());
   control_system_->initializeRosInterfaces(remote_node, ns);
   param_tuning_->initializeRosInterfaces(remote_node, ns);
   flight_log_->initializeRosInterfaces(remote_node, ns);
@@ -323,7 +265,15 @@ void GroundControlStationWidget::disconnectFromVehicle()
 
   const QScopedValueRollback block_discovery(endpoint_operation_in_progress_, true);
 
-  deinitializeRos();
+  bridge_.clearRosInterfaces();
+  hardware_setup_->clearRosInterfaces();
+  control_system_->clearRosInterfaces();
+  param_tuning_->clearRosInterfaces();
+  flight_log_->clearRosInterfaces();
+  simulation_->clearRosInterfaces();
+
+  remote_node_manager_.shutdown();
+
   setConnectionState(false);
   reset();
 }
@@ -355,8 +305,6 @@ void GroundControlStationWidget::updateWidgetEnabledStates()
   connect_btn_->setEnabled((connection_ready_ || (host_ready && vehicle_configured)));
   write_btn_->setEnabled(!sim_running && project_loaded && host_ready && write_id_->hasAcceptableInput() && disarmed);
 
-  sensor_calib_->setEnabled(!sim_running);
-  actuator_test_->setEnabled(!sim_running);
   simulation_->setEnabled(project_loaded && (!connection_ready_ || sim_running));
 }
 
@@ -606,7 +554,7 @@ void GroundControlStationWidget::onProjectSelectionRequested()
   settings_store_.setValue(kLastOpenedDirKey, QFileInfo(proj_path).absolutePath());
 
   // A local project supplies save paths and simulation inputs without replacing the connected vehicle model.
-  actuator_test_->setProjectPath(proj_path);
+  hardware_setup_->setProjectPath(proj_path);
   param_tuning_->setProjectPath(proj_path);
   simulation_->setProjectPath(proj_path);
 
@@ -628,7 +576,12 @@ void GroundControlStationWidget::onConnectButtonClicked()
   qt::WaitSpinnerWidget spinner(Qt::WindowModal, this);
   spinner.start();
 
-  initializeRos();
+  if (const auto result = remote_node_manager_.start(fc.address); !result) {
+    spinner.stop();
+    disconnectFromVehicle();
+    qt::qErrorBox(this, result.error());
+    return;
+  }
 
   if (const auto result = connectToVehicle(*fc.drone, *fc.id); !result) {
     spinner.stop();
@@ -874,7 +827,12 @@ void GroundControlStationWidget::onWriteButtonClicked()
 
   // Connect to the vehicle.
   progress.setLabelText("Receiving the vehicle configuration.");
-  initializeRos();
+  if (const auto result = remote_node_manager_.start(currentAddress()); !result) {
+    progress.close();
+    disconnectFromVehicle();
+    qt::qErrorBox(this, result.error());
+    return;
+  }
   if (const auto result = connectToVehicle(next_drone, next_id); !result) {
     progress.close();
     disconnectFromVehicle();

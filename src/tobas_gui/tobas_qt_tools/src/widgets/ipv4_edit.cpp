@@ -98,7 +98,7 @@ void IPv4Edit::setFromInt(uint32_t _address)
 bool IPv4Edit::eventFilter(QObject* _watched, QEvent* _event)
 {
   if (_event->type() == QEvent::FocusOut) {
-    const auto field = qobject_cast<QLineEdit*>(_watched);
+    const auto field = ::qobject_cast<QLineEdit*>(_watched);
     if (field && field->property(kEmptyMeansZeroProperty).toBool() && field->text().trimmed().isEmpty()) {
       field->setText("0");
     }

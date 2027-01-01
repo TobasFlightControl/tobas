@@ -8,8 +8,6 @@
 #include <tobas_kdl_msgs_adapter/vector.hpp>
 #include <tobas_msgs/msg/imu.hpp>
 
-#include "./imu.hpp"
-
 namespace tobas_msgs
 {
 struct Imu

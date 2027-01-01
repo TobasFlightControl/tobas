@@ -19,6 +19,21 @@ namespace fs = std::filesystem;
 
 namespace tobas::gui::bm
 {
+namespace
+{
+bool isValidAsciiPsk(const QString& _psk)
+{
+  const QRegularExpression re(R"(^[ -~]{8,63}$)");
+  return re.match(_psk).hasMatch();
+}
+
+bool isValid64HexPsk(const QString& _psk)
+{
+  const QRegularExpression re(R"(^[0-9A-Fa-f]{64}$)");
+  return re.match(_psk).hasMatch();
+}
+}  // namespace
+
 WifiHotspotWidget::WifiHotspotWidget()
 {
   ssid_ = new QLineEdit();
@@ -139,16 +154,24 @@ bool WifiHotspotWidget::checkPsk(QString& _msg) const
   return true;
 }
 
-bool WifiHotspotWidget::isValidAsciiPsk(const QString& _psk)
+void WifiHotspotWidget::onTextChanged()
 {
-  const QRegularExpression re(R"(^[ -~]{8,63}$)");
-  return re.match(_psk).hasMatch();
-}
+  QString msg;
 
-bool WifiHotspotWidget::isValid64HexPsk(const QString& _psk)
-{
-  const QRegularExpression re(R"(^[0-9A-Fa-f]{64}$)");
-  return re.match(_psk).hasMatch();
+  if (!checkSsid(msg)) {
+    warn_text_->setText(msg);
+    write_button_->setEnabled(false);
+    return;
+  }
+
+  if (!checkPsk(msg)) {
+    warn_text_->setText(msg);
+    write_button_->setEnabled(false);
+    return;
+  }
+
+  warn_text_->clear();
+  write_button_->setEnabled(true);
 }
 
 void WifiHotspotWidget::onWriteButtonClicked()
@@ -174,25 +197,5 @@ void WifiHotspotWidget::onWriteButtonClicked()
   }
 
   qt::qInfoBox(this, "Access point configuration was written successfully.");
-}
-
-void WifiHotspotWidget::onTextChanged()
-{
-  QString msg;
-
-  if (!checkSsid(msg)) {
-    warn_text_->setText(msg);
-    write_button_->setEnabled(false);
-    return;
-  }
-
-  if (!checkPsk(msg)) {
-    warn_text_->setText(msg);
-    write_button_->setEnabled(false);
-    return;
-  }
-
-  warn_text_->clear();
-  write_button_->setEnabled(true);
 }
 }  // namespace tobas::gui::bm

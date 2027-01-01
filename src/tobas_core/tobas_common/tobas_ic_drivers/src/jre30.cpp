@@ -3,6 +3,7 @@
 
 #include "tobas_ic_drivers/jre30.hpp"
 
+#include <functional>
 #include <iostream>
 
 namespace tobas::driver
@@ -93,7 +94,7 @@ bool JRE30::initialize(const char* _uart_device)
 
 void JRE30::start()
 {
-  read_thread_ = std::jthread(std::bind(&JRE30::readThreadFunc, this, std::placeholders::_1));
+  read_thread_ = std::jthread(std::bind_front(&JRE30::readThreadFunc, this));
 }
 
 void JRE30::stop()
@@ -103,7 +104,9 @@ void JRE30::stop()
 
 void JRE30::spin()
 {
-  read_thread_.join();
+  if (read_thread_.joinable()) {
+    read_thread_.join();
+  }
 }
 
 void JRE30::readThreadFunc(std::stop_token _st)

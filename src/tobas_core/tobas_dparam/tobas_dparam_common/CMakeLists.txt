@@ -2,8 +2,9 @@ cmake_minimum_required(VERSION 3.31)
 project(tobas_dparam_common)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 
-add_library(${PROJECT_NAME} INTERFACE)
+tobas_add_interface_library(${PROJECT_NAME})
 
 install(
   TARGETS ${PROJECT_NAME}

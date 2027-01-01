@@ -63,6 +63,10 @@ See [Python Code Style](./src/tobas_examples/tobas_code_style/PYTHON_CODE_STYLE.
 
 See [CMake Code Style](./src/tobas_examples/tobas_code_style/CMAKE_CODE_STYLE.md).
 
+### Documentation
+
+See [Documentation Guideline](./docs/GUIDELINE.md).
+
 ## Git
 
 See [Git Guideline](./GIT_GUIDELINE.md).

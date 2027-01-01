@@ -9,7 +9,6 @@
 #include <QVBoxLayout>
 
 #include <tobas_qt_tools/color.hpp>
-#include <tobas_qt_tools/util.hpp>
 
 namespace tobas::gui::ctrl::rcin
 {

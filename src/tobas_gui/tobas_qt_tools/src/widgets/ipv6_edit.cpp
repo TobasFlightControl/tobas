@@ -100,7 +100,7 @@ void IPv6Edit::setFromInt(__uint128_t _address)
 bool IPv6Edit::eventFilter(QObject* _watched, QEvent* _event)
 {
   if (_event->type() == QEvent::FocusOut) {
-    const auto field = qobject_cast<QLineEdit*>(_watched);
+    const auto field = ::qobject_cast<QLineEdit*>(_watched);
 
     if (field && field->property(kNormalizeIpv6HextetOnFocusOutProperty).toBool()) {
       const auto text = field->text().trimmed();

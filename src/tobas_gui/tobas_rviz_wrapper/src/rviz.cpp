@@ -13,7 +13,6 @@
 #include <rviz_common/view_manager.hpp>
 #include <rviz_common/visualization_frame.hpp>  // `rviz_rendering/render_window.hpp` does not support `DQT_NO_KEYWORD`.
 #include <rviz_common/visualization_manager.hpp>
-#include <rviz_common/yaml_config_reader.hpp>
 
 namespace tobas::rviz
 {
@@ -48,21 +47,15 @@ void RvizFrameManager::initialize(const QString& _config_path)
 {
   removeDefaultColorMaterials();
 
-  // Read configuration.
-  rviz_common::YamlConfigReader reader;
-  rviz_common::Config config;
-  reader.readFile(config, _config_path);
-
   // Create a visualization frame.
   // Keep the frame parentless so that QLayout::addWidget() reparents it as an embedded widget and clears its Qt::Window flag.
   frame_ = new rviz_common::VisualizationFrame(node_, nullptr);
 
   // Initialize the visualization frame.
-  frame_->setSplashPath("");  // Do not show a splash image.
-  frame_->initialize(node_);  // The initialization method must be called after the splash path is set.
+  frame_->setSplashPath("");                // Do not show a splash image.
+  frame_->initialize(node_, _config_path);  // Pass the configuration here to avoid loading ~/.rviz2/default.rviz.
 
   // Configure the visualization frame.
-  frame_->load(config);
   frame_->menuBar()->hide();
   frame_->statusBar()->hide();
   frame_->setHideButtonVisibility(false);
@@ -103,13 +96,6 @@ QWidget* RvizFrameManager::widget()
   return frame_;
 }
 
-void RvizFrameManager::resetTime()
-{
-  if (manager_) {
-    manager_->resetTime();
-  }
-}
-
 QString RvizFrameManager::getFixedFrame() const
 {
   return manager_->getFixedFrame();
@@ -138,7 +124,7 @@ void RvizFrameManager::setOrbitView(
 
   const auto set_float = [this, view](const char* _name, float _value)
   {
-    const auto prop = qobject_cast<rviz_common::properties::FloatProperty*>(view->subProp(_name));
+    const auto prop = ::qobject_cast<rviz_common::properties::FloatProperty*>(view->subProp(_name));
     if (!prop) {
       qWarning() << "Failed to get RViz view property:" << _name;
       return;
@@ -151,12 +137,19 @@ void RvizFrameManager::setOrbitView(
   set_float("Pitch", _pitch);
 
   constexpr char kFocalPoint[] = "Focal Point";
-  const auto focal_point = qobject_cast<rviz_common::properties::VectorProperty*>(view->subProp(kFocalPoint));
+  const auto focal_point = ::qobject_cast<rviz_common::properties::VectorProperty*>(view->subProp(kFocalPoint));
   if (!focal_point) {
     qWarning() << "Failed to get RViz view property:" << kFocalPoint;
     return;
   }
   focal_point->setVector(Ogre::Vector3(_focal_x, _focal_y, _focal_z));
+}
+
+void RvizFrameManager::resetTime()
+{
+  if (manager_) {
+    manager_->resetTime();
+  }
 }
 
 std::vector<rviz_common::Display*> RvizFrameManager::getDisplays(const QString& _name)

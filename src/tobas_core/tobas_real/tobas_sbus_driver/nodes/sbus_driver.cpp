@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <functional>
+
 #include <tobas_constants/ros.hpp>
 #include <tobas_node/node.hpp>
 
@@ -19,6 +21,7 @@ class SbusDriverNode : public BaseNode
 
 public:
   explicit SbusDriverNode(const rclcpp::NodeOptions& _options = rclcpp::NodeOptions());
+  ~SbusDriverNode() override;
 
 private:
   std::string device_;
@@ -32,7 +35,7 @@ private:
 };
 
 SbusDriverNode::SbusDriverNode(const rclcpp::NodeOptions& _options)
-  : super("sbus_driver", nodeOptions_Default(_options)), sbus_(std::bind(&self::onPacket, this, std::placeholders::_1))
+  : super("sbus_driver", nodeOptions_Default(_options)), sbus_(std::bind_front(&self::onPacket, this))
 {
   device_ = getStringParam("device", "");
   if (device_.empty()) {
@@ -43,6 +46,13 @@ SbusDriverNode::SbusDriverNode(const rclcpp::NodeOptions& _options)
   sbus_pub_ = createPublisher<tobas_msgs::msg::Sbus>(topic::kSbus);
 
   initialize_timer_ = createWallTimer(1s, &self::initialize, this);
+}
+
+SbusDriverNode::~SbusDriverNode()
+{
+  // The receive callback uses the publisher, so stop it before member destruction releases the publisher.
+  sbus_.stop();
+  sbus_.spin();
 }
 
 void SbusDriverNode::initialize()

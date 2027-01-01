@@ -107,21 +107,20 @@ If you only want to install and use Tobas, start from the
    Start a named session:
 
    ```bash
-   pi@<hostname> $ tmux new -s tobas-build
+   $ tmux new -s tobas-build
    ```
 
    Inside the tmux session, run:
 
    ```bash
-   pi@<hostname> $ /home/pi/colcon_ws/src/tobas/tools/tobas_deploy_upto tobas
+   $ /home/pi/colcon_ws/src/tobas/tools/tobas_deploy_upto tobas
    ```
 
    To detach while the build continues, press `Ctrl+b`, then `d`.
    If SSH disconnects, log in to the FC again and reattach to the existing session:
 
    ```bash
-   $ ssh pi@<host>
-   pi@<hostname> $ tmux attach -t tobas-build
+   $ tmux attach -t tobas-build
    ```
 
    After the build and installation finish, run `exit` inside tmux to close the session.

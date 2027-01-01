@@ -1,8 +1,8 @@
 <package format="3">
   <name>tobas_ros_interface</name>
-  <version>2.18.0</version>
+  <version>2.19.0</version>
   <description>
-    ROS 2 boundary node that routes Tobas logic topics, services, and actions to external interfaces.
+    ROS 2 boundary nodes that route Tobas logic topics, services, and actions to external interfaces.
   </description>
   <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
   <license>GPL-3.0-or-later</license>

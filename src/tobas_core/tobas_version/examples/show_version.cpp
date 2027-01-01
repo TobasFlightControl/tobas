@@ -3,11 +3,9 @@
 
 #include <iostream>
 
-#include "tobas_version/version.hpp"
-
-using namespace std;
+#include <tobas_version/version.hpp>
 
 int main()
 {
-  cout << tobas::version::kMajor << "." << tobas::version::kMinor << "." << tobas::version::kPatch << '\n';
+  std::cout << tobas::version::kMajor << "." << tobas::version::kMinor << "." << tobas::version::kPatch << '\n';
 }

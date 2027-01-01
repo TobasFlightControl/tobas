@@ -60,6 +60,9 @@ public:
   static inline Vector UnitX();
   static inline Vector UnitY();
   static inline Vector UnitZ();
+  static inline Vector X(double _x);
+  static inline Vector Y(double _y);
+  static inline Vector Z(double _z);
 
   /** Access to elements, range checked when NDEBUG is not set, from 0..2 */
   inline double operator()(size_t _index) const;
@@ -129,6 +132,9 @@ public:
 
   inline bool isFinite() const;
 
+  /** Return true if each pair of components satisfies `math::isClose`. */
+  inline bool allClose(const Vector& _rhs, double _abs_tol = 1e-8, double _rel_tol = 1e-5) const;
+
   /** An exact comparison. */
   inline bool operator==(const Vector& _rhs) const;
 
@@ -188,6 +194,21 @@ inline Vector Vector::UnitY()
 inline Vector Vector::UnitZ()
 {
   return Vector(Eigen::Vector3d::UnitZ());
+}
+
+inline Vector Vector::X(double _x)
+{
+  return Vector(_x, 0.0, 0.0);
+}
+
+inline Vector Vector::Y(double _y)
+{
+  return Vector(0.0, _y, 0.0);
+}
+
+inline Vector Vector::Z(double _z)
+{
+  return Vector(0.0, 0.0, _z);
 }
 
 inline double Vector::operator()(size_t _index) const
@@ -372,6 +393,12 @@ inline Vector Vector::abs() const
 bool Vector::isFinite() const
 {
   return eigen::isFinite(data);
+}
+
+inline bool Vector::allClose(const Vector& _rhs, double _abs_tol, double _rel_tol) const
+{
+  return math::isClose(x(), _rhs.x(), _abs_tol, _rel_tol) && math::isClose(y(), _rhs.y(), _abs_tol, _rel_tol) &&
+         math::isClose(z(), _rhs.z(), _abs_tol, _rel_tol);
 }
 
 inline bool Vector::operator==(const Vector& _rhs) const

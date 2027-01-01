@@ -33,12 +33,12 @@ std::expected<void, std::string> build(const fs::path& _pkg_path, const fs::path
   }
 
   // Navigate to the estimated workspace.
-  if (chdir(exec_path->c_str()) != 0) {
+  if (::chdir(exec_path->c_str()) != 0) {
     return std::unexpected("Failed to navigate to '" + exec_path->string() + "': " + st::strError());
   }
 
   // Specify the log directory.
-  if (setenv("COLCON_LOG_PATH", (_ws_path / "log").c_str(), 1) != 0) {
+  if (::setenv("COLCON_LOG_PATH", (_ws_path / "log").c_str(), 1) != 0) {
     return std::unexpected("Failed to set the colcon log directory path: " + st::strError());
   }
 
@@ -82,7 +82,7 @@ std::expected<void, std::string> build(const fs::path& _pkg_path, const fs::path
 std::expected<void, std::string> cleanWorkspace(const fs::path& _ws_path)
 {
   // Navigate to the colcon workspace.
-  if (chdir(_ws_path.c_str()) != 0) {
+  if (::chdir(_ws_path.c_str()) != 0) {
     return std::unexpected("Failed to navigate to '" + _ws_path.string() + "': " + st::strError());
   }
 

@@ -16,7 +16,7 @@ static constexpr size_t kUbxLengthLength = 2;
 static constexpr size_t kUbxChecksumLength = 2;
 static constexpr size_t kUbxHeaderLength = kUbxSyncLength + kUbxClassLength + kUbxIdLength + kUbxLengthLength;
 
-static constexpr uint8_t kUbxSync1 = 0xb5;
+static constexpr uint8_t kUbxSync1 = 0xB5;
 static constexpr uint8_t kUbxSync2 = 0x62;
 
 class UbxScanner

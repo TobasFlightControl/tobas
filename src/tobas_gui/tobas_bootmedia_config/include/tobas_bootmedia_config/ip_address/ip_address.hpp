@@ -33,8 +33,6 @@ private:
 
   BaseNetworkWidget* getWidget(int _index);
 
-  static std::string networkFilePath(const std::string& _name);
-
 private Q_SLOTS:
   void onWriteButtonClicked();
 };

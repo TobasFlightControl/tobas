@@ -5,6 +5,7 @@
 
 #include <QDebug>
 #include <QFormLayout>
+#include <cstdint>
 
 #include <tobas_qt_tools/widgets/progress_bar.hpp>
 
@@ -15,7 +16,7 @@ GnssViewerWidget::GnssViewerWidget(const rqt::RosQtBridge& _bridge)
   status_ = new qt::FramedLabel();
   nsats_ = new qt::FramedLabel();
 
-  constexpr int kLabelMinWidth = 48;
+  constexpr int kLabelMinWidth = 80;
   const auto row_height = qt::ProgressBar().sizeHint().height();
   status_->setMinimumSize(kLabelMinWidth, row_height);
   nsats_->setMinimumSize(kLabelMinWidth, row_height);
@@ -24,9 +25,9 @@ GnssViewerWidget::GnssViewerWidget(const rqt::RosQtBridge& _bridge)
   const auto form = new QFormLayout(this);
   form->setContentsMargins(2, 0, 2, 0);
   form->setSpacing(2);
-  form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-  form->addRow("GNSS Status", status_);
-  form->addRow("GNSS NSats", nsats_);
+  form->setLabelAlignment(Qt::AlignLeft);
+  form->addRow("GNSS", status_);
+  form->addRow("NSats", nsats_);
 
   // Connection
   connect(&_bridge, &rqt::RosQtBridge::gnssReceived, this, &self::gnssCb, Qt::QueuedConnection);
@@ -44,23 +45,20 @@ void GnssViewerWidget::setStatus(uint8_t _status)
     case tobas_msgs::msg::Gnss::NO_FIX:
       status_->setText("No Fix");
       break;
-    case tobas_msgs::msg::Gnss::DEAD_RECHONING_ONLY:
-      status_->setText("Dead Reckoning Only");
-      break;
     case tobas_msgs::msg::Gnss::FIX_2D:
       status_->setText("2D Fix");
       break;
     case tobas_msgs::msg::Gnss::FIX_3D:
       status_->setText("3D Fix");
       break;
-    case tobas_msgs::msg::Gnss::GPS_DEAD_RECHONING_COMBINED:
-      status_->setText("GNSS + Dead Reckoning");
+    case tobas_msgs::msg::Gnss::RTK_FLOAT:
+      status_->setText("RTK Float");
       break;
-    case tobas_msgs::msg::Gnss::TIME_ONLY_FIX:
-      status_->setText("Time-Only Fix");
+    case tobas_msgs::msg::Gnss::RTK_FIX:
+      status_->setText("RTK Fix");
       break;
     default:
-      qWarning() << "Unknown status:" << (int)_status;
+      qWarning() << "Unknown status:" << static_cast<int>(_status);
       status_->setText("Unknown");
       break;
   }

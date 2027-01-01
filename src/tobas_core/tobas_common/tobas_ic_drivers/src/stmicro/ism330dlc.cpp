@@ -3,6 +3,7 @@
 
 #include "tobas_ic_drivers/stmicro/ism330dlc.hpp"
 
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 
@@ -16,8 +17,8 @@ ISM330DLC::ISM330DLC()
 
 bool ISM330DLC::initialize(const char* _spi_device)
 {
-  constexpr uint32_t kSpiClockFreq = 10'000'000;  // Maximum frequency is 10MHz.
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, kSpiClockFreq)) {
+  constexpr uint32_t kSpiClockFreq = 10'000'000;  // The maximum SPI clock frequency is 10MHz.
+  if (!spi_.initialize(_spi_device, kSpiClockFreq)) {
     return false;
   }
 
@@ -85,7 +86,7 @@ bool ISM330DLC::setAccelOutputDataRate(odr_xl_t _odr)
       ctrl1_xl |= ODR_XL_6664HZ;
       break;
     default:
-      std::cerr << "Invalid accelerometer output data rate type: " << (int)_odr << '\n';
+      std::cerr << "Invalid accelerometer output data rate type: " << static_cast<int>(_odr) << '\n';
       return false;
   }
 
@@ -134,7 +135,7 @@ bool ISM330DLC::setGyroOutputDataRate(odr_g_t _odr)
       ctrl2_g |= ODR_G_6664HZ;
       break;
     default:
-      std::cerr << "Invalid gyroscope output data rate type: " << (int)_odr << '\n';
+      std::cerr << "Invalid gyroscope output data rate type: " << static_cast<int>(_odr) << '\n';
       return false;
   }
 
@@ -172,7 +173,7 @@ bool ISM330DLC::setAccelFullScale(fs_xl_t _fs)
       acc_scale_ = 0.488;
       break;
     default:
-      std::cerr << "Invalid accelerometer full scale type: " << (int)_fs << '\n';
+      std::cerr << "Invalid accelerometer full scale type: " << static_cast<int>(_fs) << '\n';
       return false;
   }
 
@@ -218,7 +219,7 @@ bool ISM330DLC::setGyroFullScale(fs_g_t _fs)
       gyro_scale_ = 70.0;
       break;
     default:
-      std::cerr << "Invalid gyroscope full scale type: " << (int)_fs << '\n';
+      std::cerr << "Invalid gyroscope full scale type: " << static_cast<int>(_fs) << '\n';
       return false;
   }
 
@@ -255,7 +256,7 @@ bool ISM330DLC::readRegs(uint8_t _addr, size_t _bytes)
   constexpr uint8_t kReadFlag = 0x80;
   tx_buf_[0] = _addr | kReadFlag;
 
-  if (!spi_.transfer(_bytes + 1)) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, _bytes + 1)) {
     return false;
   }
 
@@ -268,7 +269,7 @@ bool ISM330DLC::writeReg(uint8_t _addr, uint8_t _data)
 {
   tx_buf_[0] = _addr;
   tx_buf_[1] = _data;
-  return spi_.transfer(2);
+  return spi_.transfer(tx_buf_, rx_buf_, 2);
 }
 
 bool ISM330DLC::checkWhoAmI()

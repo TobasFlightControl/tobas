@@ -7,8 +7,6 @@
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 
-#include <tobas_ssh_authkey/data.hpp>
-
 namespace tobas::gui::bm
 {
 class AddSshKeyDialog : public QDialog

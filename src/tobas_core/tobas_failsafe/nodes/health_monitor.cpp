@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <memory>
+#include <optional>
 
 #include <tobas_constants/ros.hpp>
 #include <tobas_dsp/low_pass_filter.hpp>
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/timestamped_buffer.hpp>
 #include <tobas_tools/util.hpp>
@@ -63,7 +65,6 @@ private:
 
   tobas_msgs::msg::Battery::ConstSharedPtr battery_;
   tobas_msgs::msg::Cpu::ConstSharedPtr cpu_;
-  tobas_msgs::RCInput::ConstSharedPtr rcin_;
   tobas_msgs::msg::RotorLivelinessArray::ConstSharedPtr rotor_liv_;
   tobas_msgs::msg::Latency::ConstSharedPtr sampling_time_;
   tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr odom_;
@@ -76,7 +77,7 @@ private:
   builtin_interfaces::msg::Time t_last_rt_violation_;
   bool batt_voltage_ok_ = true;
   builtin_interfaces::msg::Time t_last_voltage_ok_, t_last_voltage_ng_;
-  builtin_interfaces::msg::Time t_last_valid_rcin_;
+  std::optional<builtin_interfaces::msg::Time> t_last_valid_rcin_;
   bool gnss_fixed_ = false;
   builtin_interfaces::msg::Time t_last_gnss_fix_, t_last_gnss_no_fix_;
   std::array<st::TimestampedBufferDouble, 3> pos_bufs_;
@@ -104,6 +105,7 @@ private:
 
   void getStaticRosParams();
   std::unique_ptr<tobas_msgs::msg::VehicleHealth> createHealthMessage() const;
+  void publishHealth();
 
   void droneCb(const Drone::ConstSharedPtr& _drone);
   void armingCb(const tobas_msgs::msg::Arming::ConstSharedPtr& _arming);
@@ -118,8 +120,6 @@ private:
   void magRefCb(const tobas_msgs::MagneticField::ConstSharedPtr& _mag_ref);
   void vibrationLevelCb(const tobas_msgs::VibrationLevel::ConstSharedPtr& _vibe);
   void userDefinedHealthStatusCb(const tobas_msgs::msg::UserDefinedHealthStatus::ConstSharedPtr& _user_health);
-
-  void mainTimerCb();
 };
 
 HealthMonitorNode::HealthMonitorNode(const rclcpp::NodeOptions& _options)
@@ -135,11 +135,13 @@ HealthMonitorNode::HealthMonitorNode(const rclcpp::NodeOptions& _options)
 
   health_pub_ = createPublisher<tobas_msgs::msg::VehicleHealth>(topic::kVehicleHealth);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   batt_sub_ = createSubscriber(addThrotNS(topic::kBattery), &self::battCb, this);
   cpu_sub_ = createSubscriber(topic::kCpu, &self::cpuCb, this);
-  rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
+  if (do_check_.radio_link) {
+    rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
+  }
   rotor_liv_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivCb, this);
   sampling_time_sub_ = createSubscriber(topic::kImuSamplingTime, &self::samplingTimeCb, this);
   odom_sub_ = createSubscriber(addThrotNS(topic::kOdometry), &self::odomCb, this);
@@ -147,14 +149,14 @@ HealthMonitorNode::HealthMonitorNode(const rclcpp::NodeOptions& _options)
     gnss_sub_ = createSubscriber(topic::kGnss, &self::gnssCb, this);
   }
   mag_sub_ = createSubscriber(topic::kMagneticField, &self::magCb, this);
-  mag_ref_sub_ = createSubscriber(topic::kMagRef, &self::magRefCb, this);
+  mag_ref_sub_ = createSubscriber(topic::kMagRef, &self::magRefCb, this, ros2::qos::LatchedStateQoS());
   vibe_sub_ = createSubscriber(topic::kVibrationLevel, &self::vibrationLevelCb, this);
 
   if (do_check_.user_defined_condition) {
     user_health_sub_ = createSubscriber(topic::kUserDefinedHealthStatus, &self::userDefinedHealthStatusCb, this);
   }
 
-  main_timer_ = createTimer(100ms, &self::mainTimerCb, this);
+  main_timer_ = createTimer(100ms, &self::publishHealth, this);
 }
 
 void HealthMonitorNode::getStaticRosParams()
@@ -231,13 +233,10 @@ std::unique_ptr<tobas_msgs::msg::VehicleHealth> HealthMonitorNode::createHealthM
       // Ignore unused item.
       health->battery_voltage = tobas_msgs::msg::VehicleHealth::IGNORED;
 
-      const auto iprop = std::static_pointer_cast<IcePropulsionSystemConfig>(drone_->prop);
-      (void)iprop;  // TODO
-
       break;
     }
     default: {
-      TOBAS_ERROR("Invalid propulsion system type: ", (int)drone_->prop->type());
+      TOBAS_ERROR("Invalid propulsion system type: ", static_cast<int>(drone_->prop->type()));
       break;
     }
   }
@@ -262,31 +261,13 @@ std::unique_ptr<tobas_msgs::msg::VehicleHealth> HealthMonitorNode::createHealthM
 
   // Communication between RC transmitter and receiver
   if (do_check_.radio_link) {
-    if (rcin_) {
-      switch (rcin_->status) {
-        case tobas_msgs::msg::RCInput::STATUS_OK: {
-          break;
-        }
-        case tobas_msgs::msg::RCInput::STATUS_FRAME_LOST: {
-          health->radio_link = tobas_msgs::msg::VehicleHealth::FAILED;
-          health->ok = false;
-          break;
-        }
-        case tobas_msgs::msg::RCInput::STATUS_TIMEOUT: {
-          constexpr auto kRadioLinkLostTimeThresh = 500ms;
-          if (rcin_->header.stamp - t_last_valid_rcin_ > kRadioLinkLostTimeThresh) {
-            health->radio_link = tobas_msgs::msg::VehicleHealth::FAILED;
-            health->ok = false;
-          }
-          break;
-        }
-        default: {
-          TOBAS_WARN("Invalid RC status: ", (int)rcin_->status);
-          break;
-        }
-      }
+    bool radio_link_alive = false;
+    if (t_last_valid_rcin_) {
+      constexpr auto kRadioLinkLostTimeThresh = 500ms;
+      const auto age = health->header.stamp - *t_last_valid_rcin_;
+      radio_link_alive = age <= kRadioLinkLostTimeThresh;
     }
-    else {
+    if (!radio_link_alive) {
       health->radio_link = tobas_msgs::msg::VehicleHealth::FAILED;
       health->ok = false;
     }
@@ -525,6 +506,26 @@ std::unique_ptr<tobas_msgs::msg::VehicleHealth> HealthMonitorNode::createHealthM
   return health;
 }
 
+void HealthMonitorNode::publishHealth()
+{
+  if (!drone_) {
+    return;
+  }
+
+  if (!arming_) {
+    return;
+  }
+
+  auto health = createHealthMessage();
+
+  if (!arming_->data && !last_ok_ && health->ok) {
+    TOBAS_INFO("The vehicle is ready to arm.");
+  }
+  last_ok_ = health->ok;
+
+  health_pub_->publish(std::move(health));
+}
+
 void HealthMonitorNode::droneCb(const Drone::ConstSharedPtr& _drone)
 {
   drone_ = _drone;
@@ -556,10 +557,13 @@ void HealthMonitorNode::battCb(const tobas_msgs::msg::Battery::ConstSharedPtr& _
   // Calculate voltage compensated for the drop caused by internal resistance.
   const auto voltage = _battery->voltage + eprop->battery.internal_resistance * _battery->current;
 
-  // Determine the initial state.
+  // Start the voltage time windows at the first sample, even if the next sample crosses a threshold.
+  const auto& cur_time = _battery->header.stamp;
   if (!battery_) {
     battery_ = _battery;
     batt_voltage_ok_ = voltage > eprop->battery.nominal_voltage;
+    t_last_voltage_ok_ = cur_time;
+    t_last_voltage_ng_ = cur_time;
     return;
   }
 
@@ -567,7 +571,6 @@ void HealthMonitorNode::battCb(const tobas_msgs::msg::Battery::ConstSharedPtr& _
   battery_ = _battery;
 
   // Switch state robustly using hysteresis and a time window.
-  const auto& cur_time = _battery->header.stamp;
   if (batt_voltage_ok_) {
     // Update the last time the voltage was above the threshold.
     if (voltage > eprop->battery.sag_voltage) {
@@ -605,10 +608,14 @@ void HealthMonitorNode::cpuCb(const tobas_msgs::msg::Cpu::ConstSharedPtr& _cpu)
 void HealthMonitorNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
 {
   if (_rcin->status == tobas_msgs::msg::RCInput::STATUS_OK) {
-    t_last_valid_rcin_ = rclcpp::Time(_rcin->header.stamp, get_clock()->get_clock_type());
+    t_last_valid_rcin_ = _rcin->header.stamp;
   }
-
-  rcin_ = _rcin;
+  else if (_rcin->status == tobas_msgs::msg::RCInput::STATUS_FAILSAFE) {
+    // An explicit receiver fail-safe bypasses the link timeout.
+    // Publish immediately so a valid frame arriving before the next periodic check cannot mask the failure.
+    t_last_valid_rcin_.reset();
+    publishHealth();
+  }
 }
 
 void HealthMonitorNode::rotorLivCb(const tobas_msgs::msg::RotorLivelinessArray::ConstSharedPtr& _rotor_liv)
@@ -644,8 +651,13 @@ void HealthMonitorNode::gnssCb(const tobas_msgs::Gnss::ConstSharedPtr& _gnss)
 {
   constexpr auto kGnssFixLossTimeThresh = 1s;
   constexpr auto kGnssFixRecoveryTimeThresh = 3s;
-  const auto fix_available = (_gnss->fix_type == tobas_msgs::msg::Gnss::FIX_3D);
+  const auto fix_available = (_gnss->fix_type >= tobas_msgs::msg::Gnss::FIX_3D);
   const auto& cur_time = _gnss->header.stamp;
+
+  // Require the full recovery interval even if the first sample already has a 3D fix.
+  if (!gnss_) {
+    t_last_gnss_no_fix_ = cur_time;
+  }
 
   gnss_ = _gnss;
 
@@ -710,26 +722,6 @@ void HealthMonitorNode::userDefinedHealthStatusCb(
   const tobas_msgs::msg::UserDefinedHealthStatus::ConstSharedPtr& _user_health)
 {
   user_health_ = _user_health;
-}
-
-void HealthMonitorNode::mainTimerCb()
-{
-  if (!drone_) {
-    return;
-  }
-
-  if (!arming_) {
-    return;
-  }
-
-  auto health = createHealthMessage();
-
-  if (!arming_->data && !last_ok_ && health->ok) {
-    TOBAS_INFO("The vehicle is ready to arm.");
-  }
-  last_ok_ = health->ok;
-
-  health_pub_->publish(std::move(health));
 }
 }  // namespace tobas
 

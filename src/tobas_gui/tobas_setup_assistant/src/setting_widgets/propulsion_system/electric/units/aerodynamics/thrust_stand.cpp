@@ -9,7 +9,6 @@
 #include <tobas_qt_tools/message.hpp>
 #include <tobas_yaml_tools/convert/eigen.hpp>
 
-#include "tobas_setup_assistant/setting_tabs/propulsion_system/constants.hpp"
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/electric/propulsion_units/aerodynamics/util.hpp"
 
 namespace tobas::gui::sa::propulsion::electric
@@ -21,8 +20,7 @@ constexpr char kDataLabel[] = "Thrust Stand Test Data";
 
 AerodynamicsWidget_ThrustStand::AerodynamicsWidget_ThrustStand()
 {
-  data_ =
-    new ParamGetterWidget_DoubleTable(kDataLabel, "Select Test Data", { kRpmColName, kThrustColName, kTorqueColName });
+  data_ = new DoubleMatrixEdit(kDataLabel, "Select Test Data", { kRpmColName, kThrustColName, kTorqueColName });
   data_->setToolTip(
     "Measured propeller speed in rpm, thrust in newtons, and reaction torque in newton-meters. "
     "Use measurements for the selected motor and propeller.");
@@ -31,11 +29,6 @@ AerodynamicsWidget_ThrustStand::AerodynamicsWidget_ThrustStand()
 
   const auto rows = new QVBoxLayout(this);
   rows->addWidget(data_);
-}
-
-void AerodynamicsWidget_ThrustStand::setToDefaults()
-{
-  data_->clearData();
 }
 
 const char* AerodynamicsWidget_ThrustStand::name() const
@@ -49,6 +42,11 @@ const char* AerodynamicsWidget_ThrustStand::description() const
   return "Estimate propeller aerodynamic constants from measured rotational speed, thrust, and torque. "
          "For example, see "
          "<a href='https://www.tytorobotics.com/pages/series-1580-1585'>Tyto Robotics Series 1585 Thrust Stand</a>.";
+}
+
+void AerodynamicsWidget_ThrustStand::setToDefaults()
+{
+  data_->clearData();
 }
 
 bool AerodynamicsWidget_ThrustStand::isValid()

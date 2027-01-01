@@ -1,0 +1,26 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2712";
+
+    fragment@0 {
+        target = <&rp1_gpio>;
+        __overlay__ {
+            tobas_uart0_rx: tobas_uart0_rx {
+                function = "uart0";
+                pins = "gpio15";
+                bias-pull-up;
+            };
+        };
+    };
+
+    fragment@1 {
+        target = <&uart0>;
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&tobas_uart0_rx>;
+            status = "okay";
+        };
+    };
+};

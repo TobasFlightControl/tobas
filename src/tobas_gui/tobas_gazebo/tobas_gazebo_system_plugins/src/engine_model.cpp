@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tobas, Inc.
 
 #include <cassert>
+#include <functional>
 
 #include <tobas_math/core.hpp>
 
@@ -22,8 +23,7 @@ bool EngineModel::initialize(const sdf::ElementConstPtr& _sdf)
 
   speed_filter_.initialize(time_const_up_, time_const_down_, 0.0);
 
-  newton_.initialize(
-    bind(&self::speedFunc, this, std::placeholders::_1), bind(&self::speedFuncDeriv, this, std::placeholders::_1));
+  newton_.initialize(std::bind_front(&self::speedFunc, this), std::bind_front(&self::speedFuncDeriv, this));
 
   rice_ = RiceDistribution(1.0, vibration_force_variation_rate_);
 

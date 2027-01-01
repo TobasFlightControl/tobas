@@ -11,6 +11,7 @@
 #include "../fields/takeoff_max_accel.hpp"
 #include "../fields/takeoff_max_jerk.hpp"
 #include "../fields/takeoff_max_speed.hpp"
+#include "../fields/timeout.hpp"
 #include "./base.hpp"
 
 namespace tobas::gui::ctrl
@@ -33,6 +34,7 @@ public:
   double maxAccel() const;
   double maxJerk() const;
   double altitudeTolerance() const;
+  double timeout() const;
 
   void altitude(double _value);
   void altitudeFrame(mission::AltitudeFrame _value);
@@ -40,6 +42,7 @@ public:
   void maxAccel(double _value);
   void maxJerk(double _value);
   void altitudeTolerance(double _value);
+  void timeout(double _value);
 
 private:
   field::AltitudeWidget* altitude_;
@@ -48,5 +51,6 @@ private:
   field::TakeoffMaxAccelWidget* max_accel_;
   field::TakeoffMaxJerkWidget* max_jerk_;
   field::AltitudeToleranceWidget* altitude_tolerance_;
+  field::TimeoutWidget* timeout_;
 };
 }  // namespace tobas::gui::ctrl

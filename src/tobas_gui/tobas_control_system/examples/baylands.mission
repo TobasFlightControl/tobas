@@ -6,7 +6,7 @@
     max_accel: .nan
     max_jerk: .nan
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.411972667
@@ -25,7 +25,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.411879267
@@ -44,7 +44,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.412004303
@@ -63,7 +63,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.41176779
@@ -82,7 +82,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.411321877
@@ -101,7 +101,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.4113972
@@ -120,7 +120,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.411272164
@@ -139,7 +139,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: waypoint
   data:
     latitude: 37.41149512
@@ -158,7 +158,7 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 10.0
 - type: rtl
   data:
     min_altitude: .nan
@@ -172,4 +172,4 @@
     max_heading_accel: .nan
     acceptance_radius: 10.0
     altitude_tolerance: 2.0
-    timeout: 0.0
+    timeout: 15.0

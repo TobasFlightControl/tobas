@@ -17,15 +17,15 @@ namespace tobas
 {
 void RosbagRecorderNode::registerSensorSubscribers()
 {
+  addStandardMsgSub<tobas_msgs::msg::FluidPressure>(topic::kAirPressure);
   addStandardMsgSub<tobas_msgs::msg::Battery>(topic::kBattery);
   addStandardMsgSub<tobas_msgs::msg::Cpu>(topic::kCpu);
-  addTypeAdaptedMsgSub<tobas_msgs::RCInput>(rcin_, topic::kRcInput);
-  addTypeAdaptedMsgSub<tobas_msgs::Imu>(imu_, topic::kImuRaw);
-  addTypeAdaptedMsgSub<tobas_msgs::Imu>(imu_, topic::kImuFilt);
-  addTypeAdaptedMsgSub<tobas_msgs::MagneticField>(mag_, topic::kMagneticField);
-  addStandardMsgSub<tobas_msgs::msg::FluidPressure>(topic::kAirPressure);
   addTypeAdaptedMsgSub<tobas_msgs::Gnss>(gnss_, topic::kGnss);
-  addStandardMsgSub<tobas_msgs::msg::RotorStateArray>(topic::kRotorStates);
+  addTypeAdaptedMsgSub<tobas_msgs::Imu>(imu_, topic::kImuFilt);
+  addTypeAdaptedMsgSub<tobas_msgs::Imu>(imu_, topic::kImuRaw);
   addStandardMsgSub<tobas_msgs::msg::JointStateArray>(topic::kJointStates);
+  addTypeAdaptedMsgSub<tobas_msgs::MagneticField>(mag_, topic::kMagneticField);
+  addTypeAdaptedMsgSub<tobas_msgs::RCInput>(rcin_, topic::kRcInput);
+  addStandardMsgSub<tobas_msgs::msg::RotorStateArray>(topic::kRotorStates);
 }
 }  // namespace tobas

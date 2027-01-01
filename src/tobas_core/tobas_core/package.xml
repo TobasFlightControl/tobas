@@ -1,6 +1,6 @@
 <package format="3">
   <name>tobas_core</name>
-  <version>2.18.0</version>
+  <version>2.19.0</version>
   <description>Aggregation package for the Tobas core flight-control stack.</description>
   <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
   <license>GPL-3.0-or-later</license>
@@ -27,7 +27,6 @@
   <exec_depend>tobas_eskf</exec_depend>
   <exec_depend>tobas_failsafe</exec_depend>
   <exec_depend>tobas_fake_publishers</exec_depend>
-  <exec_depend>tobas_hardware</exec_depend>
   <exec_depend>tobas_joint_states_bridge</exec_depend>
   <exec_depend>tobas_landing_detection</exec_depend>
   <exec_depend>tobas_manipulation</exec_depend>
@@ -36,7 +35,6 @@
   <exec_depend>tobas_msgs</exec_depend>
   <exec_depend>tobas_msgs_adapter</exec_depend>
   <exec_depend>tobas_node</exec_depend>
-  <exec_depend>tobas_pose_pid</exec_depend>
   <exec_depend>tobas_property_tree</exec_depend>
   <exec_depend>tobas_rc_teleop</exec_depend>
   <exec_depend>tobas_real</exec_depend>

@@ -3,9 +3,10 @@
 
 #pragma once
 
-#include <filesystem>
+#include <optional>
 
 #include <QDir>
+#include <QString>
 #include <QTimer>
 #include <QWidget>
 
@@ -22,7 +23,7 @@ class SbusWidget : public QWidget
 public:
   explicit SbusWidget();
 
-  std::filesystem::path devicePath() const;
+  std::optional<QString> devicePath() const;
 
 private:
   const QDir dir_;

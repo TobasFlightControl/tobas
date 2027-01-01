@@ -25,6 +25,7 @@ std::string exportText(const Data& _src)
   doc.InsertEndChild(e_root);
 
   const auto e_domain = e_root->InsertNewChildElement(elem::kDomain);
+  xml::setAttribute(e_domain, attr::kDomainId, _src.domain_id);
 
   {
     const auto e_general = e_domain->InsertNewChildElement(elem::kGeneral);
@@ -36,47 +37,13 @@ std::string exportText(const Data& _src)
           continue;
         }
         const auto e_nic = e_ifaces->InsertNewChildElement(elem::kNetworkIface);
-        e_nic->SetAttribute(attr::kName, nic.name.c_str());
-        xml::setAttribute(e_nic, attr::kPriority, nic.priority);
-        xml::setAttribute(e_nic, attr::kMulticast, nic.multicast);
+        e_nic->SetAttribute(attr::kNicName, nic.name.c_str());
+        xml::setAttribute(e_nic, attr::kNicPriority, nic.priority);
+        xml::setAttribute(e_nic, attr::kNicMulticast, nic.multicast);
       }
     }
 
     e_general->InsertNewChildElement(elem::kRedundantNetworking)->SetText(boolToText(_src.redundant_networking));
-  }
-
-  {
-    const auto e_shared_memory = e_domain->InsertNewChildElement(elem::kSharedMemory);
-
-    const auto e_enable = e_shared_memory->InsertNewChildElement(elem::kEnable);
-    e_enable->SetText(boolToText(_src.shared_memory.enable));
-
-    const auto e_log_level = e_shared_memory->InsertNewChildElement(elem::kLogLevel);
-    switch (_src.shared_memory.log_level) {
-      case SharedMemory::kVerbose:
-        e_log_level->SetText("verbose");
-        break;
-      case SharedMemory::kDebug:
-        e_log_level->SetText("debug");
-        break;
-      case SharedMemory::kInfo:
-        e_log_level->SetText("info");
-        break;
-      case SharedMemory::kWarn:
-        e_log_level->SetText("warn");
-        break;
-      case SharedMemory::kError:
-        e_log_level->SetText("error");
-        break;
-      case SharedMemory::kFatal:
-        e_log_level->SetText("fatal");
-        break;
-      case SharedMemory::kOff:
-        e_log_level->SetText("off");
-        break;
-      default:
-        throw;
-    }
   }
 
   return xml::xmlDocumentToString(&doc);

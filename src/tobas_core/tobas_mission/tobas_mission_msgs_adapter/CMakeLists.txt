@@ -4,13 +4,13 @@ project(tobas_mission_msgs_adapter)
 set(AMENT_DEPENDENCIES tobas_mission_items tobas_mission_msgs)
 
 find_package(ament_cmake REQUIRED)
+find_package(tobas_cmake REQUIRED)
 foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(${PROJECT_NAME} INTERFACE)
-target_link_libraries(
-  ${PROJECT_NAME} INTERFACE tobas_mission_items::tobas_mission_items tobas_mission_msgs::tobas_mission_msgs
+tobas_add_interface_library(
+  ${PROJECT_NAME} LINK_LIBRARIES tobas_mission_items::tobas_mission_items tobas_mission_msgs::tobas_mission_msgs
 )
 
 install(

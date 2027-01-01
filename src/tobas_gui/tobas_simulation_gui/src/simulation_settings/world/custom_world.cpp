@@ -8,8 +8,6 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 
-namespace fs = std::filesystem;
-
 namespace tobas::gui::sim
 {
 CustomWorldWidget::CustomWorldWidget()
@@ -28,9 +26,13 @@ CustomWorldWidget::CustomWorldWidget()
   cols->addWidget(browse_button_);
 }
 
-fs::path CustomWorldWidget::worldPath() const
+std::optional<QString> CustomWorldWidget::worldPath() const
 {
-  return file_text_->text().toStdString();
+  const auto file_path = file_text_->text();
+  if (file_path.isEmpty()) {
+    return std::nullopt;
+  }
+  return file_path;
 }
 
 void CustomWorldWidget::onBrowseButtonClicked()

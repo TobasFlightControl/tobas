@@ -10,8 +10,10 @@
 
 namespace tobas::xml
 {
+/** Serializes the XML document to a string using TinyXML-2's default formatting. */
 std::string xmlDocumentToString(const tinyxml2::XMLDocument* _doc);
 
+/** Returns the attribute value as `T`, or `std::nullopt` if the attribute is missing or conversion fails. */
 template <typename T>
 std::optional<T> getAttribute(tinyxml2::XMLElement* _elem, const char* _name)
 {
@@ -24,6 +26,7 @@ std::optional<T> getAttribute(tinyxml2::XMLElement* _elem, const char* _name)
   }
 }
 
+/** Creates or updates the attribute only when `_value` contains a value. */
 template <typename T>
 void setAttribute(tinyxml2::XMLElement* _elem, const char* _name, const std::optional<T>& _value)
 {

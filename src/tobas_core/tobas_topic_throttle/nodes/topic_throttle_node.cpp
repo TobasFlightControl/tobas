@@ -74,15 +74,15 @@ public:
   void initialize();
 
 private:
+  TopicThrottle<tobas_msgs::msg::FluidPressure> pres_throttle_;
   TopicThrottle<tobas_msgs::msg::Battery> battery_throttle_;
   TopicThrottle<tobas_msgs::msg::EngineState> engine_state_throttle_;
-  TopicThrottle<tobas_msgs::msg::Sbus> sbus_throttle_;
-  TopicThrottle<tobas_msgs::RCInput> rcin_throttle_;
   TopicThrottle<tobas_msgs::Imu> imu_throttle_;
-  TopicThrottle<tobas_msgs::MagneticField> mag_throttle_;
-  TopicThrottle<tobas_msgs::msg::FluidPressure> pres_throttle_;
-  TopicThrottle<tobas_msgs::msg::RotorStateArray> rotor_states_throttle_;
   TopicThrottle<tobas_msgs::msg::JointStateArray> joint_states_throttle_;
+  TopicThrottle<tobas_msgs::MagneticField> mag_throttle_;
+  TopicThrottle<tobas_msgs::RCInput> rcin_throttle_;
+  TopicThrottle<tobas_msgs::msg::RotorStateArray> rotor_states_throttle_;
+  TopicThrottle<tobas_msgs::msg::Sbus> sbus_throttle_;
   TopicThrottle<tobas_msgs::OdometryWithCovarianceStamped> odom_throttle_;
   TopicThrottle<tobas_msgs::Imu> real_imu_throttle_;
   TopicThrottle<tobas_msgs::MagneticField> real_mag_throttle_;
@@ -100,15 +100,15 @@ void TopicThrottleNode::initialize()
 {
   const auto node = shared_from_this();
 
+  pres_throttle_.initialize(node, topic::kAirPressure);
   battery_throttle_.initialize(node, topic::kBattery);
   engine_state_throttle_.initialize(node, topic::kEngineState);
-  sbus_throttle_.initialize(node, topic::kSbus);
-  rcin_throttle_.initialize(node, topic::kRcInput);
   imu_throttle_.initialize(node, topic::kImuFilt);
-  mag_throttle_.initialize(node, topic::kMagneticField);
-  pres_throttle_.initialize(node, topic::kAirPressure);
-  rotor_states_throttle_.initialize(node, topic::kRotorStates);
   joint_states_throttle_.initialize(node, topic::kJointStates);
+  mag_throttle_.initialize(node, topic::kMagneticField);
+  rcin_throttle_.initialize(node, topic::kRcInput);
+  rotor_states_throttle_.initialize(node, topic::kRotorStates);
+  sbus_throttle_.initialize(node, topic::kSbus);
   odom_throttle_.initialize(node, topic::kOdometry);
   real_imu_throttle_.initialize(node, real::topic::kImuRaw);
   real_mag_throttle_.initialize(node, real::topic::kMagneticField);

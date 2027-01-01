@@ -35,7 +35,6 @@ def generate_launch_description():
     id = LaunchConfiguration(ID)
 
     # Set common parameters
-    # cf. https://zenn.dev/ntrlmt/articles/d41c7e220ff0fe
     ld.add_action(SetParameter(USE_SIM_TIME, value=use_sim_time))
 
     namespace = PathJoinSubstitution([DRONE_NAME, id])
@@ -47,7 +46,7 @@ def generate_launch_description():
 
     # Parse URDF
     xacro_path = PathJoinSubstitution([config_pkg_share, "urdf", "drone.xacro"])
-    urdf_text = Command([FindExecutable(name="xacro"), " ", xacro_path, " DEBUG:=false ID:=", id])
+    urdf_text = Command([FindExecutable(name="xacro"), " ", xacro_path, " ID:=", id])
 
     # Launch 1st priority nodes (Twist Control)
     ld.add_action(

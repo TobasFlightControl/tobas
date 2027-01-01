@@ -1,6 +1,6 @@
 <package format="3">
   <name>tobas_gcs</name>
-  <version>2.18.0</version>
+  <version>2.19.0</version>
   <description>Qt ground-control station for managing Tobas projects and flight operations.</description>
   <maintainer email="m.dohi@tobas.jp">Masayoshi Dohi</maintainer>
   <license>GPL-3.0-or-later</license>
@@ -13,15 +13,15 @@
   <depend>tobas_kdl_msgs_adapter</depend>
   <depend>tobas_ros2_tools</depend>
 
-  <depend>tobas_actuator_test</depend>
   <depend>tobas_control_system</depend>
   <depend>tobas_fc_console</depend>
   <depend>tobas_flight_log_gui</depend>
+  <depend>tobas_hardware_setup</depend>
   <depend>tobas_parameter_tuning</depend>
-  <depend>tobas_sensor_calibration</depend>
   <depend>tobas_simulation_gui</depend>
 
   <exec_depend>avahi-utils</exec_depend>
+  <exec_depend>iproute2</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rmw_cyclonedds_cpp</exec_depend>

@@ -6,6 +6,7 @@
 #include <format>
 #include <ranges>
 #include <type_traits>
+#include <utility>
 
 #include <tobas_constants/frame.hpp>
 
@@ -36,7 +37,7 @@ std::string toString<std::string>(const std::string& _data)
 template <>
 std::string toString<double>(double _data)
 {
-  return std::format("{:.{}g}", _data, 9);
+  return std::format("{:.9g}", _data);
 }
 
 template <>
@@ -88,6 +89,48 @@ addGazeboPlugin(tinyxml2::XMLElement* _robot, const std::string& _filename, cons
   return plugin;
 }
 }  // namespace
+
+void addXacroArguments(tinyxml2::XMLElement* _robot)
+{
+  // All launch files pass the vehicle ID. Only Gazebo overrides the simulation settings.
+  constexpr std::pair<const char*, const char*> kArguments[] = {
+    { "ID", "id0" },
+    { "DEBUG", "false" },
+    { "MASS_SCALE_FACTOR", "1.0" },
+    { "THRUST_SCALE_FACTOR", "1.0" },
+  };
+
+  // `InsertFirstChild` prepends each argument before the links, so iterate in reverse to preserve declaration order.
+  for (const auto& [name, default_value] : std::views::reverse(kArguments)) {
+    const auto arg = _robot->GetDocument()->NewElement("xacro:arg");
+    arg->SetAttribute("name", name);
+    arg->SetAttribute("default", default_value);
+    _robot->InsertFirstChild(arg);
+  }
+}
+
+void applyMassScaleFactor(tinyxml2::XMLElement* _robot)
+{
+  // Wrap the nominal value in a xacro expression so Gazebo can set the scale factor at launch.
+  const auto scale_attribute = [](tinyxml2::XMLElement* _elem, const char* _name)
+  {
+    const auto expr = std::string("${") + _elem->Attribute(_name) + " * $(arg MASS_SCALE_FACTOR)}";
+    _elem->SetAttribute(_name, expr.c_str());
+  };
+
+  // A uniform change in density scales each link's mass and inertia tensor equally while preserving its center of mass.
+  for (auto link = _robot->FirstChildElement("link"); link; link = link->NextSiblingElement("link")) {
+    const auto inertial = link->FirstChildElement("inertial");
+    if (!inertial) {
+      continue;
+    }
+    scale_attribute(inertial->FirstChildElement("mass"), "value");
+    const auto inertia = inertial->FirstChildElement("inertia");
+    for (const auto name : { "ixx", "ixy", "ixz", "iyy", "iyz", "izz" }) {
+      scale_attribute(inertia, name);
+    }
+  }
+}
 
 void addBatteryPlugin(
   tinyxml2::XMLElement* _robot,
@@ -220,11 +263,12 @@ void addElectricPropulsionSystemPlugin(
   plugin->InsertNewChildElement("robotNamespace")->SetText(_ns.c_str());
   plugin->InsertNewChildElement("linkName")->SetText(_link_name.c_str());
   plugin->InsertNewChildElement("kv")->SetText(toString(_kv).c_str());
-  plugin->InsertNewChildElement("internalResistance")->SetText(_internal_resistance);
+  plugin->InsertNewChildElement("internalResistance")->SetText(toString(_internal_resistance).c_str());
   plugin->InsertNewChildElement("numberOfBlades")->SetText(toString(_num_blades).c_str());
   plugin->InsertNewChildElement("motorConstant")->SetText(toString(_motor_const).c_str());
   plugin->InsertNewChildElement("momentConstant")->SetText(toString(_moment_const).c_str());
   plugin->InsertNewChildElement("dragConstant")->SetText(toString(_drag_const).c_str());
+  plugin->InsertNewChildElement("thrustScaleFactor")->SetText("$(arg THRUST_SCALE_FACTOR)");
   plugin->InsertNewChildElement("turningDirection")->SetText(textFromEnum(_direction).c_str());
   plugin->InsertNewChildElement("maxContinuousCurrent")->SetText(toString(_max_cont_current).c_str());
 }

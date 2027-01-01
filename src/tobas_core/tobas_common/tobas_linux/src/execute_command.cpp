@@ -29,7 +29,7 @@ std::expected<std::string, std::string> executeCommand(std::string _command)
 
   // popen runs the command through a shell and exposes its stdout as a readable pipe.
   // The deleter closes the pipe and waits for the child even when reading exits early.
-  std::unique_ptr<FILE, int (*)(FILE*)> pipe(popen(_command.c_str(), "r"), pclose);
+  std::unique_ptr<FILE, int (*)(FILE*)> pipe(::popen(_command.c_str(), "r"), ::pclose);
   if (!pipe) {
     return std::unexpected("popen() failed: " + st::strError());
   }
@@ -38,10 +38,10 @@ std::expected<std::string, std::string> executeCommand(std::string _command)
   // All state is local, so separate calls cannot overwrite each other's results.
   std::array<char, 128> buffer;
   std::string output;
-  while (fgets(buffer.data(), buffer.size(), pipe.get())) {
+  while (::fgets(buffer.data(), buffer.size(), pipe.get())) {
     output += buffer.data();
   }
-  if (ferror(pipe.get())) {
+  if (::ferror(pipe.get())) {
     return std::unexpected("Failed to read command output: " + st::strError());
   }
 
@@ -52,7 +52,7 @@ std::expected<std::string, std::string> executeCommand(std::string _command)
 
   // pclose returns an encoded wait status, not the command's exit code.
   // Release ownership first so the RAII deleter does not close the same pipe a second time.
-  const auto status = pclose(pipe.release());
+  const auto status = ::pclose(pipe.release());
   if (status == -1) {
     return std::unexpected("pclose() failed: " + st::strError());
   }

@@ -62,10 +62,10 @@ Tobas では機体の構造は[UADF (Universal Aircraft Description Format)](./a
 
 ## Flight Management Unit (FMU)
 
-### Tobas FC201
+### <a href=https://tobas.jp/product-fc201-jp target="_blank">Tobas FC201</a>
 
-<img src="../assets/introduction/fc201_1.jpg" alt="fc201_1" width="49%">
-<img src="../assets/introduction/fc201_2.jpg" alt="fc201_2" width="49%">
+![fc201_1](../assets/introduction/fc201_1.jpg){ width="49%" }
+![fc201_2](../assets/introduction/fc201_2.jpg){ width="49%" }
 
 #### Sensors & Processors
 
@@ -127,7 +127,7 @@ DJI F450 のフレームキットを使用しています．
 
 ---
 
-### PC <!-- cf. https://www.solidworks.com/ja/support/system-requirements -->
+### PC <!-- Ref: https://www.solidworks.com/ja/support/system-requirements -->
 
 以下の要件を満たす必要があります．
 

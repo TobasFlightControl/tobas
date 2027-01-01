@@ -7,6 +7,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_msgs/msg/joint_command_array.hpp>
@@ -64,7 +65,7 @@ JointsHandlerNode::JointsHandlerNode(const rclcpp::NodeOptions& _options)
   pwms_pub_ = createPublisher<tobas_msgs::msg::PwmArray>(topic::kPwmCmd);
   joint_states_pub_ = createPublisher<tobas_msgs::msg::JointStateArray>(topic::kJointStates);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   positions_sub_ = createSubscriber(topic::kJointPosCmd, &self::jointPositionsCmdCb, this);
   velocities_sub_ = createSubscriber(topic::kJointVelCmd, &self::jointVelocitiesCmdCb, this);
   efforts_sub_ = createSubscriber(topic::kJointEffCmd, &self::jointEffortsCmdCb, this);
@@ -173,7 +174,7 @@ void JointsHandlerNode::jointPositionsCmdCb(const tobas_msgs::msg::JointCommandA
         break;
       }
       default: {
-        TOBAS_ERROR("The hardware interface of joint '", jnt_name, "' is invalid: ", (int)joint.hw_iface);
+        TOBAS_ERROR("The hardware interface of joint '", jnt_name, "' is invalid: ", static_cast<int>(joint.hw_iface));
         break;
       }
     }
@@ -194,26 +195,26 @@ void JointsHandlerNode::jointPositionsCmdCb(const tobas_msgs::msg::JointCommandA
   pos_reset_timer_->reset();
 }
 
-void JointsHandlerNode::jointVelocitiesCmdCb(const tobas_msgs::msg::JointCommandArray::ConstSharedPtr& _velocities)
+void JointsHandlerNode::jointVelocitiesCmdCb(const tobas_msgs::msg::JointCommandArray::ConstSharedPtr&)
 {
   if (!drone_) {
     return;
   }
 
-  (void)_velocities;  // TODO
+  // TODO
 
   // Reset timeout timer.
   vel_commanded_ = true;
   vel_reset_timer_->reset();
 }
 
-void JointsHandlerNode::jointEffortsCmdCb(const tobas_msgs::msg::JointCommandArray::ConstSharedPtr& _efforts)
+void JointsHandlerNode::jointEffortsCmdCb(const tobas_msgs::msg::JointCommandArray::ConstSharedPtr&)
 {
   if (!drone_) {
     return;
   }
 
-  (void)_efforts;  // TODO
+  // TODO
 
   // Reset timeout timer.
   eff_commanded_ = true;
@@ -256,7 +257,7 @@ void JointsHandlerNode::positionResetTimerCb()
         break;
       }
       default: {
-        TOBAS_WARN("The hardware interface of joint '", joint.name, "' is invalid: ", (int)joint.hw_iface);
+        TOBAS_WARN("The hardware interface of joint '", joint.name, "' is invalid: ", static_cast<int>(joint.hw_iface));
         break;
       }
     }

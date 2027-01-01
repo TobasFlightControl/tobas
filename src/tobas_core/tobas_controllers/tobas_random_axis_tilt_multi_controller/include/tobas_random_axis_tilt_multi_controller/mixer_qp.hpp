@@ -51,6 +51,7 @@ private:
 
   kdl::TreeFkSolverPosAll fk_solver_;
   kdl::TreeInertiaSolver inertia_solver_;
+  double min_thrust_sum_ = 0.0;  ///< [N]
 
   struct StaticRotorLinkInfo
   {

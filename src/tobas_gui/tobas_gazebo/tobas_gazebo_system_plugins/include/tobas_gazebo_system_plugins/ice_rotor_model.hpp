@@ -14,7 +14,6 @@
 #include <gz/sim/components/Pose.hh>
 
 #include <tobas_drone_core/propulsion_system/ice_propulsion_system/aerodynamics.hpp>
-#include <tobas_std_tools/range.hpp>
 
 #include "./simple_joint_model.hpp"
 

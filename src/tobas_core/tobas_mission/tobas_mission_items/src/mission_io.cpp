@@ -65,7 +65,6 @@ constexpr char kTakeoffTimeout[] = "timeout";
 
 // Land elements
 constexpr char kLandSpeed[] = "speed";
-constexpr char kLandTimeout[] = "timeout";
 
 // RTL elements
 constexpr char kRtlMinAltitude[] = "min_altitude";
@@ -131,7 +130,6 @@ YAML::Node dumpMission(const Mission& _mission)
         const auto land = st::fromBytes<Land>(item.data);
         item_node[kTypeKey] = kTypeLand;
         data_node[kLandSpeed] = yaml::format(land.speed);
-        data_node[kLandTimeout] = yaml::format(land.timeout);
         break;
       }
       case Type::kReturnToLaunch: {
@@ -219,7 +217,6 @@ std::expected<Mission, std::string> loadMission(const YAML::Node& _mission_node)
     else if (*type == kTypeLand) {
       Land land;
       LOAD_PACKED_FIELD(kLandSpeed, data_node, land.speed);
-      LOAD_PACKED_FIELD(kLandTimeout, data_node, land.timeout);
       item.type = Type::kLand;
       item.data = st::toBytes(land);
     }

@@ -55,6 +55,6 @@ std::expected<fs::path, std::string> expandUser(const std::string& _path) noexce
 
 bool isSuperUser() noexcept
 {
-  return getuid() == 0;
+  return ::getuid() == 0;
 }
 }  // namespace tobas::linux

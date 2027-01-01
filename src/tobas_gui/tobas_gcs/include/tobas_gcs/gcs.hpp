@@ -3,11 +3,6 @@
 
 #pragma once
 
-#include <expected>
-#include <optional>
-#include <string>
-#include <vector>
-
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QEvent>
@@ -15,9 +10,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QWidget>
-#include <rclcpp/context.hpp>
 
-#include <tobas_actuator_test/actuator_test.hpp>
 #include <tobas_control_system/control_system.hpp>
 #include <tobas_fc_console/fc_console.hpp>
 #include <tobas_flight_log_gui/flight_log.hpp>
@@ -25,13 +18,12 @@
 #include <tobas_gui_common/remote_project_builder.hpp>
 #include <tobas_gui_common/ssh_client.hpp>
 #include <tobas_gui_common/version.hpp>
+#include <tobas_hardware_setup/hardware_setup.hpp>
 #include <tobas_kdl_parser/kdl_parser.hpp>
 #include <tobas_parameter_tuning/parameter_tuning.hpp>
 #include <tobas_qt_tools/widgets/spin_box.hpp>
 #include <tobas_qt_tools/widgets/stacked_widget.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
-#include <tobas_ros2_tools/async_node_manager.hpp>
-#include <tobas_sensor_calibration/sensor_calibration.hpp>
 #include <tobas_simulation_gui/simulation.hpp>
 #include <tobas_uadf/model.hpp>
 #include <tobas_uadf/parser.hpp>
@@ -41,6 +33,7 @@
 #include "./flight_controller_scanner.hpp"
 #include "./project_env.hpp"
 #include "./remote_connection.hpp"
+#include "./remote_node_manager.hpp"
 #include "./vehicle_configuration.hpp"
 
 namespace tobas::gui::gcs
@@ -86,8 +79,7 @@ private:
   QButtonGroup* app_btn_group_;
   qt::StackedWidget* app_sw_;
 
-  sc::SensorCalibrationWidget* sensor_calib_;
-  at::ActuatorTestWidget* actuator_test_;
+  hws::HardwareSetupWidget* hardware_setup_;
   ctrl::ControlSystemWidget* control_system_;
   param::ParameterTuningWidget* param_tuning_;
   log::FlightLogWidget* flight_log_;
@@ -99,15 +91,12 @@ private:
   bool connection_ready_ = false;
   bool endpoint_operation_in_progress_ = false;
 
-  std::vector<std::string> ros_args_;
-  std::optional<ros2::AsyncNodeManager> remote_node_manager_;
+  RemoteNodeManager remote_node_manager_;
 
   cmn::SshClientWrapper ssh_client_;
   cmn::RemoteProjectBuilder remote_proj_builder_;
 
   void reset();
-  void initializeRos();
-  void deinitializeRos();
   std::expected<void, QString> connectToVehicle(const QString& _drone, const QString& _id);
   void disconnectFromVehicle();
   void setConnectionState(bool _connected);

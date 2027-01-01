@@ -56,24 +56,24 @@ static const std::map<uint32_t, uint32_t> kBaudrateConstants = {
 };
 }  // namespace
 
-UARTdev::UARTdev()
+UartDev::UartDev()
 {
 }
 
-UARTdev::~UARTdev()
+UartDev::~UartDev()
 {
   if (uart_fd_ >= 0) {
-    close(uart_fd_);
+    ::close(uart_fd_);
   }
 }
 
-bool UARTdev::initialize(const char* _uart_dev, bool _block_mode)
+bool UartDev::initialize(const char* _uart_dev, bool _block_mode)
 {
   block_mode_ = _block_mode;
 
   // Close UART device if already opened.
   if (uart_fd_ >= 0) {
-    close(uart_fd_);
+    ::close(uart_fd_);
   }
 
   // Open UART device.
@@ -81,7 +81,7 @@ bool UARTdev::initialize(const char* _uart_dev, bool _block_mode)
   if (!_block_mode) {
     oflag |= O_NONBLOCK;
   }
-  uart_fd_ = open(_uart_dev, oflag);
+  uart_fd_ = ::open(_uart_dev, oflag);
   if (uart_fd_ < 0) {
     std::cerr << "Failed to open UART device '" << _uart_dev << "': " << st::strError() << '\n';
     return false;
@@ -126,7 +126,7 @@ bool UARTdev::initialize(const char* _uart_dev, bool _block_mode)
   }
 
   // Reset input buffer.
-  if (tcflush(uart_fd_, TCIFLUSH) != 0) {
+  if (::tcflush(uart_fd_, TCIFLUSH) != 0) {
     std::cerr << "Failed to reset input buffer: " << st::strError() << '\n';
     return false;
   }
@@ -134,10 +134,10 @@ bool UARTdev::initialize(const char* _uart_dev, bool _block_mode)
   return true;
 }
 
-bool UARTdev::setBaudRate(uint32_t _baud_rate)
+bool UartDev::setBaudRate(uint32_t _baud_rate)
 {
   // Wait for pending transmission before changing the baudrate.
-  if (tcdrain(uart_fd_) != 0) {
+  if (::tcdrain(uart_fd_) != 0) {
     std::cerr << "Failed to drain UART output: " << st::strError() << '\n';
     return false;
   }
@@ -150,7 +150,7 @@ bool UARTdev::setBaudRate(uint32_t _baud_rate)
   }
 }
 
-bool UARTdev::setDataBits(uint8_t _data_bits)
+bool UartDev::setDataBits(uint8_t _data_bits)
 {
   tcflag_t flag;
   switch (_data_bits) {
@@ -176,19 +176,19 @@ bool UARTdev::setDataBits(uint8_t _data_bits)
   return setConfig();
 }
 
-bool UARTdev::setSingleStopBit()
+bool UartDev::setSingleStopBit()
 {
   options_.c_cflag &= ~CSTOPB;
   return setConfig();
 }
 
-bool UARTdev::setDoubleStopBit()
+bool UartDev::setDoubleStopBit()
 {
   options_.c_cflag |= CSTOPB;
   return setConfig();
 }
 
-bool UARTdev::enableParity(ParityMode _mode)
+bool UartDev::enableParity(ParityMode _mode)
 {
   switch (_mode) {
     case kOdd:
@@ -209,7 +209,7 @@ bool UARTdev::enableParity(ParityMode _mode)
   return setConfig();
 }
 
-bool UARTdev::disableParity()
+bool UartDev::disableParity()
 {
   options_.c_cflag &= ~PARENB;
   options_.c_iflag &= ~IGNPAR;
@@ -218,40 +218,36 @@ bool UARTdev::disableParity()
   return setConfig();
 }
 
-bool UARTdev::enableHungupClose()
+bool UartDev::enableHungupClose()
 {
   options_.c_cflag |= HUPCL;
   return setConfig();
 }
 
-bool UARTdev::disableHungupClose()
+bool UartDev::disableHungupClose()
 {
   options_.c_cflag &= ~HUPCL;
   return setConfig();
 }
 
-bool UARTdev::setTimeout(cc_t _msec_100)
+bool UartDev::setTimeout(uint8_t _minimum_chars, cc_t _msec_100)
 {
-  if (!block_mode_ && _msec_100 > 0) {
-    std::cerr << "The timeout configuration is disabled in non-blocking mode.\n";
+  if (!block_mode_ && (_minimum_chars > 0 || _msec_100 > 0)) {
+    std::cerr << "The receive timing configuration is disabled in non-blocking mode.\n";
     return false;
   }
-  options_.c_cc[VTIME] = _msec_100;  // FIXME: Not reflected
+
+  options_.c_cc[VMIN] = _minimum_chars;
+  options_.c_cc[VTIME] = _msec_100;
   return setConfig();
 }
 
-bool UARTdev::setMinimumChars(uint8_t _num)
+bool UartDev::send(const uint8_t* _data, size_t _length)
 {
-  if (!block_mode_ && _num > 0) {
-    std::cerr << "The minimum number of characters configuration is disabled in non-blocking mode.\n";
-    return false;
+  if (_length == 0) {
+    return true;
   }
-  options_.c_cc[VMIN] = _num;
-  return setConfig();
-}
 
-bool UARTdev::send(const uint8_t* _data, size_t _length)
-{
   const auto res = ::write(uart_fd_, _data, _length);
   if (res < 0) {
     std::cerr << "UART TX failed: " << st::strError() << '\n';
@@ -265,11 +261,14 @@ bool UARTdev::send(const uint8_t* _data, size_t _length)
   return true;
 }
 
-bool UARTdev::receive(uint8_t* _data, size_t _length)
+bool UartDev::receive(uint8_t* _data, size_t _length)
 {
+  if (_length == 0) {
+    return true;
+  }
+
   const auto res = ::read(uart_fd_, _data, _length);
-  if (res < 0) {
-    std::cerr << "UART RX failed: " << st::strError() << '\n';
+  if (res <= 0) {
     return false;
   }
   if (res != static_cast<ssize_t>(_length)) {
@@ -280,7 +279,7 @@ bool UARTdev::receive(uint8_t* _data, size_t _length)
   return true;
 }
 
-std::optional<uint8_t> UARTdev::receiveByte()
+std::optional<uint8_t> UartDev::receiveByte()
 {
   uint8_t byte;
   if (receive(&byte, 1)) {
@@ -291,18 +290,18 @@ std::optional<uint8_t> UARTdev::receiveByte()
   }
 }
 
-bool UARTdev::getConfig()
+bool UartDev::getConfig()
 {
-  if (tcgetattr(uart_fd_, &options_) != 0) {
+  if (::tcgetattr(uart_fd_, &options_) != 0) {
     std::cerr << "Failed to get serial port settings.\n";
     return false;
   }
   return true;
 }
 
-bool UARTdev::setConfig()
+bool UartDev::setConfig()
 {
-  if (tcsetattr(uart_fd_, TCSANOW, &options_) != 0) {
+  if (::tcsetattr(uart_fd_, TCSANOW, &options_) != 0) {
     std::cerr << "Failed to set serial port settings.\n";
     return false;
   }
@@ -312,16 +311,16 @@ bool UARTdev::setConfig()
   return true;
 }
 
-bool UARTdev::isStandardBaudRate(uint32_t _baud_rate)
+bool UartDev::isStandardBaudRate(uint32_t _baud_rate)
 {
   return kBaudrateConstants.contains(_baud_rate);
 }
 
-bool UARTdev::setStandardBaudRate(uint32_t _baud_rate)
+bool UartDev::setStandardBaudRate(uint32_t _baud_rate)
 {
   const auto& flag = kBaudrateConstants.at(_baud_rate);
 
-  if (cfsetspeed(&options_, flag) != 0) {
+  if (::cfsetspeed(&options_, flag) != 0) {
     std::cerr << "Failed to set UART baud rate: " << st::strError() << '\n';
     return false;
   }
@@ -333,7 +332,7 @@ bool UARTdev::setStandardBaudRate(uint32_t _baud_rate)
   return true;
 }
 
-bool UARTdev::setNonStandardBaudRate(uint32_t _baud_rate)
+bool UartDev::setNonStandardBaudRate(uint32_t _baud_rate)
 {
   if (!linux::setNonStandardBaudRate(uart_fd_, _baud_rate)) {
     return false;

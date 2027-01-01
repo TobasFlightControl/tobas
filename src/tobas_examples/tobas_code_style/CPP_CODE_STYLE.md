@@ -44,6 +44,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 - Sort the headers in each section alphabetically.
 - Do not use Unix directory aliases when including a related header: `../include/my_library/my_class.hpp` -> `my_library/my_class.hpp`
 - Use double quotes only for headers from the same library.
+- In `examples/`, use angle brackets for public library headers, including those from the same package.
+  Examples demonstrate how consumers use the library's public API.
 - Prefer C++ standard library headers over C-style headers whenever possible.
   - e.g. `<string.h>` -> `<cstring>`, `<stdlib.h>` -> `<cstdlib>`
 - Avoid expensive umbrella headers when more specific headers are available.
@@ -76,13 +78,17 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 ## Namespaces
 
-- Put every symbol in the `tobas` namespace.
+- Put every symbol in the `tobas` namespace, except `main` and example functions.
 - Put symbols that may be included from another `.cpp` file in an appropriate namespace under `tobas`.
 - `using namespace`: Do not use it in header files, and avoid it in source files whenever possible.
 - If a symbol is defined in a `.cpp` file and used only with internal linkage,
   put it in an anonymous namespace to make it clear that other translation units cannot refer to it.
 - Keep the scope of functions and variables as narrow as possible, and define variables as close as possible to where they are used.
 - Global variables may be defined only as `constexpr`.
+- Explicitly qualify calls and references to functions in the global namespace with `::`,
+  including POSIX APIs and C library APIs, e.g. `::open()`, `::ioctl()`, and `::pthread_self()`.
+  Keep functions in named namespaces qualified with their namespace, e.g. `std::memcpy()`.
+  Do not add `::` to macros or member function calls.
 
 ## Classes
 
@@ -114,7 +120,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
   1. All other functions, including static and non-static member functions and friend functions
   1. All other data members, including static and non-static data members
 - Avoid `friend` whenever possible, and interact with other code only through `public` members.
-- Use `= {}` for zero-initializing member variables.
+- Omit redundant initialization when a value is assigned before its first use or the default constructor already provides the required state.
+- Use `{}` when zero-initialization is required.
 
 ## Functions
 

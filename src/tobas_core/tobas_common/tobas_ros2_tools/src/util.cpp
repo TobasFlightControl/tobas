@@ -15,7 +15,7 @@ namespace tobas::ros2
 std::expected<const char*, std::string> getEnv(const char* _name)
 {
   const char* value = nullptr;
-  const char* error = rcutils_get_env(_name, &value);
+  const char* error = ::rcutils_get_env(_name, &value);
 
   if (error) {
     return std::unexpected(std::string(error));
@@ -35,6 +35,6 @@ std::expected<const char*, std::string> getUserName()
 
 fs::path expandUser(const char* _path)
 {
-  return rcutils_expand_user(_path, rcutils_get_default_allocator());
+  return ::rcutils_expand_user(_path, ::rcutils_get_default_allocator());
 }
 }  // namespace tobas::ros2

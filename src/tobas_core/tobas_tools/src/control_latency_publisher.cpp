@@ -11,7 +11,7 @@ namespace tobas
 {
 ControlLatencyPublisher::ControlLatencyPublisher(rclcpp::Node* _node) : node_(_node)
 {
-  pub_ = _node->create_publisher<tobas_msgs::msg::Latency>(topic::kControlLatency, ros2::qos::DefaultQoS());
+  pub_ = _node->create_publisher<tobas_msgs::msg::Latency>(topic::kControlLatency, ros2::qos::BestEffortLatestQoS());
 }
 
 void ControlLatencyPublisher::publish(const builtin_interfaces::msg::Time& _start_time)

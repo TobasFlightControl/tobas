@@ -6,7 +6,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include <cstring>
 #include <filesystem>
 
 #include <QVBoxLayout>
@@ -140,7 +139,7 @@ bool SshAuthorizedKeysWidget::addKey(const ssh::ak::Data& _key)
 bool SshAuthorizedKeysWidget::updatePermissions()
 {
   // Use the media user's numeric UID/GID rather than the host's user database.
-  struct stat home_stat = {};
+  struct stat home_stat;
   if (::stat(kHomePath, &home_stat) < 0) {
     qt::qErrorBox(
       this, "Failed to read ownership of " + QString(kHomePath) + ":\n" + QString::fromStdString(st::strError()));

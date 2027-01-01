@@ -7,6 +7,7 @@
 #include <tobas_constants/time.hpp>
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
 #include <tobas_msgs/msg/arming.hpp>
@@ -75,7 +76,7 @@ RotorControllerNode::RotorControllerNode(const rclcpp::NodeOptions& _options)
   ice_cmd_pub_ = createPublisher<tobas_msgs::msg::IcePropulsionSystemCommand>(topic::kIcePropulsionSystemCmd);
   arming_pub_ = createPublisher<tobas_msgs::msg::Arming>(topic::kArming);
 
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
   tar_thrusts_sub_ = createSubscriber(topic::kRotorThrustsCmd, &self::thrustsCmdCb, this);
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
 
@@ -129,7 +130,7 @@ void RotorControllerNode::publishZeroThrottle()
       break;
     }
     default: {
-      TOBAS_ERROR("Invalid propulsion system type: ", (int)drone_->prop->type());
+      TOBAS_ERROR("Invalid propulsion system type: ", static_cast<int>(drone_->prop->type()));
       return;
     }
   }
@@ -244,7 +245,7 @@ void RotorControllerNode::thrustsCmdCb(const tobas_msgs::msg::RotorThrustArray::
       break;
     }
     default: {
-      TOBAS_ERROR("Invalid propulsion system type: ", (int)drone_->prop->type());
+      TOBAS_ERROR("Invalid propulsion system type: ", static_cast<int>(drone_->prop->type()));
       return;
     }
   }

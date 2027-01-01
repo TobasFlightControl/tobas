@@ -13,8 +13,6 @@
 #include "tobas_simulation_gui/simulation_settings/world/custom_world.hpp"
 #include "tobas_simulation_gui/simulation_settings/world/standard_world.hpp"
 
-namespace fs = std::filesystem;
-
 namespace tobas::gui::sim
 {
 WorldWidget::WorldWidget()
@@ -40,9 +38,16 @@ WorldWidget::WorldWidget()
   connect(btn_group, &QButtonGroup::idClicked, this, &self::onButtonGroupIdClicked);
 }
 
-fs::path WorldWidget::worldPath() const
+std::optional<QString> WorldWidget::worldPath() const
 {
-  return widgets_.at(findCurrentRow())->worldPath();
+  for (int i = 0; i < rowCount(); ++i) {
+    if (buttons_.at(i)->isChecked()) {
+      return widgets_.at(i)->worldPath();
+    }
+  }
+
+  qWarning() << "No button is checked.";
+  return std::nullopt;
 }
 
 void WorldWidget::addRow(qt::FormLayout* _form, QButtonGroup* _btn_group, BaseWorldWidget* _widget, const QString& _label)
@@ -68,18 +73,6 @@ int WorldWidget::rowCount() const
 {
   assert(buttons_.size() == widgets_.size());
   return buttons_.size();
-}
-
-int WorldWidget::findCurrentRow() const
-{
-  for (int i = 0; i < rowCount(); ++i) {
-    if (buttons_.at(i)->isChecked()) {
-      return i;
-    }
-  }
-
-  qWarning() << "No button is checked.";
-  return -1;
 }
 
 void WorldWidget::onButtonGroupIdClicked()

@@ -9,6 +9,7 @@
 #include <tobas_constants/ros.hpp>
 #include <tobas_kdl_parser/kdl_parser.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #include <tobas_kdl_msgs_adapter/rigid_body_inertia.hpp>
 #include <tobas_kdl_msgs_adapter/tree.hpp>
@@ -19,6 +20,25 @@ using namespace std::chrono_literals;
 
 namespace tobas
 {
+namespace
+{
+std::string loadSegmentName(const std::string& _id)
+{
+  return "attached_load/" + _id;
+}
+
+kdl::RigidBodyInertia parseLoad(const tobas_msgs::srv::AttachLoad::Request& _req)
+{
+  kdl::Vector cog;
+  tobas_kdl_msgs::VectorAdapter::convert_to_custom(_req.inertia.cog, cog);
+
+  kdl::RotationalInertia i_cog;
+  tobas_kdl_msgs::RotationalInertiaAdapter::convert_to_custom(_req.inertia.i_cog, i_cog);
+
+  return kdl::RigidBodyInertia(_req.inertia.mass, cog, i_cog);
+}
+}  // namespace
+
 class TreeServerNode : public BaseNode
 {
   using self = TreeServerNode;
@@ -38,9 +58,6 @@ private:
   ros2::TimerPtr initial_publish_timer_;
   ros2::ServiceServerPtr<AttachSrv> attach_srv_;
   ros2::ServiceServerPtr<DetachSrv> detach_srv_;
-
-  static std::string loadSegmentName(const std::string& _id);
-  static kdl::RigidBodyInertia parseLoad(const AttachSrv::Request& _req);
 
   void publishTree();
   void initialPublishTimerCb();
@@ -68,7 +85,7 @@ TreeServerNode::TreeServerNode(const rclcpp::NodeOptions& _options)
   }
 
   // Register ROS interfaces.
-  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, true, true);
+  tree_pub_ = createPublisher<kdl::Tree>(topic::kKdlTree, ros2::qos::LatchedStateQoS());
   attach_srv_ = createService<AttachSrv>(service::kAttachLoad, &self::attachCb, this);
   detach_srv_ = createService<DetachSrv>(service::kDetachLoad, &self::detachCb, this);
 
@@ -76,32 +93,16 @@ TreeServerNode::TreeServerNode(const rclcpp::NodeOptions& _options)
   initial_publish_timer_ = createTimer(0s, &self::initialPublishTimerCb, this);
 }
 
-void TreeServerNode::initialPublishTimerCb()
-{
-  initial_publish_timer_->cancel();
-  publishTree();
-}
-
-std::string TreeServerNode::loadSegmentName(const std::string& _id)
-{
-  return "attached_load/" + _id;
-}
-
-kdl::RigidBodyInertia TreeServerNode::parseLoad(const AttachSrv::Request& _req)
-{
-  kdl::Vector cog;
-  tobas_kdl_msgs::VectorAdapter::convert_to_custom(_req.inertia.cog, cog);
-
-  kdl::RotationalInertia i_cog;
-  tobas_kdl_msgs::RotationalInertiaAdapter::convert_to_custom(_req.inertia.i_cog, i_cog);
-
-  return kdl::RigidBodyInertia(_req.inertia.mass, cog, i_cog);
-}
-
 void TreeServerNode::publishTree()
 {
   auto tree_msg = std::make_unique<kdl::Tree>(tree_);
   tree_pub_->publish(std::move(tree_msg));
+}
+
+void TreeServerNode::initialPublishTimerCb()
+{
+  initial_publish_timer_->cancel();
+  publishTree();
 }
 
 void TreeServerNode::attachCb(const AttachSrv::Request::ConstSharedPtr& _req, const AttachSrv::Response::SharedPtr& _res)

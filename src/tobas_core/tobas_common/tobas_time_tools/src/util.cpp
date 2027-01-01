@@ -11,7 +11,7 @@ std::expected<ch::system_clock::time_point, std::string> tmToTimePoint(tm _tm)
 {
   // Convert `tm` represented in UTC to `time_t`.
   // Ref: https://dev.activebasic.com/egtra/2017/01/03/941/
-  const auto tt = timegm(&_tm);
+  const auto tt = ::timegm(&_tm);
   if (tt < 0) {
     return std::unexpected("Failed to convert tm to time_t.");
   }

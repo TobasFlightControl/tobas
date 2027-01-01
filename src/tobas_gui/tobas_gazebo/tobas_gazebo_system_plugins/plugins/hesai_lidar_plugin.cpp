@@ -5,6 +5,7 @@
 #include <gz/transport/Node.hh>
 
 #include <tobas_gazebo_tools/time.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -107,7 +108,8 @@ void HesaiLidarPlugin::Configure(
   node_.Subscribe(params_.parent_topic, &HesaiLidarPlugin::gpuRayCb, this);
 
   // ROS interfaces
-  point_cloud_publisher_ = createPublisher<sensor_msgs::msg::PointCloud2>(params_.topic, true, true, 10);
+  point_cloud_publisher_ =
+    createPublisher<sensor_msgs::msg::PointCloud2>(params_.topic, ros2::qos::ReliableStreamQoS());
 }
 
 void HesaiLidarPlugin::getSdfParams(const sdf::ElementConstPtr& _sdf)

@@ -20,6 +20,7 @@
 #include "../fields/max_vertical_jerk.hpp"
 #include "../fields/max_vertical_velocity.hpp"
 #include "../fields/stop_at_waypoint.hpp"
+#include "../fields/timeout.hpp"
 #include "./base.hpp"
 
 namespace tobas::gui::ctrl
@@ -51,6 +52,7 @@ public:
   double maxHeadingAccel() const;
   double acceptanceRadius() const;
   double altitudeTolerance() const;
+  double timeout() const;
 
   void latitude(double _value);
   void longitude(double _value);
@@ -67,6 +69,7 @@ public:
   void maxHeadingAccel(double _value);
   void acceptanceRadius(double _value);
   void altitudeTolerance(double _value);
+  void timeout(double _value);
 
   bool isSplineSegmentEnd() const;
   void setSplineSegmentEnd(bool _value);
@@ -87,6 +90,7 @@ private:
   field::MaxHeadingAccelWidget* max_head_acc_;
   field::AcceptanceRadiusWidget* acceptance_radius_;
   field::AltitudeToleranceWidget* altitude_tolerance_;
+  field::TimeoutWidget* timeout_;
 
   bool spline_segment_end_ = true;
 

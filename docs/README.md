@@ -10,12 +10,18 @@ If you want to install or use Tobas, start from the published guide:
 
 - `docs/ja`: Japanese source documentation.
 - `docs/en`: English documentation generated or maintained from the Japanese source.
+- `GUIDELINE.md`: Writing and formatting guidelines for documentation.
 - `mkdocs.yaml`: MkDocs Material, navigation, versioning, and i18n configuration.
 - `translate_docs.py`: Helper script for translating Japanese Markdown into English.
 - `requirements.txt`: Python dependencies for building and publishing the documentation.
 
 Use `docs/ja` as the source language when adding or restructuring user-guide content.
 Keep `README.md` files as local maintainer notes; they are not translation targets.
+
+## Writing Documentation
+
+Follow the [Documentation Guideline](./GUIDELINE.md) when writing or editing pages.
+It covers page structure, Japanese text, links and images, and code blocks.
 
 ## Setup
 
@@ -36,31 +42,6 @@ $ mkdocs serve --livereload
 ```
 
 Then open http://127.0.0.1:8000/ in your browser.
-
-## Translate Japanese to English
-
-The translation helper uses the OpenAI API.
-
-```bash
-$ export OPENAI_API_KEY="your_api_key_here"
-$ python translate_docs.py --help
-```
-
-Translate only changed Japanese Markdown files when updating existing English pages:
-
-Choose a model and one of its supported reasoning levels from the
-[OpenAI models documentation](https://developers.openai.com/api/docs/models),
-then specify them with `--model` and `--reasoning-effort`.
-
-```bash
-$ python translate_docs.py --changed-only --src docs/ja --dst docs/en --base-ref HEAD --model gpt-6-astra--reasoning-effort max --dry-run
-```
-
-Review the generated diff, then run the same command without `--dry-run` to update the files.
-The helper rejects translations that change protected code, links, URLs, HTML, or Markdown structure.
-If an existing English file cannot be aligned safely with its Japanese source, inspect the files first and
-use `--allow-full-fallback` only when replacing the entire English file is intended.
-Deleted Japanese files are reported as warnings so that their English counterparts can be reviewed before removal.
 
 ## Deploy
 

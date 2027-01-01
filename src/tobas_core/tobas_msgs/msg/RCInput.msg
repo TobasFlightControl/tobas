@@ -6,8 +6,9 @@ std_msgs/Header header
 uint8 status
 uint8 STATUS_OK = 0
 uint8 STATUS_FRAME_LOST = 1
-uint8 STATUS_TIMEOUT = 2
-uint8 STATUS_OTHER = 3
+uint8 STATUS_FAILSAFE = 2
+uint8 STATUS_TIMEOUT = 3
+uint8 STATUS_OTHER = 4
 
 float64 roll      # CH1: [-1, 1]
 float64 pitch     # CH2: [-1, 1]

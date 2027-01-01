@@ -9,18 +9,10 @@ find_package(ament_cmake_gen_version_h REQUIRED)
 
 include_directories(include)
 
-add_library(${PROJECT_NAME} INTERFACE)
+tobas_add_interface_library(${PROJECT_NAME})
 ament_generate_version_header(${PROJECT_NAME} HEADER_PATH "${PROJECT_NAME}/version.h" INSTALL_PATH "include")
 
-file(GLOB_RECURSE EXEC_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} examples/*.cpp)
-set(TARGETS_TO_INSTALL "")
-foreach(file_path IN LISTS EXEC_TARGETS)
-  get_filename_component(NAME ${file_path} NAME_WE)
-  add_executable(${NAME} ${file_path})
-  tobas_target_defaults(${NAME})
-  target_link_libraries(${NAME} ${PROJECT_NAME})
-  list(APPEND TARGETS_TO_INSTALL ${NAME})
-endforeach()
+tobas_add_executables(TARGETS_TO_INSTALL SOURCE_GLOBS examples/*.cpp LINK_LIBRARIES ${PROJECT_NAME})
 
 install(
   TARGETS ${PROJECT_NAME}

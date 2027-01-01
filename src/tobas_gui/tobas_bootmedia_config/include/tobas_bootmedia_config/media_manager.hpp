@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <unordered_map>
+
+#include <QString>
 #include <QTimer>
 
 #include <tobas_qt_tools/widgets/combo_box.hpp>
 #include <tobas_qt_tools/widgets/toggle_button.hpp>
-#include <tobas_udev/core.hpp>
 
 #include "./bootmedia.hpp"
 
@@ -37,8 +39,6 @@ private:
   QTimer scan_timer_;
 
   const BootMedia& currentBootMedia() const;
-
-  static std::pair<std::string, std::string> getVendorAndModel(udev_device* _dev);
 
 private Q_SLOTS:
   void onConnectButtonClicked();

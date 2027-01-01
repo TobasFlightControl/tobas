@@ -4,6 +4,7 @@
 #include "tobas_random_axis_tilt_multi_controller/mixer_sqp.hpp"
 
 #include <cassert>
+#include <functional>
 #include <ranges>
 #include <utility>
 
@@ -83,7 +84,7 @@ std::expected<MixerSolution, std::string> SqpMixer::solve(
   }
 
   // Right-hand side of the translational EoM.
-  const kdl::Vector grav_W(0, 0, -st::kGravity);
+  const auto grav_W = kdl::Vector::Z(-st::kGravity);
   const auto eom_trans_right_W = mass * (_tar_acc_w - grav_W) - _ext_force_w;  // [N]
   d_.head<3>() = _cur_rot.inverse(eom_trans_right_W).data;
 
@@ -190,15 +191,15 @@ void SqpMixer::initializeSQP()
 
   sqp_.initialize(
     x0,
-    std::bind(&self::f, this, std::placeholders::_1),
-    std::bind(&self::g, this, std::placeholders::_1),
-    std::bind(&self::h, this, std::placeholders::_1),
-    std::bind(&self::dfdx, this, std::placeholders::_1),
-    std::bind(&self::dgdx, this, std::placeholders::_1),
-    std::bind(&self::dhdx, this, std::placeholders::_1),
-    std::bind(&self::dFdx, this, std::placeholders::_1),
-    std::bind(&self::dGdx, this, std::placeholders::_1),
-    std::bind(&self::dHdx, this, std::placeholders::_1));
+    std::bind_front(&self::f, this),
+    std::bind_front(&self::g, this),
+    std::bind_front(&self::h, this),
+    std::bind_front(&self::dfdx, this),
+    std::bind_front(&self::dgdx, this),
+    std::bind_front(&self::dhdx, this),
+    std::bind_front(&self::dFdx, this),
+    std::bind_front(&self::dGdx, this),
+    std::bind_front(&self::dHdx, this));
 }
 
 double SqpMixer::f(const Eigen::VectorXd& _x)
@@ -338,7 +339,7 @@ const Eigen::MatrixXd& SqpMixer::calc_N(const Eigen::VectorXd& _theta)
 
 const Eigen::Tensor3Xd& SqpMixer::calc_dN_dtheta(const Eigen::VectorXd& _theta)
 {
-  for (const auto& [i, rotor_it] : std::views::enumerate(drone_.prop->rotors)) {
+  for (const auto& [i, rotor_it] : std::views::zip(std::views::iota(0), drone_.prop->rotors)) {
     const auto& rotor = rotor_it.second;
     const auto& elem = tree_.getSegment(rotor->link_name)->second;
 
@@ -351,7 +352,7 @@ const Eigen::Tensor3Xd& SqpMixer::calc_dN_dtheta(const Eigen::VectorXd& _theta)
       const auto& axis_par = cur_seg.joint().axis().data;
       const auto& R_base2gpar = frames_->at(gpar_seg.name()).M.data;
       const Eigen::Vector3d dn_dtheta = R_base2gpar * par_seg.rotGrad(_theta(i)) * axis_par;
-      eigen::setVectorX(dN_dtheta_, dn_dtheta, { 3 * (int)i, (int)i, (int)i });
+      eigen::setVectorX(dN_dtheta_, dn_dtheta, { 3 * i, i, i });
     }
   }
 
@@ -360,7 +361,7 @@ const Eigen::Tensor3Xd& SqpMixer::calc_dN_dtheta(const Eigen::VectorXd& _theta)
 
 const Eigen::Tensor4Xd& SqpMixer::calc_dN_dtheta_2(const Eigen::VectorXd& _theta)
 {
-  for (const auto& [i, rotor_it] : std::views::enumerate(drone_.prop->rotors)) {
+  for (const auto& [i, rotor_it] : std::views::zip(std::views::iota(0), drone_.prop->rotors)) {
     const auto& rotor = rotor_it.second;
     const auto& elem = tree_.getSegment(rotor->link_name)->second;
 
@@ -373,7 +374,7 @@ const Eigen::Tensor4Xd& SqpMixer::calc_dN_dtheta_2(const Eigen::VectorXd& _theta
       const auto& axis_par = cur_seg.joint().axis().data;
       const auto& R_base2gpar = frames_->at(gpar_seg.name()).M.data;
       const Eigen::Vector3d dn_dtheta_2 = R_base2gpar * par_seg.rotGrad2(_theta(i)) * axis_par;
-      eigen::setVectorX(dN_dtheta_2_, dn_dtheta_2, { 3 * (int)i, (int)i, (int)i, (int)i });
+      eigen::setVectorX(dN_dtheta_2_, dn_dtheta_2, { 3 * i, i, i, i });
     }
   }
 

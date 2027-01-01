@@ -20,8 +20,7 @@ public:
   UbxTransportUart& operator=(const UbxTransportUart& _other) = delete;
 
   bool initialize() noexcept override;
-  std::optional<uint8_t> receiveByte() noexcept override;
-  bool send(const uint8_t* _data, size_t _length) noexcept override;
+  ssize_t transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept override;
   Interface interface() const noexcept override;
 
 private:
@@ -30,7 +29,6 @@ private:
 
   const char* device_;
 
-  linux::UARTdev uart_;
-  uint8_t data_;
+  linux::UartDev uart_;
 };
 }  // namespace tobas::ublox

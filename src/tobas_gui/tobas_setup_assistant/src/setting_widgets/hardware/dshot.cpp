@@ -3,6 +3,7 @@
 
 #include "tobas_setup_assistant/setting_tabs/hardware/dshot.hpp"
 
+#include <functional>
 #include <ranges>
 
 #include <QDebug>
@@ -191,7 +192,8 @@ void DShotWidget::addLastChannel()
   connect(
     bidirectional,
     &QPushButton::toggled,
-    std::bind(&self::onBidirectionalButtonToggled, this, bidirectional, std::placeholders::_1));
+    this,
+    std::bind_front(&self::onBidirectionalButtonToggled, this, bidirectional));
   bidirectional->setEnabled(false);  // TODO: Support unidirectional communication.
 
   // Insert table row.

@@ -18,7 +18,7 @@ PwmBattImu::PwmBattImu() : crc_(algo::CRC32Left::CRC_32)
 bool PwmBattImu::initialize(const char* _spi_device)
 {
   // Initialize the SPI device.
-  if (!spi_.initialize(_spi_device, tx_buf_, rx_buf_, 12'000'000)) {
+  if (!spi_.initialize(_spi_device, 12'000'000)) {
     return false;
   }
 
@@ -27,7 +27,7 @@ bool PwmBattImu::initialize(const char* _spi_device)
   setTxCrc();
 
   // Discard the first response.
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return false;
   }
 
@@ -37,7 +37,7 @@ bool PwmBattImu::initialize(const char* _spi_device)
 std::expected<void, std::string> PwmBattImu::transfer()
 {
   // Transfer.
-  if (!spi_.transfer(sizeof(tx_buf_))) {
+  if (!spi_.transfer(tx_buf_, rx_buf_, sizeof(tx_buf_))) {
     return std::unexpected("SPI transfer failed: " + st::strError());
   }
 

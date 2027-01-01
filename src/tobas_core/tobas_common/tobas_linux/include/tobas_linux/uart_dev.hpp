@@ -16,7 +16,7 @@ namespace tobas::linux
  *
  * @see [pySerial](https://github.com/pyserial/pyserial/tree/7aeea35429d15f3eefed10bbb659674638903e3a)
  */
-class UARTdev
+class UartDev
 {
 public:
   enum ParityMode : tcflag_t
@@ -25,8 +25,8 @@ public:
     kEven,
   };
 
-  explicit UARTdev();
-  ~UARTdev();
+  explicit UartDev();
+  ~UartDev();
 
   bool initialize(const char* _uart_dev, bool _block_mode = false);
 
@@ -38,12 +38,19 @@ public:
   bool disableParity();
   bool enableHungupClose();
   bool disableHungupClose();
-  bool setTimeout(cc_t _msec_100);
 
-  /** Set the minimum number of characters that `receive()` waits for. */
-  bool setMinimumChars(uint8_t _num);
+  /**
+   * Set the minimum receive byte count and timeout together.
+   *
+   * @param _minimum_chars Minimum receive byte count (`VMIN`).
+   * @param _msec_100 Timeout in units of 100ms (`VTIME`).
+   */
+  bool setTimeout(uint8_t _minimum_chars, cc_t _msec_100);
 
+  /** Send `_length` bytes. A zero length succeeds without accessing `_data`. */
   bool send(const uint8_t* _data, size_t _length);
+
+  /** Receive `_length` bytes. A zero length succeeds without accessing `_data`. */
   bool receive(uint8_t* _data, size_t _length);
 
   /** Receive 1 byte. */

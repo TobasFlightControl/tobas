@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include <functional>
+
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 
 #include "./definitions.hpp"
 #include "./qos.hpp"
@@ -14,11 +17,9 @@ template <typename MsgType>
 PublisherPtr<MsgType> createPublisher(
   rclcpp::Node::SharedPtr _node,
   const std::string& _topic_name,
-  bool _latch = qos::kDefaultLatch,
-  bool _reliable = qos::kDefaultReliable,
-  size_t _queue_size = qos::kDefaultQueueSize)
+  const rclcpp::QoS& _qos = qos::BestEffortLatestQoS())
 {
-  return _node->create_publisher<MsgType>(_topic_name, qos::QoS(_latch, _reliable, _queue_size));
+  return _node->create_publisher<MsgType>(_topic_name, _qos);
 }
 
 template <typename MsgType, typename Obj>
@@ -27,12 +28,9 @@ SubscriberPtr<MsgType> createSubscriber(
   const std::string& _topic_name,
   void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
   Obj* _obj,
-  bool _latch = qos::kDefaultLatch,
-  bool _reliable = qos::kDefaultReliable,
-  size_t _queue_size = qos::kDefaultQueueSize)
+  const rclcpp::QoS& _qos = qos::BestEffortLatestQoS())
 {
-  return _node->create_subscription<MsgType>(
-    _topic_name, qos::QoS(_latch, _reliable, _queue_size), std::bind(_fp, _obj, std::placeholders::_1));
+  return _node->create_subscription<MsgType>(_topic_name, _qos, std::bind(_fp, _obj, std::placeholders::_1));
 }
 
 template <typename SrvType, typename Obj>

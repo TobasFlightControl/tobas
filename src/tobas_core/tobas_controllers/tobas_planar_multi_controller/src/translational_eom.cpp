@@ -7,7 +7,7 @@
 
 namespace tobas::planar_multicopter
 {
-TranslationalEoM::TranslationalEoM(const kdl::Tree& _tree) : mass_holder_(_tree), grav_W_(0, 0, -st::kGravity)
+TranslationalEoM::TranslationalEoM(const kdl::Tree& _tree) : mass_holder_(_tree)
 {
 }
 
@@ -25,7 +25,8 @@ bool TranslationalEoM::solve(
   double& _pitch_out)
 {
   // Left-hand side of the translational EoM.
-  const auto xyz = mass_holder_.getMass() * (_tar_acc_w - grav_W_) - _ext_force_w;
+  const auto grav_W = kdl::Vector::Z(-st::kGravity);
+  const auto xyz = mass_holder_.getMass() * (_tar_acc_w - grav_W) - _ext_force_w;
   const auto x = xyz.x();
   const auto y = xyz.y();
   const auto z = std::max(xyz.z(), 0.0);  // Thrust cannot be generated vertically downward.

@@ -3,7 +3,12 @@
 
 #pragma once
 
+#include <optional>
+
+#include <QString>
+
 #include "./debug.hpp"
+#include "./model_error.hpp"
 #include "./pose.hpp"
 #include "./sbus.hpp"
 #include "./world/world.hpp"
@@ -17,7 +22,7 @@ class SimulationSettingsWidget : public QWidget
 public:
   explicit SimulationSettingsWidget();
 
-  std::filesystem::path worldPath() const;
+  std::optional<QString> worldPath() const;
 
   double x() const;      // [m]
   double y() const;      // [m]
@@ -26,14 +31,18 @@ public:
   double pitch() const;  // [rad]
   double yaw() const;    // [rad]
 
-  std::filesystem::path sbusDevicePath() const;
+  std::optional<QString> sbusDevicePath() const;
 
   bool userDebug() const;
+
+  double massScaleFactor() const;
+  double thrustScaleFactor() const;
 
 private:
   WorldWidget* world_;
   PoseWidget* pose_;
   SbusWidget* sbus_;
   DebugWidget* debug_;
+  ModelErrorWidget* model_error_;
 };
 }  // namespace tobas::gui::sim

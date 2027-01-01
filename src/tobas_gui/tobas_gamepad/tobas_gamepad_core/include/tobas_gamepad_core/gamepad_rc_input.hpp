@@ -26,7 +26,7 @@ struct GamepadState
   bool sub_mode = false;  ///< Submode toggle.
   bool enable = false;    ///< RC input enable switch.
   bool kill = false;
-  std::array<bool, 8> gpsw = {};  ///< General-purpose switch.
+  std::array<bool, 8> gpsw{};  ///< General-purpose switch.
 };
 
 /** Settings for converting gamepad input to RC input. */
@@ -82,6 +82,6 @@ private:
   GamepadState state_;
   GamepadConfig config_;
   int fd_ = -1;
-  std::unique_ptr<libevdev, LibevdevDeleter> dev_ = {};
+  std::unique_ptr<libevdev, LibevdevDeleter> dev_;
 };
 }  // namespace tobas::gamepad

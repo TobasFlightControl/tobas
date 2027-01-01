@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <functional>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
 #include <rclcpp/node.hpp>
+#include <rclcpp/qos.hpp>
 #include <rclcpp_action/create_server.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 
@@ -24,7 +26,7 @@
   {                                                                                                                    \
     TOBAS_FATAL(__VA_ARGS__);                                                                                          \
     rclcpp::shutdown();                                                                                                \
-    abort();                                                                                                           \
+    ::abort();                                                                                                         \
   }
 
 /** Assertion that also works in release mode. Use it to check operations that should almost never fail. */
@@ -33,7 +35,7 @@
     if (!static_cast<bool>(expr)) {                                                                                    \
       TOBAS_FATAL("Assertion failed: ", __FILE__, ": ", __LINE__);                                                     \
       rclcpp::shutdown();                                                                                              \
-      abort();                                                                                                         \
+      ::abort();                                                                                                       \
     }                                                                                                                  \
   }
 
@@ -71,20 +73,15 @@ public:
   inline std::string name() const;
 
   template <typename MsgType>
-  ros2::PublisherPtr<MsgType> createPublisher(
-    const std::string& _topic_name,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+  ros2::PublisherPtr<MsgType>
+  createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename MsgType, typename Obj>
   ros2::SubscriberPtr<MsgType> createSubscriber(
     const std::string& _topic_name,
     void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
     Obj* _obj,
-    bool _latch = ros2::qos::kDefaultLatch,
-    bool _reliable = ros2::qos::kDefaultReliable,
-    size_t _queue_size = ros2::qos::kDefaultQueueSize);
+    const rclcpp::QoS& _qos = ros2::qos::BestEffortLatestQoS());
 
   template <typename SrvType, typename Obj>
   ros2::ServiceServerPtr<SrvType> createService(
@@ -221,7 +218,7 @@ public:
   std::vector<std::string>
   getStringArrayParam(const std::string& _param_name, const std::vector<std::string>& _default_value) noexcept;
 
-  /** Tobas default node options. */
+  /** Tobas default node options, preserving the caller's intra-process communication setting. */
   static rclcpp::NodeOptions nodeOptions_Default(rclcpp::NodeOptions _options);
 
   /** Node options for nodes with dynamic parameters. */
@@ -292,8 +289,6 @@ private:
   void getDParamCb(
     const tobas_dparam_msgs::srv::GetParams::Request::ConstSharedPtr& _req,
     const tobas_dparam_msgs::srv::GetParams::Response::SharedPtr& _res);
-
-  static void setClockType(rclcpp::NodeOptions& _options);
 };
 
 inline std::string BaseNode::ns() const
@@ -307,11 +302,9 @@ inline std::string BaseNode::name() const
 }
 
 template <typename MsgType>
-ros2::PublisherPtr<MsgType>
-BaseNode::createPublisher(const std::string& _topic_name, bool _latch, bool _reliable, size_t _queue_size)
+ros2::PublisherPtr<MsgType> BaseNode::createPublisher(const std::string& _topic_name, const rclcpp::QoS& _qos)
 {
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
-  return create_publisher<MsgType>(_topic_name, qos);
+  return create_publisher<MsgType>(_topic_name, _qos);
 }
 
 template <typename MsgType, typename Obj>
@@ -319,13 +312,10 @@ ros2::SubscriberPtr<MsgType> BaseNode::createSubscriber(
   const std::string& _topic_name,
   void (Obj::*_fp)(const std::shared_ptr<const MsgType>&),
   Obj* _obj,
-  bool _latch,
-  bool _reliable,
-  size_t _queue_size)
+  const rclcpp::QoS& _qos)
 {
-  const ros2::qos::QoS qos(_latch, _reliable, _queue_size);
   const auto cb = std::bind(_fp, _obj, std::placeholders::_1);
-  return create_subscription<MsgType>(_topic_name, qos, cb);
+  return create_subscription<MsgType>(_topic_name, _qos, cb);
 }
 
 template <typename SrvType, typename Obj>
@@ -359,18 +349,14 @@ ros2::ActionServerPtr<ActType> BaseNode::createAction(
   };
 
   return rclcpp_action::create_server<ActType>(
-    _obj,
-    _action_name,
-    std::bind(_handle_goal, _obj, std::placeholders::_1, std::placeholders::_2),
-    std::bind(_handle_cancel, _obj, std::placeholders::_1),
-    handle_accepted);
+    _obj, _action_name, std::bind_front(_handle_goal, _obj), std::bind_front(_handle_cancel, _obj), handle_accepted);
 }
 
 template <typename RepType, typename DurType, typename Obj>
 ros2::TimerPtr
 BaseNode::createTimer(std::chrono::duration<RepType, DurType> _period, void (Obj::*_fp)(void), Obj* _obj, bool _autostart)
 {
-  const auto timer = create_timer(_period, bind(_fp, _obj));
+  const auto timer = create_timer(_period, std::bind(_fp, _obj));
 
   if (!_autostart) {
     timer->cancel();
@@ -386,7 +372,7 @@ ros2::TimerPtr BaseNode::createWallTimer(
   Obj* _obj,
   bool _autostart)
 {
-  return create_wall_timer(_period, bind(_fp, _obj), nullptr, _autostart);
+  return create_wall_timer(_period, std::bind(_fp, _obj), nullptr, _autostart);
 }
 
 template <typename Obj>
@@ -415,7 +401,7 @@ void BaseNode::addDynamicBoolParam(const std::string& _param_name, void (Obj::*_
         break;
       }
     }
-    TOBAS_INFO("Boolean parameter '", _param_name, "' has been updated to ", value, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -464,7 +450,7 @@ void BaseNode::addDynamicIntParam(
         break;
       }
     }
-    TOBAS_INFO("Integer parameter '", _param_name, "' has been updated to ", value, _prefix, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, _prefix, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -513,7 +499,7 @@ void BaseNode::addDynamicDoubleParam(
         break;
       }
     }
-    TOBAS_INFO("Double parameter '", _param_name, "' has been updated to ", value, _prefix, ".");
+    TOBAS_INFO("'", _param_name, "' has been updated to ", value, _prefix, ".");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);
@@ -549,7 +535,7 @@ void BaseNode::addDynamicStringParam(
         break;
       }
     }
-    TOBAS_INFO("String parameter '", _param_name, "' has been updated to '", value, "'.");
+    TOBAS_INFO("'", _param_name, "' has been updated to '", value, "'.");
   };
   const auto cb_handle = dparam_sub_.add_parameter_callback(_param_name, cb);
   dparam_handles_.push_back(cb_handle);

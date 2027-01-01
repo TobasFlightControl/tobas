@@ -10,7 +10,6 @@
 #include <string>
 
 #include <tobas_algorithm/crc.hpp>
-#include <tobas_dshot/command.hpp>
 #include <tobas_linux/spi_dev.hpp>
 
 namespace tobas::t2
@@ -60,9 +59,9 @@ public:
   void printCurrentStates() noexcept;
 
 private:
-  linux::SPIdev spi_;
-  uint32_t tx_buf_[kChannelSize + 1] = {};
-  uint32_t rx_buf_[kChannelSize + 1] = {};
+  linux::SpiDev spi_;
+  uint32_t tx_buf_[kChannelSize + 1]{};
+  uint32_t rx_buf_[kChannelSize + 1];
 
   std::array<uint16_t, kChannelSize> half_num_poles_;
 

@@ -19,34 +19,23 @@ foreach(dependency IN ITEMS ${AMENT_DEPENDENCIES})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-include_directories(include)
-
-file(GLOB_RECURSE LIB_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} src/*.cpp)
-add_library(${PROJECT_NAME} STATIC ${LIB_TARGETS})
-tobas_target_defaults(${PROJECT_NAME})
-target_link_libraries(
+tobas_add_shared_library(
   ${PROJECT_NAME}
-  tobas_geographic::tobas_geographic
-  tobas_trajectory_generation::tobas_trajectory_generation
-  tobas_node::tobas_node
-  tobas_msgs_adapter::tobas_msgs_adapter
-  tobas_command_msgs_adapter::tobas_command_msgs_adapter
-  tobas_mission_items::tobas_mission_items
-  tobas_mission_msgs::tobas_mission_msgs
+  SOURCE_GLOBS nodes/*.cpp
+  LINK_LIBRARIES
+    tobas_geographic::tobas_geographic
+    tobas_trajectory_generation::tobas_trajectory_generation
+    tobas_node::tobas_node
+    tobas_msgs_adapter::tobas_msgs_adapter
+    tobas_command_msgs_adapter::tobas_command_msgs_adapter
+    tobas_mission_items::tobas_mission_items
+    tobas_mission_msgs::tobas_mission_msgs
 )
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::mission::MulticopterMissionExecutorNode" EXECUTABLE mission_executor
-)
-tobas_target_defaults(mission_executor)
+tobas_register_nodes(${PROJECT_NAME} "tobas::mission::MulticopterMissionExecutorNode=mission_executor")
 
 install(
-  TARGETS ${PROJECT_NAME}_node
+  TARGETS ${PROJECT_NAME}
   EXPORT ${PROJECT_NAME}
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib

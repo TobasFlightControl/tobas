@@ -8,23 +8,25 @@
 #include <string>
 #include <vector>
 
+#include <QString>
+
 namespace tobas::gui::bm
 {
 struct Network
 {
-  std::string name;       ///< e.g. wlan0, eth0
+  QString name;           ///< e.g. wlan0, eth0
   bool automatic = true;  ///< If true, DHCP is used.
 
   /** Fixed IP address configuration */
   struct Manual
   {
-    uint32_t address = {};      ///< e.g. 192.168.3.5
-    uint8_t prefix = {};        ///< e.g. /24
-    uint32_t gateway = {};      ///< e.g. 192.168.3.1
+    uint32_t address{};         ///< e.g. 192.168.3.5
+    uint8_t prefix{};           ///< e.g. /24
+    uint32_t gateway{};         ///< e.g. 192.168.3.1
     std::vector<uint32_t> dns;  ///< e.g. 192.168.3.1, 1.1.1.1
   } manual;
 };
 
-std::expected<Network, std::string> loadNetwork(const std::string& _path);
-bool saveNetwork(const std::string& _path, const Network& _network);
+std::expected<Network, std::string> loadNetwork(const QString& _path);
+bool saveNetwork(const QString& _path, const Network& _network);
 }  // namespace tobas::gui::bm

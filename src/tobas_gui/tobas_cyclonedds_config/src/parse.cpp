@@ -37,20 +37,22 @@ std::expected<Data, std::string> parseFromText(const std::string& _text)
 
   const auto e_domain = e_root->FirstChildElement(elem::kDomain);
   if (e_domain) {
+    data.domain_id = xml::getAttribute<int>(e_domain, attr::kDomainId);
+
     const auto e_general = e_domain->FirstChildElement(elem::kGeneral);
     if (e_general) {
       const auto e_ifaces = e_general->FirstChildElement(elem::kInterfaces);
       if (e_ifaces) {
         for (auto e_nic = e_ifaces->FirstChildElement(elem::kNetworkIface); e_nic;
              e_nic = e_nic->NextSiblingElement(elem::kNetworkIface)) {
-          const auto name = e_nic->Attribute(attr::kName);
+          const auto name = e_nic->Attribute(attr::kNicName);
           if (!name) {
             continue;
           }
           tobas::cyclonedds::NetworkInterface nic;
           nic.name = name;
-          nic.priority = xml::getAttribute<int>(e_nic, attr::kPriority);
-          nic.multicast = xml::getAttribute<bool>(e_nic, attr::kMulticast);
+          nic.priority = xml::getAttribute<int>(e_nic, attr::kNicPriority);
+          nic.multicast = xml::getAttribute<bool>(e_nic, attr::kNicMulticast);
           data.interfaces.push_back(nic);
         }
       }
@@ -58,45 +60,6 @@ std::expected<Data, std::string> parseFromText(const std::string& _text)
       const auto e_redundant_networking = e_general->FirstChildElement(elem::kRedundantNetworking);
       if (e_redundant_networking) {
         data.redundant_networking = textToBool(e_redundant_networking->GetText());
-      }
-    }
-
-    const auto e_shared_memory = e_domain->FirstChildElement(elem::kSharedMemory);
-    if (e_shared_memory) {
-      const auto e_enable = e_shared_memory->FirstChildElement(elem::kEnable);
-      if (e_enable) {
-        data.shared_memory.enable = textToBool(e_enable->GetText());
-      }
-      const auto log_level = e_shared_memory->FirstChildElement(elem::kLogLevel);
-      if (log_level) {
-        const auto log_level_text = log_level->GetText();
-        if (!log_level_text) {
-          return std::unexpected("Shared memory log level is empty.");
-        }
-        if (std::strcmp(log_level_text, "verbose") == 0) {
-          data.shared_memory.log_level = SharedMemory::kVerbose;
-        }
-        else if (std::strcmp(log_level_text, "debug") == 0) {
-          data.shared_memory.log_level = SharedMemory::kDebug;
-        }
-        else if (std::strcmp(log_level_text, "info") == 0) {
-          data.shared_memory.log_level = SharedMemory::kInfo;
-        }
-        else if (std::strcmp(log_level_text, "warn") == 0) {
-          data.shared_memory.log_level = SharedMemory::kWarn;
-        }
-        else if (std::strcmp(log_level_text, "error") == 0) {
-          data.shared_memory.log_level = SharedMemory::kError;
-        }
-        else if (std::strcmp(log_level_text, "fatal") == 0) {
-          data.shared_memory.log_level = SharedMemory::kFatal;
-        }
-        else if (std::strcmp(log_level_text, "off") == 0) {
-          data.shared_memory.log_level = SharedMemory::kOff;
-        }
-        else {
-          return std::unexpected(std::format("Invalid shared memory log level: {}", log_level_text));
-        }
       }
     }
   }

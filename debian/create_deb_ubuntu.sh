@@ -5,15 +5,15 @@ set -e
 # Set paths.
 pardir=$(realpath "$(dirname "$0")")
 ubuntu_workspace=${pardir}/ubuntu
-tmp_build_dir=${ROS2_WORKSPACE}/tmp # Temporal build directory
+tmp_workspace=/tmp/colcon_ws
 install_base=${ubuntu_workspace}/opt/ros/lyrical
-build_base=${tmp_build_dir}/build
+build_base=${tmp_workspace}/build
 
 # Navigate to the colcon workspace.
 cd "${ROS2_WORKSPACE}"
 
 # Set log path.
-export COLCON_LOG_PATH=${tmp_build_dir}/log
+export COLCON_LOG_PATH=${tmp_workspace}/log
 
 # Build in the temporal build directory.
 colcon build \
@@ -34,7 +34,7 @@ find "${install_base}" -mindepth 1 -maxdepth 1 \
   -exec rm -rf -- {} +
 
 # Create deb package.
-fakeroot dpkg-deb --build "${ubuntu_workspace}" "${pardir}"
+dpkg-deb --root-owner-group --build "${ubuntu_workspace}" "${pardir}"
 
 # Remove generated objects.
-rm -rf "${tmp_build_dir}" "${ubuntu_workspace}"/opt/ros/lyrical
+rm -rf "${tmp_workspace}" "${ubuntu_workspace}"/opt/ros/lyrical

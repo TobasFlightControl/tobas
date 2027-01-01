@@ -19,23 +19,23 @@ namespace tobas::linux
 {
 bool lockMemory()
 {
-  if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
+  if (::mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
     std::cerr << "mlockall failed: " << st::strError() << '\n';
     return false;
   }
 
   // Turn off malloc trimming.
-  if (mallopt(M_TRIM_THRESHOLD, -1) == 0) {
+  if (::mallopt(M_TRIM_THRESHOLD, -1) == 0) {
     std::cerr << "mallopt for trim threshold failed: " << st::strError() << '\n';
-    munlockall();
+    ::munlockall();
     return false;
   }
 
   // Turn off mmap usage.
-  if (mallopt(M_MMAP_MAX, 0) == 0) {
+  if (::mallopt(M_MMAP_MAX, 0) == 0) {
     std::cerr << "mallopt for mmap failed: " << st::strError() << '\n';
-    mallopt(M_TRIM_THRESHOLD, 1 << 17);
-    munlockall();
+    ::mallopt(M_TRIM_THRESHOLD, 1 << 17);
+    ::munlockall();
     return false;
   }
 
@@ -49,8 +49,8 @@ bool lockAndPrefaultDynamic()
   }
 
   struct rusage usage;
-  size_t page_size = sysconf(_SC_PAGESIZE);
-  getrusage(RUSAGE_SELF, &usage);
+  size_t page_size = ::sysconf(_SC_PAGESIZE);
+  ::getrusage(RUSAGE_SELF, &usage);
   std::vector<char*> prefaulters;
   size_t prev_minflts = usage.ru_minflt;
   size_t prev_majflts = usage.ru_majflt;
@@ -71,13 +71,13 @@ bool lockAndPrefaultDynamic()
         delete[] prefaulter;
       }
 
-      mallopt(M_TRIM_THRESHOLD, 1 << 17);
-      mallopt(M_MMAP_MAX, 1 << 16);
-      munlockall();
+      ::mallopt(M_TRIM_THRESHOLD, 1 << 17);
+      ::mallopt(M_MMAP_MAX, 1 << 16);
+      ::munlockall();
       return false;
     }
     prefaulters.push_back(ptr);
-    getrusage(RUSAGE_SELF, &usage);
+    ::getrusage(RUSAGE_SELF, &usage);
     size_t current_minflt = usage.ru_minflt;
     size_t current_majflt = usage.ru_majflt;
     encountered_minflts = current_minflt - prev_minflts;
@@ -100,8 +100,8 @@ bool lockAndPrefaultDynamic(size_t _process_max_dynamic_memory)
   }
 
   void* buf = nullptr;
-  const auto pg_sz = sysconf(_SC_PAGESIZE);
-  if (posix_memalign(&buf, pg_sz, _process_max_dynamic_memory) != 0) {
+  const auto pg_sz = ::sysconf(_SC_PAGESIZE);
+  if (::posix_memalign(&buf, pg_sz, _process_max_dynamic_memory) != 0) {
     std::cerr << "proc rt init mem aligning failed: " << st::strError() << '\n';
     return false;
   }

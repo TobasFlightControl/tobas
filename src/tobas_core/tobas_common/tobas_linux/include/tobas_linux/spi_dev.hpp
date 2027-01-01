@@ -9,17 +9,22 @@
 
 namespace tobas::linux
 {
-class SPIdev
+class SpiDev
 {
 public:
-  explicit SPIdev() noexcept;
-  ~SPIdev() noexcept;
+  explicit SpiDev() noexcept;
 
-  bool
-  initialize(const char* _spi_dev, void* _tx_buf, void* _rx_buf, uint32_t _speed_hz, uint8_t _bits_per_word = 8) noexcept;
+  SpiDev(SpiDev&& _other) = delete;
+  SpiDev& operator=(SpiDev&& _other) = delete;
+  SpiDev(const SpiDev& _other) = delete;
+  SpiDev& operator=(const SpiDev& _other) = delete;
 
-  /** Transmit and receive the number of bytes specified by the argument. */
-  bool transfer(uint32_t _length) noexcept;
+  ~SpiDev() noexcept;
+
+  bool initialize(const char* _spi_dev, uint32_t _speed_hz, uint8_t _bits_per_word = 8) noexcept;
+
+  /** Transmit and receive using the specified buffers for this transfer. */
+  bool transfer(const void* _tx_buf, void* _rx_buf, uint32_t _length) noexcept;
 
 private:
   spi_ioc_transfer spi_transfer_;

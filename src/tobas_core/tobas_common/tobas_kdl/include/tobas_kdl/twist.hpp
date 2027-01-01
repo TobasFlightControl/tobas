@@ -36,7 +36,6 @@
 #include <tobas_eigen_tools/typedef.hpp>
 
 #include "./accel.hpp"
-#include "./wrench.hpp"
 
 namespace tobas::kdl
 {

@@ -7,7 +7,7 @@
 #include <tobas_math/core.hpp>
 #include <tobas_node/node.hpp>
 
-#include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
+#include <tobas_msgs_adapter/odometry.hpp>
 #include <tobas_msgs_adapter/rc_input.hpp>
 
 namespace tobas::rc
@@ -84,8 +84,8 @@ inline double BaseController::expoRemapDead(double _x, double _exp, double _lb, 
 
 inline double BaseController::expo(double _x, double _exp)
 {
-  assert(std::abs(_x) < 1.0);
-  assert(std::abs(_exp) < 1.0);
+  assert(std::abs(_x) <= 1.0);
+  assert(std::abs(_exp) <= 1.0);
   return (1.0 + _exp) * _x - _exp * math::sign(_x) * math::sqr(_x);
 }
 }  // namespace tobas::rc

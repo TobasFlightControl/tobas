@@ -4,7 +4,6 @@
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/ice/propulsion_units/aerodynamics.hpp"
 
 #include <QVBoxLayout>
-
 #include <eigen3/Eigen/SVD>
 
 #include <tobas_eigen_tools/core.hpp>
@@ -13,7 +12,6 @@
 #include <tobas_std_tools/unit_conversions.hpp>
 #include <tobas_yaml_tools/convert/eigen.hpp>
 
-#include "tobas_setup_assistant/setting_tabs/propulsion_system/constants.hpp"
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/ice/propulsion_units/blade_theory.hpp"
 
 namespace tobas::gui::sa::propulsion::ice
@@ -27,8 +25,7 @@ AerodynamicsWidget::AerodynamicsWidget(const PropellerWidget* _propeller) : prop
 {
   setWidgetResizable(false);
 
-  data_ = new ParamGetterWidget_DoubleTable(
-    kDataLabel, "Select Test Data", { "RPM", "Pitch [deg]", "Thrust [N]", "Torque [Nm]" });
+  data_ = new DoubleMatrixEdit(kDataLabel, "Select Test Data", { "RPM", "Pitch [deg]", "Thrust [N]", "Torque [Nm]" });
   data_->setToolTip(
     "Single-propeller test measurements: "
     "rotational speed in rpm, variable-pitch angle in degrees, thrust in newtons, and torque in newton-meters. "
@@ -40,7 +37,7 @@ AerodynamicsWidget::AerodynamicsWidget(const PropellerWidget* _propeller) : prop
 
   // Layout
   const auto rows = new QVBoxLayout(this);
-  rows->addWidget(data_);
+  rows->addWidget(data_, 1);
 }
 
 void AerodynamicsWidget::setToDefaults()

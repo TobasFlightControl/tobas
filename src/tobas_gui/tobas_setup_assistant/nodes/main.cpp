@@ -25,7 +25,7 @@ int main(int _argc, char* _argv[])
   }
 
   // Colorize console output.
-  qInstallMessageHandler(tobas::qt::colorMessageHandler);
+  ::qInstallMessageHandler(tobas::qt::colorMessageHandler);
 
   // Start the node.
   tobas::ros2::AsyncNodeManager node_manager(_argc, _argv, tobas::gui::sa::kPackageName);
@@ -41,7 +41,7 @@ int main(int _argc, char* _argv[])
   main.show();
 
   // Exit immediately on Ctrl+C.
-  signal(SIGINT, [](int) { QApplication::quit(); });
+  ::signal(SIGINT, [](int) { QApplication::quit(); });
 
   // Shut down all nodes when the application exits.
   const auto result = qapp.exec();

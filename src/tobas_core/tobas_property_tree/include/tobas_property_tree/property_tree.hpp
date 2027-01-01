@@ -20,6 +20,9 @@ public:
   std::expected<void, std::string> initialize(const std::filesystem::path& _file_path);
   std::expected<void, std::string> save();
 
+  /** Remove a top-level key and return whether it was present. */
+  bool erase(const std::string& _key);
+
   template <typename T>
   bool get(const std::string& _key, T& _dst) const;
   template <typename T>

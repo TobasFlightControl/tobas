@@ -3,15 +3,18 @@
 
 #include "tobas_sbus_driver/sbus.hpp"
 
+#include <cstdint>
+#include <functional>
+#include <iomanip>
 #include <iostream>
 
 #include <boost/multiprecision/cpp_int.hpp>
 
 #include <tobas_std_tools/console.hpp>
 
-#define HEX_STREAM(c) "0x" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << (int)c << std::dec
-
-using namespace boost::multiprecision;
+/** Format a byte as an uppercase hexadecimal stream expression. */
+#define HEX_STREAM(_byte)                                                                                              \
+  "0x" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(_byte) << std::dec
 
 namespace tobas
 {
@@ -59,7 +62,12 @@ bool SBUS::initialize(const char* _device)
     return false;
   }
 
-  if (!uart_.enableParity(linux::UARTdev::kEven)) {
+  if (!uart_.enableParity(linux::UartDev::kEven)) {
+    return false;
+  }
+
+  // Bound each read so the receive thread can observe stop requests even without input.
+  if (!uart_.setTimeout(0, 1)) {  // 100ms
     return false;
   }
 
@@ -68,7 +76,7 @@ bool SBUS::initialize(const char* _device)
 
 void SBUS::start()
 {
-  read_thread_ = std::jthread(std::bind(&SBUS::readThreadFunc, this, std::placeholders::_1));
+  read_thread_ = std::jthread(std::bind_front(&SBUS::readThreadFunc, this));
 }
 
 void SBUS::stop()
@@ -78,7 +86,9 @@ void SBUS::stop()
 
 void SBUS::spin()
 {
-  read_thread_.join();
+  if (read_thread_.joinable()) {
+    read_thread_.join();
+  }
 }
 
 void SBUS::readThreadFunc(std::stop_token _st)
@@ -87,14 +97,24 @@ void SBUS::readThreadFunc(std::stop_token _st)
 
   uint8_t start_byte, end_byte, flags;
   std::array<uint8_t, kDataSize> data;
-  uint256_t bits;
+  boost::multiprecision::uint256_t bits;
+
+  const auto receive_byte = [this, &_st](uint8_t& _byte)
+  {
+    while (!_st.stop_requested()) {
+      if (uart_.receive(&_byte, 1)) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   // Receive one byte at a time instead of in bulk.
   // The inverter or the Linux UART device may split the data unexpectedly.
-  while (!_st.stop_requested()) {
+  while (true) {
     // Start byte
-    if (!uart_.receive(&start_byte, 1)) {
-      continue;
+    if (!receive_byte(start_byte)) {
+      return;
     }
     PRINT_DEBUG("Start byte: " << HEX_STREAM(start_byte));
     if (start_byte != 0x0F) {
@@ -103,21 +123,21 @@ void SBUS::readThreadFunc(std::stop_token _st)
 
     // Data
     for (size_t i = 0; i < kDataSize; ++i) {
-      if (!uart_.receive(&data[i], 1)) {
-        continue;
+      if (!receive_byte(data[i])) {
+        return;
       }
       PRINT_DEBUG("Data byte " << i + 1 << ": " << HEX_STREAM(data[i]));
     }
 
     // Flags
-    if (!uart_.receive(&flags, 1)) {
-      continue;
+    if (!receive_byte(flags)) {
+      return;
     }
     PRINT_DEBUG("Flags byte: " << HEX_STREAM(flags));
 
     // End byte
-    if (!uart_.receive(&end_byte, 1)) {
-      continue;
+    if (!receive_byte(end_byte)) {
+      return;
     }
     PRINT_DEBUG("End byte: " << HEX_STREAM(end_byte));
     if (!isEndByte(end_byte)) {
@@ -128,7 +148,7 @@ void SBUS::readThreadFunc(std::stop_token _st)
     // Decode data.
     bits = 0;
     for (size_t idx = 0; idx < kDataSize; ++idx) {
-      bits |= (static_cast<uint256_t>(data[idx]) << (8 * idx));
+      bits |= (static_cast<boost::multiprecision::uint256_t>(data[idx]) << (8 * idx));
     }
     for (size_t ch = 0; ch < kChannelSize; ++ch) {
       constexpr size_t kChannelBits = 11;

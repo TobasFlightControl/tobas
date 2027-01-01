@@ -25,7 +25,7 @@ UbxTransportUart::UbxTransportUart(const char* _device) : device_(_device)
 
 bool UbxTransportUart::initialize() noexcept
 {
-  if (!uart_.initialize(device_, true)) {
+  if (!uart_.initialize(device_, false)) {
     return false;
   }
 
@@ -44,15 +44,35 @@ bool UbxTransportUart::initialize() noexcept
   return configureBaudRate();
 }
 
+ssize_t UbxTransportUart::transfer(const uint8_t* _tx_data, uint8_t* _rx_data, size_t _length) noexcept
+{
+  // Send the provided data, or skip transmission when polling.
+  if (_tx_data && !uart_.send(_tx_data, _length)) {
+    return -1;
+  }
+
+  // Read up to `_length` available bytes without waiting for more data.
+  size_t received = 0;
+  while (received < _length) {
+    const auto byte = uart_.receiveByte();
+    if (!byte) {
+      break;
+    }
+    _rx_data[received++] = *byte;
+  }
+
+  return static_cast<ssize_t>(received);
+}
+
+UbxTransport::Interface UbxTransportUart::interface() const noexcept
+{
+  return Interface::UART;
+}
+
 bool UbxTransportUart::configureBaudRate() noexcept
 {
   // Start by checking the target baudrate.
   if (!uart_.setBaudRate(kTargetBaudRate)) {
-    return false;
-  }
-
-  // Allow UART reads to time out during baudrate detection.
-  if (!uart_.setTimeout(1) || !uart_.setMinimumChars(0)) {
     return false;
   }
 
@@ -81,8 +101,7 @@ bool UbxTransportUart::configureBaudRate() noexcept
     }
   }
 
-  // Restore blocking reception for normal operation.
-  return uart_.setTimeout(0) && uart_.setMinimumChars(1);
+  return true;
 }
 
 bool UbxTransportUart::checkBaudRate(uint32_t _baud_rate) noexcept
@@ -116,9 +135,8 @@ bool UbxTransportUart::checkBaudRate(uint32_t _baud_rate) noexcept
 
   while (Clock::now() < deadline) {
     const auto byte = uart_.receiveByte();
-
-    // Continue checking when a UART read times out.
     if (!byte) {
+      std::this_thread::sleep_for(1ms);
       continue;
     }
 
@@ -145,20 +163,5 @@ bool UbxTransportUart::checkBaudRate(uint32_t _baud_rate) noexcept
   }
 
   return false;
-}
-
-std::optional<uint8_t> UbxTransportUart::receiveByte() noexcept
-{
-  return uart_.receiveByte();
-}
-
-bool UbxTransportUart::send(const uint8_t* _data, size_t _length) noexcept
-{
-  return uart_.send(_data, _length);
-}
-
-UbxTransport::Interface UbxTransportUart::interface() const noexcept
-{
-  return Interface::UART;
 }
 }  // namespace tobas::ublox

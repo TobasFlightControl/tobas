@@ -29,8 +29,8 @@ RosbagRecorderNode::RosbagRecorderNode(const rclcpp::NodeOptions& _options)
   // Establish topic connections before recording starts because even local topic communication can introduce latency.
   // Template-heavy methods are split for separate compilation to reduce build-time memory usage.
   registerModelSubscribers();
-  registerStateSubscribers();
   registerSensorSubscribers();
+  registerStateSubscribers();
   registerCommandSubscribers();
   registerDebugSubscribers();
 
@@ -50,7 +50,7 @@ size_t RosbagRecorderNode::getDiskAvailableSize() const noexcept
     return info.available;
   }
   catch (...) {
-    TOBAS_ERROR("Failed to get the space information: ", rosbag_dir_);
+    TOBAS_ERROR("Failed to get the space information: ", rosbag_dir_.string());
     return 0;
   }
 }

@@ -1,5 +1,13 @@
 #!/bin/bash
 
+# Compile all Tobas overlays regardless of the board used to prepare the image.
+for dts in /boot/firmware/overlays/tobas-*.dts; do
+  [[ -f "$dts" ]] || continue
+  dtbo="${dts%.dts}.dtbo"
+  sudo dtc -@ -I dts -O dtb -o "$dtbo.new" "$dts" || exit 1
+  sudo mv -f "$dtbo.new" "$dtbo" || exit 1
+done
+
 # Apply standard sudoers permissions to the pi user's passwordless sudo rule.
 sudo chmod 440 /etc/sudoers.d/010_pi-nopasswd
 

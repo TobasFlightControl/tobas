@@ -5,10 +5,10 @@
 
 #include <utility>
 
-#include <QCloseEvent>
 #include <QDebug>
 #include <QHBoxLayout>
 #include <QProcessEnvironment>
+#include <QStringList>
 #include <QVBoxLayout>
 
 #include <tobas_constants/path.hpp>
@@ -131,6 +131,8 @@ std::map<QString, QString> SimulationWidget::makeGazeboLaunchArguments() const
 {
   std::map<QString, QString> args{
     { "user_debug", qt::boolToText(sim_settings_->userDebug()) },
+    { "mass_scale_factor", QString::number(sim_settings_->massScaleFactor()) },
+    { "thrust_scale_factor", QString::number(sim_settings_->thrustScaleFactor()) },
     { "id", "id" + QString::number(kDroneId) },
     { "x", QString::number(sim_settings_->x()) },
     { "y", QString::number(sim_settings_->y()) },
@@ -140,14 +142,12 @@ std::map<QString, QString> SimulationWidget::makeGazeboLaunchArguments() const
     { "yaw", QString::number(sim_settings_->yaw()) },
   };
 
-  const auto world_path = sim_settings_->worldPath();
-  if (!world_path.empty()) {
-    args["world_path"] = QString::fromStdString(world_path);
+  if (const auto world_path = sim_settings_->worldPath()) {
+    args["world_path"] = *world_path;
   }
 
-  const auto sbus_device = sim_settings_->sbusDevicePath();
-  if (!sbus_device.empty()) {
-    args["sbus_device"] = QString::fromStdString(sbus_device);
+  if (const auto sbus_device = sim_settings_->sbusDevicePath()) {
+    args["sbus_device"] = *sbus_device;
   }
 
   return args;
@@ -158,9 +158,16 @@ void SimulationWidget::launchSimulation()
   TOBAS_CHECK(!launch_proc_);
   TOBAS_CHECK(state_ == kIdle);
 
-  const auto pkg_name = proj_paths_.cfgPkgName();
-  constexpr char kLaunchFileName[] = "gazebo.launch.xml";
-  QStringList command = { "launch", pkg_name, kLaunchFileName };
+  // Source the freshly built workspace only in the simulation process.
+  // Pass paths and launch arguments as positional parameters so the shell never interprets them as commands.
+  const auto setup_path = qt::expandUser(kColconWSPathHome) + "/install/local_setup.bash";
+  QStringList command = { "-c",
+                          R"(source "$1" && shift && exec ros2 "$@")",
+                          "bash",
+                          setup_path,
+                          "launch",
+                          proj_paths_.cfgPkgName(),
+                          "gazebo.launch.xml" };
 
   const auto args = makeGazeboLaunchArguments();
   for (const auto& [arg_name, arg_value] : args) {
@@ -169,9 +176,11 @@ void SimulationWidget::launchSimulation()
 
   launch_proc_ = new SimulationProcess(this);
 
-  // Use the Tobas communication domain while preserving the inherited environment.
+  // Use the vehicle domain and prevent Gazebo from inheriting the last FC's interface and peer address.
   auto environment = QProcessEnvironment::systemEnvironment();
   environment.insert("ROS_DOMAIN_ID", QString::number(comm::kDomainId));
+  environment.remove("ROS_STATIC_PEERS");
+  environment.remove("CYCLONEDDS_URI");
   launch_proc_->setProcessEnvironment(environment);
 
   // Forward child process output to the caller.
@@ -181,12 +190,12 @@ void SimulationWidget::launchSimulation()
   connect(launch_proc_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &self::onLaunchProcessFinished);
   connect(launch_proc_, &QProcess::errorOccurred, this, &self::onLaunchProcessErrorOccurred);
 
-  // Start the simulation with the configured launch arguments.
-  launch_proc_->start("ros2", command);
+  // Bash sources the workspace, then exec replaces Bash with ros2 launch so QProcess tracks the launcher directly.
+  launch_proc_->start("/bin/bash", command);
 
   state_ = kStarting;
 
-  qInfo().nospace() << kLaunchFileName << " has been started with PID " << launch_proc_->processId() << ".";
+  qInfo().nospace() << "Simulation has been started with PID " << launch_proc_->processId() << ".";
 }
 
 void SimulationWidget::terminateLaunchProcess()

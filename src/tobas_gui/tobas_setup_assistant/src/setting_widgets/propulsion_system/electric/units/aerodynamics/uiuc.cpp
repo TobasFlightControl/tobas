@@ -9,7 +9,6 @@
 #include <tobas_qt_tools/message.hpp>
 #include <tobas_yaml_tools/convert/eigen.hpp>
 
-#include "tobas_setup_assistant/setting_tabs/propulsion_system/constants.hpp"
 #include "tobas_setup_assistant/setting_tabs/propulsion_system/electric/propulsion_units/aerodynamics/util.hpp"
 
 namespace tobas::gui::sa::propulsion::electric
@@ -21,8 +20,7 @@ constexpr char kDataLabel[] = "Static Test Data";
 
 AerodynamicsWidget_UIUC::AerodynamicsWidget_UIUC(const PropellerWidget* _propeller) : propeller_(_propeller)
 {
-  data_ =
-    new ParamGetterWidget_DoubleTable(kDataLabel, "Select UIUC Data", { kRpmColName, kUiucCtColName, kUiucCpColName });
+  data_ = new DoubleMatrixEdit(kDataLabel, "Select UIUC Data", { kRpmColName, kUiucCtColName, kUiucCpColName });
   data_->setToolTip(
     "Static propeller measurements: rotational speed in rpm, thrust coefficient CT, and power coefficient CP. "
     "Use data for the selected propeller geometry.");
@@ -31,11 +29,6 @@ AerodynamicsWidget_UIUC::AerodynamicsWidget_UIUC(const PropellerWidget* _propell
 
   const auto rows = new QVBoxLayout(this);
   rows->addWidget(data_);
-}
-
-void AerodynamicsWidget_UIUC::setToDefaults()
-{
-  data_->clearData();
 }
 
 const char* AerodynamicsWidget_UIUC::name() const
@@ -49,6 +42,11 @@ const char* AerodynamicsWidget_UIUC::description() const
          "<a href='https://m-selig.ae.illinois.edu/props/propDB.html'>UIUC Propeller Data Site</a>, "
          "use its static thrust and power coefficient data to estimate the aerodynamic constants. "
          "The propeller diameter is taken from the Propeller tab.";
+}
+
+void AerodynamicsWidget_UIUC::setToDefaults()
+{
+  data_->clearData();
 }
 
 bool AerodynamicsWidget_UIUC::isValid()

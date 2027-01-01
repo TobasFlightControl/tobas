@@ -9,6 +9,7 @@
 #include <tobas_constants/time.hpp>
 #include <tobas_kdl/tree_mass_holder.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/universal_constants.hpp>
 #include <tobas_tools/command_priority_handler.hpp>
@@ -162,7 +163,7 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   : super(node::kController, nodeOptions_DParam(_options))
   , mass_holder_(tree_)
   , js_converter_(tree_)
-  , trans_eom_(tree_)
+  , trans_eom_(drone_, tree_)
   , mixer_(drone_, tree_)
 {
   // Get static parameters.
@@ -193,13 +194,13 @@ ControllerNode::ControllerNode(const rclcpp::NodeOptions& _options)
   feedback_pub_ = createPublisher<tobas_debug_msgs::MulticopterControllerFeedback>(topic::kMRCtrlFeedback);
 
   // Register subscribers.
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
-  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
+  tree_sub_ = createSubscriber(topic::kKdlTree, &self::treeCb, this, ros2::qos::LatchedStateQoS());
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   if (do_dist_comp_trans_ || do_dist_comp_rot_) {
     dist_force_sub_ = createSubscriber(topic::kDisturbanceForce, &self::disturbanceForceCb, this);
   }
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
   rotor_liveliness_sub_ = createSubscriber(topic::kRotorLiv, &self::rotorLivelinessCb, this);
   pos_cmd_sub_ = createSubscriber(topic::kPosVelAccPitchYawCmd, &self::positionCommandCb, this);
@@ -379,8 +380,8 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
   // reduce the controller natural frequency as thrust decreases.
   const auto tar_thrust = std::hypot(ux_, uz_);
   const auto thrust_thresh = mass_holder_.getMass() * st::kGravity * throttle_gain_thresh_;
-  const auto land_suspect = (tar_thrust < thrust_thresh);
-  const auto gain_throt = land_suspect ? tar_thrust / thrust_thresh : 1.0;
+  const auto low_thrust = (tar_thrust < thrust_thresh);
+  const auto gain_throt = low_thrust ? tar_thrust / thrust_thresh : 1.0;
 
   // Position controller.
   if (pos_cmd_) {
@@ -406,7 +407,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto ed = pos_cmd_->vel - cur_rot * cur_vel_B;
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       assert(trans_ctrl_.hor_ki > 0.0);
       assert(trans_ctrl_.ver_ki > 0.0);
       const auto hor_max_ei = trans_ctrl_.hor_max_i_acc / trans_ctrl_.hor_ki;
@@ -437,10 +438,7 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
 
     // Compute thrust and target attitude.
     const auto& dist_force_W = do_dist_comp_trans_ ? dist_force_->wrench.force : kdl::Vector::Zero();
-    if (!trans_eom_.solve(acc_cmd_->accel, acc_cmd_->pitch, acc_cmd_->yaw, dist_force_W, ux_, uz_, *tar_rot_)) {
-      TOBAS_FATAL("Failed to solve the translational EoM.");
-      return;
-    }
+    trans_eom_.solve(acc_cmd_->accel, acc_cmd_->pitch, acc_cmd_->yaw, dist_force_W, ux_, uz_, *tar_rot_);
 
     // Fill the feedback message.
     setpoint->odom.accel.linear = cur_rot.inverse(acc_cmd_->accel);
@@ -457,16 +455,16 @@ void ControllerNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::Con
     const auto head_wn = rot_ctrl_.head_wn * gain_throt;
     const auto atti_angle_gain = atti_wn / rot_ctrl_.atti_zeta / 2;
     const auto head_angle_gain = head_wn / rot_ctrl_.head_zeta / 2;
+    const kdl::Vector angle_gain(atti_angle_gain, atti_angle_gain, head_angle_gain);
     const auto atti_ki = rot_ctrl_.atti_ki * gain_throt;
     const auto head_ki = rot_ctrl_.head_ki * gain_throt;
-    const kdl::Vector angle_gain(atti_angle_gain, atti_angle_gain, head_angle_gain);
     const kdl::Vector ki(atti_ki, atti_ki, head_ki);
 
     // Compute rotation error.
     const auto ep = (cur_rot.inverse() * *tar_rot_).getRot();
 
     // Accumulate integral error while airborne.
-    if (!land_suspect) {
+    if (landed_->state == tobas_msgs::msg::LandedState::AIRBORNE) {
       for (int i = 0; i < 3; ++i) {
         if (ki(i) > 0.0) {
           rot_ctrl_.ei(i) += ep(i) * dt;

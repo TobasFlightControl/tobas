@@ -123,7 +123,7 @@ private:
     uint16_t dig_xyz1;  ///< trim xyz1 data
   } trim_data_;
 
-  linux::I2Cdev i2c_;
+  linux::I2cDev i2c_;
   uint8_t mag_buf_[8];
 
   bool enterSuspendMode();

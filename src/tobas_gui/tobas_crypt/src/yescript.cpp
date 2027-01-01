@@ -16,7 +16,7 @@ Yescrypt::Yescrypt()
 std::expected<std::string, std::string> Yescrypt::createSalt() const
 {
   char salt[CRYPT_GENSALT_OUTPUT_SIZE]{};
-  if (!crypt_gensalt_rn("$y$", 0, nullptr, 0, salt, sizeof(salt))) {
+  if (!::crypt_gensalt_rn("$y$", 0, nullptr, 0, salt, sizeof(salt))) {
     return std::unexpected("crypt_gensalt_rn failed: " + st::strError());
   }
   return std::string(salt);

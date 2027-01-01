@@ -18,7 +18,7 @@ public:
 
   struct Packet
   {
-    std::array<uint16_t, kChannelSize> periods = {};
+    std::array<uint16_t, kChannelSize> periods{};
     bool ch17;
     bool ch18;
     bool frame_lost;
@@ -39,7 +39,7 @@ public:
 private:
   const std::function<void(const Packet&)> packet_cb_;
 
-  linux::UARTdev uart_;
+  linux::UartDev uart_;
   Packet packet_;
 
   std::jthread read_thread_;

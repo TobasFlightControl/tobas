@@ -25,8 +25,6 @@ public:
 
 private:
   kdl::TreeMassHolder mass_holder_;
-
-  const kdl::Vector grav_W_;
   double roll_, pitch_, yaw_;
 };
 }  // namespace tobas::planar_multicopter

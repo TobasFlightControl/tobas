@@ -11,7 +11,6 @@
 #include <tobas_qt_tools/widgets/label.hpp>
 
 using namespace std::chrono_literals;
-namespace fs = std::filesystem;
 
 namespace tobas::gui::sim
 {
@@ -42,18 +41,13 @@ SbusWidget::SbusWidget() : dir_(kDirPath)
   scan_timer_.start(1s);
 }
 
-fs::path SbusWidget::devicePath() const
+std::optional<QString> SbusWidget::devicePath() const
 {
-  if (device_names_->count() == 0) {
-    return {};
+  const auto device_name = device_names_->currentText();
+  if (device_name.isEmpty()) {
+    return std::nullopt;
   }
-
-  const auto device_name = device_names_->currentText().toStdString();
-  if (device_name.empty()) {
-    return {};
-  }
-
-  return fs::path(kDirPath) / device_name;
+  return dir_.filePath(device_name);
 }
 
 void SbusWidget::onScanTimerTimeout()

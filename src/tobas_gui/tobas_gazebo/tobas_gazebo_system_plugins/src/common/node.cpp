@@ -4,6 +4,7 @@
 #include "tobas_gazebo_system_plugins/common/node.hpp"
 
 #include <tobas_constants/ros.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 
 #define tbsdbg gzdbg << "[" << name_ << "] "
 #define tbsmsg gzmsg << "[" << name_ << "] "
@@ -53,7 +54,7 @@ void BaseNode::initialize(const std::string& _name, const sdf::ElementConstPtr& 
   executor_->add_node(node_);
   spin_thread_ = std::thread([this]() { executor_->spin(); });
 
-  message_pub_ = createPublisher<tobas_msgs::msg::Message>(topic::kMessage, false, true, 1);
+  message_pub_ = createPublisher<tobas_msgs::msg::Message>(topic::kMessage, ros2::qos::ReliableStreamQoS());
 }
 
 const std::string& BaseNode::name() const

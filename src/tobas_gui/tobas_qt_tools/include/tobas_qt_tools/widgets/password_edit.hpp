@@ -16,7 +16,7 @@ class PasswordEdit : public QLineEdit
   using super = QLineEdit;
 
 public:
-  explicit PasswordEdit(QWidget* _parent = nullptr);
+  explicit PasswordEdit(const QString& _field_name = "password", QWidget* _parent = nullptr);
 
   void showText();
   void hideText();
@@ -25,6 +25,7 @@ public:
   void reset();
 
 private:
+  const QString field_name_;
   QIcon eye_on_;
   QIcon eye_off_;
 
@@ -33,6 +34,6 @@ private:
   void setMode(bool _on);
 
 private Q_SLOTS:
-  void onIconToggled(bool _on);
+  void onToggleTriggered(bool _on);
 };
 }  // namespace tobas::qt

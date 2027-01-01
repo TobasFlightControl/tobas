@@ -13,11 +13,11 @@ namespace tobas
 {
 void RosbagRecorderNode::registerDebugSubscribers()
 {
-  addTypeAdaptedMsgSub<tobas_debug_msgs::ObserverFeedback>(obsv_fb_, topic::kObsvFeedback);
   addStandardMsgSub<tobas_debug_msgs::msg::FixedWingControllerFeedback>(topic::kFWCtrlFeedback);
   addTypeAdaptedMsgSub<tobas_debug_msgs::MulticopterControllerFeedback>(mr_ctrl_fb_, topic::kMRCtrlFeedback);
   addStandardMsgSub<tobas_debug_msgs::msg::VtolControllerFeedback>(topic::kVtolCtrlFeedback);
   addTypeAdaptedMsgSub<tobas_debug_msgs::YAxisTiltVtolControllerFeedback>(
     yatv_ctrl_fb_, topic::kYAxisTiltVtolCtrlFeedback);
+  addTypeAdaptedMsgSub<tobas_debug_msgs::ObserverFeedback>(obsv_fb_, topic::kObsvFeedback);
 }
 }  // namespace tobas

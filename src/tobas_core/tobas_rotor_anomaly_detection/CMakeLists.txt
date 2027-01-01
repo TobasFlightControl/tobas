@@ -13,18 +13,12 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
-  ${PROJECT_NAME}_node std_srvs::std_srvs tobas_node::tobas_node tobas_tools::tobas_tools
-  tobas_msgs_adapter::tobas_msgs_adapter tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
+tobas_add_shared_library(
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp
+  LINK_LIBRARIES std_srvs::std_srvs tobas_node::tobas_node tobas_tools::tobas_tools
+                 tobas_msgs_adapter::tobas_msgs_adapter tobas_drone_msgs_adapter::tobas_drone_msgs_adapter
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::RotorAnomalyDetectorNode" EXECUTABLE rotor_anomaly_detector
-)
-tobas_target_defaults(rotor_anomaly_detector)
+tobas_register_nodes(${PROJECT_NAME}_node "tobas::RotorAnomalyDetectorNode=rotor_anomaly_detector")
 
 install(
   TARGETS ${PROJECT_NAME}_node

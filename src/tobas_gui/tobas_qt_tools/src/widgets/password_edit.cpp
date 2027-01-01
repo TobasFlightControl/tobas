@@ -9,7 +9,7 @@
 
 namespace tobas::qt
 {
-PasswordEdit::PasswordEdit(QWidget* _parent) : super(_parent)
+PasswordEdit::PasswordEdit(const QString& _field_name, QWidget* _parent) : super(_parent), field_name_(_field_name)
 {
   const auto rsrc_path = getResourcePath();
   eye_on_ = QIcon(rsrc_path + "/eye_on.png");
@@ -20,7 +20,7 @@ PasswordEdit::PasswordEdit(QWidget* _parent) : super(_parent)
 
   hideText();
 
-  connect(toggle_, &QAction::toggled, this, &self::onIconToggled);
+  connect(toggle_, &QAction::triggered, this, &self::onToggleTriggered);
 }
 
 void PasswordEdit::showText()
@@ -42,11 +42,12 @@ void PasswordEdit::reset()
 void PasswordEdit::setMode(bool _on)
 {
   setEchoMode(_on ? QLineEdit::Normal : QLineEdit::Password);
+  toggle_->setChecked(_on);
   toggle_->setIcon(_on ? eye_on_ : eye_off_);
-  toggle_->setToolTip(_on ? "Hide password" : "Show password");
+  toggle_->setToolTip((_on ? QStringLiteral("Hide %1") : QStringLiteral("Show %1")).arg(field_name_));
 }
 
-void PasswordEdit::onIconToggled(bool _on)
+void PasswordEdit::onToggleTriggered(bool _on)
 {
   const auto cursor_pos = cursorPosition();  // Keep the cursor position.
   setMode(_on);

@@ -16,7 +16,7 @@ std::ostream& operator<<(std::ostream& _os, const tm& _arg)
 
 double operator-(tm _lhs, tm _rhs)
 {
-  const auto time_l = mktime(&_lhs);
-  const auto time_r = mktime(&_rhs);
+  const auto time_l = ::mktime(&_lhs);
+  const auto time_r = ::mktime(&_rhs);
   return std::difftime(time_l, time_r);  // sec
 }

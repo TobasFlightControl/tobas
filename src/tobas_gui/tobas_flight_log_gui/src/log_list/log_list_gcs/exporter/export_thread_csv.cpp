@@ -10,6 +10,7 @@
 #include <utility>
 
 #include <QDebug>
+#include <QSaveFile>
 
 #include <tobas_constants/path.hpp>
 #include <tobas_constants/ros.hpp>
@@ -64,14 +65,16 @@ void ExportThreadCsv::run()
   }
 
   // Open the output file.
-  std::ofstream csv_file(save_path_.toStdString());
-  if (!csv_file.is_open()) {
+  QSaveFile csv_file(save_path_);
+  if (!csv_file.open(QIODevice::WriteOnly)) {
     finished(false, "Failed to open " + save_path_);
     return;
   }
 
   // Write header.
-  csv_file << makeCsvHeader() << '\n';
+  const auto header = makeCsvHeader();
+  csv_file.write(header.data(), header.size());
+  csv_file.write("\n", 1);
 
   // Read and export data.
   histmap_.clear();
@@ -82,9 +85,11 @@ void ExportThreadCsv::run()
     const auto& ser_data = bag_msg->serialized_data;
     const auto& topic = bag_msg->topic_name;
 
-    const auto save_message = [this, &ser_data](const auto& _topic, const auto& _msg)
+    const auto save_message =
+      [this, &ser_data, recv_time = bag_msg->recv_timestamp](const auto& _topic, const auto& _msg)
     {
-      const auto time = ros2::nanoseconds(_msg.header.stamp);
+      const auto stamp = ros2::nanoseconds(_msg.header.stamp);
+      const auto time = stamp == 0 ? recv_time : stamp;
       histmap_[time][_topic] = ser_data;
       return time;
     };
@@ -125,7 +130,6 @@ void ExportThreadCsv::run()
       else if (topic.ends_with(str::concat('/', topic::kRotorStates).data())) {
         const auto& msg = rotor_states_decoder_.decode(ser_data);
         if (!rotorLinkNamesValid(msg)) {
-          csv_file.close();
           Q_EMIT finished(false, "Rotor link names mismatch.");
           return;
         }
@@ -134,7 +138,6 @@ void ExportThreadCsv::run()
       else if (topic.ends_with(str::concat('/', topic::kRotorSpeedsCmd).data())) {
         const auto& msg = rotor_speeds_decoder_.decode(ser_data);
         if (!rotorLinkNamesValid(msg)) {
-          csv_file.close();
           Q_EMIT finished(false, "Rotor link names mismatch.");
           return;
         }
@@ -142,6 +145,9 @@ void ExportThreadCsv::run()
       }
       else if (topic.ends_with(str::concat('/', topic::kIcePropulsionSystemCmd).data())) {
         save_message(topic::kIcePropulsionSystemCmd, ice_cmd_decoder_.decode(ser_data));
+      }
+      else if (topic.ends_with(str::concat('/', topic::kImuSamplingTime).data())) {
+        save_message(topic::kImuSamplingTime, latency_decoder_.decode(ser_data));
       }
       else if (topic.ends_with(str::concat('/', topic::kControlLatency).data())) {
         save_message(topic::kControlLatency, latency_decoder_.decode(ser_data));
@@ -166,7 +172,6 @@ void ExportThreadCsv::run()
       }
     }
     catch (const std::exception& e) {
-      csv_file.close();
       Q_EMIT finished(false, "Failed to deserialize '" + QString::fromStdString(topic) + "'.");
       return;
     }
@@ -175,8 +180,12 @@ void ExportThreadCsv::run()
   // Write all remaining data.
   while (exportOldestImuLine(csv_file)) {}
 
-  csv_file.close();
-  Q_EMIT finished(true, "");
+  if (csv_file.commit()) {
+    Q_EMIT finished(true, "");
+  }
+  else {
+    Q_EMIT finished(false, "Failed to save CSV: " + csv_file.errorString());
+  }
 }
 
 bool ExportThreadCsv::openRosBag(const std::string& _path)
@@ -289,7 +298,7 @@ std::string ExportThreadCsv::makeCsvHeader() const
 
 const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedDataMap& _data)
 {
-  constexpr std::size_t kInitialRowCapacity = 2048;  // Estimated bytes for a typical row.
+  constexpr size_t kInitialRowCapacity = 2048;  // Estimated bytes for a typical row.
   auto& res = csv_row_buffer_;
   res.clear();
   res.reserve(kInitialRowCapacity);
@@ -313,7 +322,7 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
   };
 
   const auto append_message =
-    [&_data, &res](const auto& _topic, auto& _decoder, std::size_t _column_count, const auto& _append)
+    [&_data, &res](const auto& _topic, auto& _decoder, size_t _column_count, const auto& _append)
   {
     const auto it = _data.find(_topic);
     if (it == _data.end()) {
@@ -372,7 +381,7 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
     6,
     [&](const auto& _msg)
     {
-      if (_msg.fix_type == tobas_msgs::msg::Gnss::FIX_3D) {
+      if (_msg.fix_type >= tobas_msgs::msg::Gnss::FIX_3D) {
         std::format_to(std::back_inserter(res), "{:.8f},{:.8f},{:.6g},", _msg.latitude, _msg.longitude, _msg.height_msl);
         append_vector3(_msg.ground_speed);
       }
@@ -427,7 +436,12 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
     3,
     [&](const auto& _msg)
     {
-      std::format_to(std::back_inserter(res), "{:d},{:.6g},{:.6g},", _msg.frequency, _msg.temperature, _msg.load * 100);
+      std::format_to(
+        std::back_inserter(res),
+        "{:.6g},{:.6g},{:.6g},",
+        static_cast<double>(_msg.frequency) * 1e-9,
+        _msg.temperature,
+        _msg.load * 100);
     });
 
   // Target Rotor Speeds
@@ -457,6 +471,13 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
         std::format_to(std::back_inserter(res), "{:d},", comm_ok);
       }
     });
+
+  // IMU Sampling Time
+  append_message(
+    topic::kImuSamplingTime,
+    latency_decoder_,
+    1,
+    [&](const auto& _msg) { std::format_to(std::back_inserter(res), "{:.6g},", ros2::microseconds(_msg.data)); });
 
   // Control Latency
   append_message(
@@ -537,7 +558,7 @@ const std::string& ExportThreadCsv::makeCsvDataRow(Time _time, const SerializedD
   return res;
 }
 
-bool ExportThreadCsv::exportOldestImuLine(std::ofstream& _file, Time _before_this_time)
+bool ExportThreadCsv::exportOldestImuLine(QIODevice& _file, Time _before_this_time)
 {
   // Check whether any IMU data older than the time threshold exists.
   Time imu_time = -1;
@@ -562,7 +583,9 @@ bool ExportThreadCsv::exportOldestImuLine(std::ofstream& _file, Time _before_thi
   }
 
   // Write data to one row.
-  _file << makeCsvDataRow(imu_time, line_data) << '\n';
+  const auto& row = makeCsvDataRow(imu_time, line_data);
+  _file.write(row.data(), row.size());
+  _file.write("\n", 1);
 
   return true;
 }

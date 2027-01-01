@@ -3,10 +3,10 @@
 
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "./network_interface.hpp"
-#include "./shared_memory.hpp"
 
 namespace tobas::cyclonedds
 {
@@ -14,6 +14,6 @@ struct Data
 {
   std::vector<NetworkInterface> interfaces;
   bool redundant_networking = false;
-  SharedMemory shared_memory;
+  std::optional<int> domain_id;
 };
 }  // namespace tobas::cyclonedds

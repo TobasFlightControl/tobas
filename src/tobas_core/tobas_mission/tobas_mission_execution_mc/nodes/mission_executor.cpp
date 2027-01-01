@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -14,11 +16,13 @@
 #include <tobas_geographic/geography.hpp>
 #include <tobas_mission_items/mission.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_ros2_tools/sync_service_client.hpp>
 #include <tobas_ros2_tools/time.hpp>
 #include <tobas_std_tools/byte.hpp>
 #include <tobas_trajectory_generation/offline/catmull_rom.hpp>
 #include <tobas_trajectory_generation/offline/jerk_limited.hpp>
+#include <tobas_trajectory_generation/offline/jerk_limited_velocity.hpp>
 #include <tobas_trajectory_generation/offline/linear.hpp>
 
 #include <tobas_command_msgs_adapter/angle.hpp>
@@ -34,8 +38,6 @@
 #include <tobas_msgs_adapter/odometry_stamped.hpp>
 #include <tobas_msgs_adapter/odometry_with_covariance_stamped.hpp>
 #include <tobas_msgs_adapter/rc_input.hpp>
-
-#include "tobas_mission_execution_mc/stop_trajectory_generator.hpp"
 
 using namespace std::chrono_literals;
 using VH = tobas_msgs::msg::VehicleHealth;
@@ -166,17 +168,24 @@ private:
     double min_alt;  ///< [m]
   } rtl_cfg_;
 
+  std::mutex execution_mutex_;
   bool is_executing_ = false;
-  bool is_manual_ctrl_enabled_ = false;
   uint8_t mission_priority_ = tobas_mission_msgs::msg::Priority::NORMAL;
   std::optional<kdl::Vector> launch_point_;
 
-  enum Status
+  enum class Status
   {
     kNoProblem,
     kMissionSuperseded,
     kManualOverride,
-  } status_ = kNoProblem;
+  } status_ = Status::kNoProblem;
+
+  enum class PathResult
+  {
+    kReached,
+    kTimedOut,
+    kInterrupted,
+  };
 
   /** Target trajectory point expressed in the global frame. */
   struct Command
@@ -193,6 +202,7 @@ private:
   tobas_msgs::msg::LandedState::ConstSharedPtr landed_;
   tobas_msgs::msg::VehicleHealth::ConstSharedPtr health_;
   tobas_msgs::msg::GeodeticCoordinates::ConstSharedPtr gnss_origin_;
+  tobas_msgs::RCInput::ConstSharedPtr rcin_;
 
   ros2::PublisherPtr<tobas_command_msgs::Angle> angle_pub_;
   ros2::PublisherPtr<tobas_command_msgs::PosVelAcc> pva_pub_;
@@ -212,6 +222,7 @@ private:
   ros2::ActionServerPtr<Action> as_;
 
   void getStaticRosParams();
+  bool isManualControlEnabled() const;
 
   /** Initialize the command from the setpoint if it exists, otherwise from the current state. */
   void initializeCommand();
@@ -240,7 +251,7 @@ private:
    * including the emergency landing fallback, uses altitude control.
    * GNSS fix and horizontal position accuracy are checked only when requested.
    * If a requested horizontal navigation state is lost in flight,
-   * perform an altitude-only landing before aborting.
+   * land using the remaining navigation capabilities before aborting.
    *
    * @return bool Whether the mission can continue.
    */
@@ -251,7 +262,10 @@ private:
     const GoalHandlePtr& _gh,
     const ResultPtr& _res);
 
-  bool executeWaypoints(std::span<const Waypoint> _goals, const GoalHandlePtr& _gh, const ResultPtr& _res);
+  void recoverWaypointTimeout(const GoalHandlePtr& _gh, const ResultPtr& _res);
+  void landAfterTimeout(const char* _reason, const GoalHandlePtr& _gh, const ResultPtr& _res);
+
+  PathResult executeWaypoints(std::span<const Waypoint> _goals, const GoalHandlePtr& _gh, const ResultPtr& _res);
   bool executeTakeoff(const Takeoff& _goal, const GoalHandlePtr& _gh, const ResultPtr& _res);
   bool executeLand(const Land& _goal, const GoalHandlePtr& _gh, const ResultPtr& _res);
   bool executeRTL(const ReturnToLaunch& _goal, const GoalHandlePtr& _gh, const ResultPtr& _res);
@@ -282,9 +296,9 @@ MulticopterMissionExecutorNode::MulticopterMissionExecutorNode(const rclcpp::Nod
   odom_sub_ = createSubscriber(topic::kOdometry, &self::odomCb, this);
   setpoint_sub_ = createSubscriber(topic::kTrajSetpoint, &self::setpointCb, this);
   arming_sub_ = createSubscriber(topic::kArming, &self::armingCb, this);
-  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this);
+  landed_sub_ = createSubscriber(topic::kLanded, &self::landedCb, this, ros2::qos::LatchedStateQoS());
   health_sub_ = createSubscriber(topic::kVehicleHealth, &self::healthCb, this);
-  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, true, true);
+  gnss_origin_sub_ = createSubscriber(topic::kGnssOrigin, &self::gnssOriginCb, this, ros2::qos::LatchedStateQoS());
   rcin_sub_ = createSubscriber(topic::kRcInput, &self::rcInputCb, this);
 
   as_ = createAction(action::kExecuteMission, &self::handleGoal, &self::handleCancel, &self::execute, this);
@@ -308,6 +322,13 @@ void MulticopterMissionExecutorNode::getStaticRosParams()
   land_cfg_.speed = getDoubleParam("land/speed");
 
   rtl_cfg_.min_alt = getDoubleParam("rtl/min_altitude");
+}
+
+bool MulticopterMissionExecutorNode::isManualControlEnabled() const
+{
+  // Requiring PASSED would let missions start during manual flight when monitoring is disabled (IGNORED).
+  // Honor the last valid enable switch state even if RC updates stop.
+  return health_ && health_->radio_link != VH::FAILED && rcin_ && rcin_->enable;
 }
 
 void MulticopterMissionExecutorNode::initializeCommand()
@@ -363,7 +384,7 @@ void MulticopterMissionExecutorNode::publishCommand(const rclcpp::Time& _stamp)
       cmd_priority = tobas_command_msgs::msg::Priority::DEFENSIVE;
       break;
     default:
-      TOBAS_ERROR("Invalid mission priority: ", (int)mission_priority_);
+      TOBAS_ERROR("Invalid mission priority: ", static_cast<int>(mission_priority_));
       return;
   }
 
@@ -435,19 +456,11 @@ void MulticopterMissionExecutorNode::brake()
   const Eigen::Vector2d vxy0(command_.vel.x(), command_.vel.y());
   const Eigen::Vector2d axy0(command_.acc.x(), command_.acc.y());
   const auto vxy0_norm = vxy0.norm();
-  const auto axy0_norm = axy0.norm();
   const auto dir_xy = vxy0_norm > 0.0 ? (vxy0 / vxy0_norm).eval() : Eigen::Vector2d::Zero();
-  const StopTrajectory traj_xy(
-    0.0, vxy0_norm, axy0_norm * math::sign(vxy0.dot(axy0)), wp_cfg_.max_hor_acc, wp_cfg_.max_hor_jerk);
-
-  const auto pz0 = command_.pos.z();  // Must be copy.
-  const auto vz0 = command_.vel.z();  // Must be copy.
-  const auto az0 = command_.acc.z();  // Must be copy.
-  const auto vz0_norm = std::abs(vz0);
-  const auto az0_norm = std::abs(az0);
-  const auto dir_z = math::sign(vz0);
-  const StopTrajectory traj_z(
-    0.0, vz0_norm, az0_norm * math::sign(vz0 * az0), wp_cfg_.max_ver_acc, wp_cfg_.max_ver_jerk);
+  const traj::JerkLimitedVelocityTrajectory traj_xy(
+    0.0, vxy0_norm, axy0.dot(dir_xy), 0.0, 0.0, wp_cfg_.max_hor_jerk, wp_cfg_.max_hor_acc);
+  const traj::JerkLimitedVelocityTrajectory traj_z(
+    command_.pos.z(), command_.vel.z(), command_.acc.z(), 0.0, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
 
   // Get the duration.
   constexpr double kMinBrakeDuration = 0.1;  // [s]
@@ -476,12 +489,10 @@ void MulticopterMissionExecutorNode::brake()
     const Eigen::Vector2d vxy = traj_point_xy.v * dir_xy;
     const Eigen::Vector2d axy = traj_point_xy.a * dir_xy;
     const auto traj_point_z = traj_z.get(t);
-    const auto pz = pz0 + traj_point_z.p * dir_z;
-    const auto vz = traj_point_z.v * dir_z;
-    const auto az = traj_point_z.a * dir_z;
-    command_.pos.set(pxy.x(), pxy.y(), pz);
-    command_.vel.set(vxy.x(), vxy.y(), vz);
-    command_.acc.set(axy.x(), axy.y(), az);
+
+    command_.pos.set(pxy.x(), pxy.y(), traj_point_z.p);
+    command_.vel.set(vxy.x(), vxy.y(), traj_point_z.v);
+    command_.acc.set(axy.x(), axy.y(), traj_point_z.a);
 
     // Publish the command.
     publishCommand(cur_time);
@@ -500,22 +511,21 @@ bool MulticopterMissionExecutorNode::handleExternalRequest(const GoalHandlePtr& 
   }
 
   switch (status_) {
-    case kNoProblem:
+    case Status::kNoProblem:
       return true;
-    case kMissionSuperseded:
-      brake();
+    case Status::kMissionSuperseded:
       _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::MISSION_SUPERSEDED;
       _res->error_message = "The mission was superseded by a new mission.";
       _gh->abort(_res);
       return false;
-    case kManualOverride:
+    case Status::kManualOverride:
       _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::MANUAL_OVERRIDE;
       _res->error_message = "Autopilot was overridden by manual control";
       _gh->abort(_res);
       return false;
     default:
       _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
-      _res->error_message = "Invalid status: " + std::to_string((int)status_);
+      _res->error_message = "Invalid status: " + std::to_string(static_cast<int>(status_));
       _gh->abort(_res);
       return false;
   }
@@ -542,9 +552,9 @@ bool MulticopterMissionExecutorNode::ensureNavigationHealth(
     const auto error_message =
       std::string("The ") + _mission_name + " mission cannot continue because GNSS does not have a 3D fix.";
 
-    // If airborne, replace the GNSS-dependent command with an altitude-only landing command.
+    // If airborne, let the landing controller select the available position axes.
     if (arming_->data) {
-      TOBAS_WARN(error_message, " Starting an altitude-only emergency landing.");
+      TOBAS_WARN(error_message, " Starting an emergency landing.");
       if (!executeLand(Land(), _gh, _res)) {
         return false;
       }
@@ -578,25 +588,77 @@ bool MulticopterMissionExecutorNode::ensureNavigationHealth(
   return true;
 }
 
-bool MulticopterMissionExecutorNode::executeWaypoints(
+void MulticopterMissionExecutorNode::recoverWaypointTimeout(const GoalHandlePtr& _gh, const ResultPtr& _res)
+{
+  if (!handleExternalRequest(_gh, _res)) {
+    return;
+  }
+
+  if (!arming_->data || landed_->state == tobas_msgs::msg::LandedState::LANDED || health_->battery_voltage == VH::FAILED) {
+    landAfterTimeout("Waypoint timed out. Skipping return to launch.", _gh, _res);
+    return;
+  }
+  if (!launch_point_ || !gnss_origin_) {
+    landAfterTimeout("Waypoint timed out and return to launch is unavailable. Landing.", _gh, _res);
+    return;
+  }
+
+  TOBAS_WARN("Waypoint timed out. Returning to launch.");
+  if (executeRTL(ReturnToLaunch(), _gh, _res)) {
+    // Recovery succeeded, but the original mission must never resume.
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT;
+    _res->error_message = "Waypoint timed out. Returned to launch and landed.";
+    _gh->abort(_res);
+  }
+}
+
+void MulticopterMissionExecutorNode::landAfterTimeout(const char* _reason, const GoalHandlePtr& _gh, const ResultPtr& _res)
+{
+  if (!handleExternalRequest(_gh, _res)) {
+    return;
+  }
+
+  TOBAS_WARN(_reason);
+
+  if (arming_->data) {
+    if (landed_->state == tobas_msgs::msg::LandedState::LANDED) {
+      // A takeoff may have timed out without ever leaving the ground.
+      if (!armRotors(false)) {
+        _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+        _res->error_message = "Failed to disarm after timeout on the ground.";
+        _gh->abort(_res);
+        return;
+      }
+    }
+    else if (!executeLand(Land(), _gh, _res)) {
+      return;  // Landing already handled the interruption or failure.
+    }
+  }
+
+  _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT;
+  _res->error_message = _reason;
+  _gh->abort(_res);
+}
+
+MulticopterMissionExecutorNode::PathResult MulticopterMissionExecutorNode::executeWaypoints(
   std::span<const Waypoint> _goals,
   const GoalHandlePtr& _gh,
   const ResultPtr& _res)
 {
   if (_goals.empty()) {
-    return true;
+    return PathResult::kReached;
   }
 
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The waypoint mission cannot be started because the vehicle is disarmed.";
     _gh->abort(_res);
-    return false;
+    return PathResult::kInterrupted;
   }
 
   // A waypoint path is expressed in geodetic coordinates and controlled in all three position axes.
   if (!ensureNavigationHealth(true, true, "waypoint", _gh, _res)) {
-    return false;
+    return PathResult::kInterrupted;
   }
 
   brake();
@@ -618,7 +680,7 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
           _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
           _res->error_message = "Launch point is not set.";
           _gh->abort(_res);
-          return false;
+          return PathResult::kInterrupted;
         }
         goal_pos.z(goal.altitude + launch_point_->z());
         break;
@@ -629,15 +691,9 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
         _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
         _res->error_message = "Invalid altitude frame type: " + std::to_string(goal.altitude_frame);
         _gh->abort(_res);
-        return false;
+        return PathResult::kInterrupted;
     }
     path_points.push_back(goal_pos.data);
-  }
-
-  const CatmullRomPath path(std::move(path_points));
-  const auto path_length = path.length();
-  if (path_length == 0.0) {
-    return true;
   }
 
   auto max_hor_vel = wp_cfg_.max_hor_vel;
@@ -659,11 +715,13 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
 
   // A 3D path advances along one scalar trajectory `s(t)`.
   // Convert xy/z constraints to limits along `s`, then use the minimum.
+  const CatmullRomPath path(std::move(path_points));
   const auto path_component_scale = getMaxPathComponentScale(path);
   const auto max_path_vel = selectPathConstraintLimit(max_hor_vel, max_ver_vel, path_component_scale);
   const auto max_path_acc = selectPathConstraintLimit(max_hor_acc, max_ver_acc, path_component_scale);
   const auto max_path_jerk = selectPathConstraintLimit(max_hor_jerk, max_ver_jerk, path_component_scale);
 
+  const auto path_length = path.length();
   const traj::JerkLimitedTrajectory traj_path(0.0, path_length, max_path_jerk, max_path_acc, max_path_vel);
 
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
@@ -684,35 +742,16 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
   rclcpp::Rate rate(kCommandRate, get_clock());
   while (rclcpp::ok()) {
     if (!handleExternalRequest(_gh, _res)) {
-      return false;
+      return PathResult::kInterrupted;
     }
     if (!ensureNavigationHealth(true, true, "waypoint", _gh, _res)) {
-      return false;
+      return PathResult::kInterrupted;
     }
 
     const auto cur_time = now();
     const auto t = (cur_time - start_time).seconds();
     const auto dt = (cur_time - prev_time).seconds();
     prev_time = cur_time;
-
-    if (final_goal.timeout > 0.0 && t > duration + final_goal.timeout) {
-      _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT;
-      _res->error_message = "Timed out before reaching the waypoint acceptance radius.";
-      _gh->abort(_res);
-      return false;
-    }
-
-    const auto& cur_pos = odom_->odom.odom.frame.p;
-    if (t > duration) {
-      const auto pos_err = final_goal_pos - cur_pos;
-      const auto xy_err_abs = std::hypot(pos_err.x(), pos_err.y());
-      const auto z_err_abs = std::abs(pos_err.z());
-      const auto hor_ok = final_goal.acceptance_radius <= 0.0 || xy_err_abs < final_goal.acceptance_radius;
-      const auto ver_ok = final_goal.altitude_tolerance <= 0.0 || z_err_abs < final_goal.altitude_tolerance;
-      if (hor_ok && ver_ok) {
-        return true;
-      }
-    }
 
     // `traj_point.p`, `traj_point.v`, and `traj_point.a` are states along path arc length `s`.
     // Map them to 3D position, tangent, and curvature with `CatmullRomPath`.
@@ -736,17 +775,33 @@ bool MulticopterMissionExecutorNode::executeWaypoints(
 
     publishCommand(cur_time);
 
+    // Publish the endpoint before checking arrival, even if a delayed cycle crosses both deadlines.
+    if (t > duration) {
+      const auto pos_err = final_goal_pos - odom_->odom.odom.frame.p;
+      const auto xy_err_abs = std::hypot(pos_err.x(), pos_err.y());
+      const auto z_err_abs = std::abs(pos_err.z());
+      const auto hor_ok = final_goal.acceptance_radius <= 0.0 || xy_err_abs < final_goal.acceptance_radius;
+      const auto ver_ok = final_goal.altitude_tolerance <= 0.0 || z_err_abs < final_goal.altitude_tolerance;
+      if (hor_ok && ver_ok) {
+        return PathResult::kReached;
+      }
+      if (final_goal.timeout > 0.0 && t >= duration + final_goal.timeout) {
+        TOBAS_WARN("Arrival timed out. Horizontal error: ", xy_err_abs, " m, altitude error: ", z_err_abs, " m.");
+        return PathResult::kTimedOut;
+      }
+    }
+
     rate.sleep();
   }
 
-  return false;
+  return PathResult::kInterrupted;
 }
 
 bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const GoalHandlePtr& _gh, const ResultPtr& _res)
 {
   // Verify that the vehicle is disarmed.
   if (arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The takeoff mission cannot be started because the vehicle is already armed.";
     _gh->abort(_res);
     return false;
@@ -814,32 +869,28 @@ bool MulticopterMissionExecutorNode::executeTakeoff(const Takeoff& _goal, const 
     const auto cur_time = now();
     const auto t = (cur_time - start_time).seconds();
 
-    // Check for timeout.
-    if (_goal.timeout > 0.0 && t > duration + _goal.timeout) {
-      _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::ACCEPTANCE_TIMEOUT;
-      _res->error_message = "Timed out before reaching the takeoff altitude tolerance.";
-      _gh->abort(_res);
-      return false;
-    }
-
-    // Succeed after all commands have been published and the vehicle is within tolerance.
-    const auto& cur_pos = odom_->odom.odom.frame.p;
-    const auto alt_err_abs = std::abs(tar_z - cur_pos.z());
-    if (t > duration) {
-      if (_goal.altitude_tolerance <= 0.0 || alt_err_abs < _goal.altitude_tolerance) {
-        return true;
-      }
-    }
-
     // Create the command.
     const auto traj_point_z = traj_z.get(t);
     command_.pos.set(start_pos.x(), start_pos.y(), traj_point_z.p);
-    command_.vel.set(0.0, 0.0, traj_point_z.v);
-    command_.acc.set(0.0, 0.0, traj_point_z.a);
+    command_.vel = kdl::Vector::Z(traj_point_z.v);
+    command_.acc = kdl::Vector::Z(traj_point_z.a);
     command_.rot.set(0.0, 0.0, start_yaw);
 
     // Publish the command.
     publishCommand(cur_time);
+
+    // Succeed after all commands have been published and the vehicle is within tolerance.
+    if (t > duration) {
+      const auto& cur_pos = odom_->odom.odom.frame.p;
+      const auto alt_err_abs = std::abs(tar_z - cur_pos.z());
+      if (_goal.altitude_tolerance <= 0.0 || alt_err_abs < _goal.altitude_tolerance) {
+        return true;
+      }
+      if (_goal.timeout > 0.0 && t >= duration + _goal.timeout) {
+        landAfterTimeout("Takeoff altitude timed out. Landing if airborne.", _gh, _res);
+        return false;
+      }
+    }
 
     rate.sleep();
   }
@@ -851,8 +902,17 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
 {
   // Verify that the vehicle is armed.
   if (!arming_->data) {
-    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
     _res->error_message = "The land mission cannot be started because the vehicle is disarmed.";
+    _gh->abort(_res);
+    return false;
+  }
+
+  // Check when the land command starts, since the mission may have been accepted before takeoff.
+  using LS = tobas_msgs::msg::LandedState;
+  if (!landed_ || (landed_->state != LS::AIRBORNE && landed_->state != LS::LANDING_SUSPECT)) {
+    _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::INVALID_VEHICLE_STATE;
+    _res->error_message = "Landing requires an initial state of AIRBORNE or LANDING_SUSPECT.";
     _gh->abort(_res);
     return false;
   }
@@ -862,23 +922,26 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
     return false;
   }
 
-  auto use_horizontal_position = (health_->horizontal_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED);
-
-  if (use_horizontal_position) {
-    TOBAS_INFO("Landing with 3D position control.");
-    brake();
-  }
-  else {
-    // Do not brake using an unreliable horizontal position estimate.
-    TOBAS_WARN("Horizontal position is unavailable. Landing with altitude control only.");
-  }
-
   // Get the initial target state.
   const auto start_pos = command_.pos.clone();
   const auto start_rot = command_.rot.clone();
 
-  // Determine the descent speed.
-  const auto speed = isPositive(_goal.speed) ? _goal.speed : land_cfg_.speed;
+  // If horizontal position is unreliable at the start of landing, use altitude control only until touchdown.
+  auto do_horizontal_control = (health_->horizontal_position_accuracy == tobas_msgs::msg::VehicleHealth::PASSED);
+  if (!do_horizontal_control) {
+    TOBAS_WARN("Horizontal position is unavailable. Landing with altitude control only.");
+  }
+
+  // Brake horizontally while transitioning to the requested descent speed.
+  const Eigen::Vector2d vxy0(command_.vel.x(), command_.vel.y());
+  const Eigen::Vector2d axy0(command_.acc.x(), command_.acc.y());
+  const auto vxy0_norm = do_horizontal_control ? vxy0.norm() : 0.0;
+  const auto dir_xy = vxy0_norm > 0.0 ? (vxy0 / vxy0_norm).eval() : Eigen::Vector2d::Zero();
+  const traj::JerkLimitedVelocityTrajectory traj_xy(
+    0.0, vxy0_norm, axy0.dot(dir_xy), 0.0, 0.0, wp_cfg_.max_hor_jerk, wp_cfg_.max_hor_acc);
+  const auto speed = isPositive(_goal.speed) ? static_cast<double>(_goal.speed) : land_cfg_.speed;
+  const traj::JerkLimitedVelocityTrajectory traj_z(
+    start_pos.z(), command_.vel.z(), command_.acc.z(), -speed, 0.0, wp_cfg_.max_ver_jerk, wp_cfg_.max_ver_acc);
 
   // Generate attitude trajectories.
   const auto roll_duration = std::abs(start_rot.roll) / kAttitudeRate;
@@ -886,14 +949,10 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
   const traj::LinearSpline traj_roll(start_rot.roll, 0.0, roll_duration);
   const traj::LinearSpline traj_pitch(start_rot.pitch, 0.0, pitch_duration);
 
-  // Create objects used for landing detection.
-  const auto stop_speed_thresh = std::min<double>(speed / 2, 0.2);
-  auto t_last_high_speed = odom_->header.stamp;
-
   // Descend while restoring attitude.
   const auto start_time = now();
   rclcpp::Rate rate(kCommandRate, get_clock());
-  while (rclcpp::ok()) {
+  for (auto cur_time = start_time; rclcpp::ok(); cur_time = now()) {
     // Check whether the mission can continue.
     if (!handleExternalRequest(_gh, _res)) {
       return false;
@@ -902,51 +961,36 @@ bool MulticopterMissionExecutorNode::executeLand(const Land& _goal, const GoalHa
       return false;
     }
 
-    if (use_horizontal_position && health_->horizontal_position_accuracy != tobas_msgs::msg::VehicleHealth::PASSED) {
+    if (do_horizontal_control && health_->horizontal_position_accuracy != tobas_msgs::msg::VehicleHealth::PASSED) {
       TOBAS_WARN("Horizontal position became inaccurate. Switching to altitude-only landing.");
-      use_horizontal_position = false;
+      do_horizontal_control = false;
     }
 
     // Calculate the target pose at the current time.
-    const auto cur_time = now();
     const auto t = (cur_time - start_time).seconds();
-    const auto tar_z = start_pos.z() - speed * t;
-    if (use_horizontal_position) {
-      command_.pos.set(start_pos.x(), start_pos.y(), tar_z);
+    const auto point_z = traj_z.get(t);
+    if (do_horizontal_control) {
+      const auto point_xy = traj_xy.get(t);
+      command_.pos.set(start_pos.x() + point_xy.p * dir_xy.x(), start_pos.y() + point_xy.p * dir_xy.y(), point_z.p);
+      command_.vel.set(point_xy.v * dir_xy.x(), point_xy.v * dir_xy.y(), point_z.v);
+      command_.acc.set(point_xy.a * dir_xy.x(), point_xy.a * dir_xy.y(), point_z.a);
     }
     else {
       // Follow the current horizontal estimate so the horizontal position error remains zero.
-      const auto& cur_pos = odom_->odom.odom.frame.p;
-      command_.pos.set(cur_pos.x(), cur_pos.y(), tar_z);
+      const auto& odom = odom_->odom.odom;
+      const auto& cur_pos = odom.frame.p;
+      const auto cur_vel = odom.frame.M * odom.twist.vel;
+      command_.pos.set(cur_pos.x(), cur_pos.y(), point_z.p);
+      command_.vel.set(cur_vel.x(), cur_vel.y(), point_z.v);
+      command_.acc.set(0.0, 0.0, point_z.a);
     }
-    command_.vel.set(0.0, 0.0, -speed);
-    command_.acc.setZero();
     command_.rot.set(traj_roll.get(t).p, traj_pitch.get(t).p, start_rot.yaw);
 
     // Publish the command.
     publishCommand(cur_time);
 
-    // Get the latest IMU timestamp.
-    const auto imu_time = odom_->header.stamp;  // Copy
-
-    // Calculate the vertical velocity.
-    const auto cur_vel_W = odom_->odom.odom.frame.M * odom_->odom.odom.twist.vel;
-    const auto& cur_vz = cur_vel_W.z();
-
-    // Calculate the elapsed time since the last high-speed detection.
-    if (std::abs(cur_vz) > stop_speed_thresh) {
-      t_last_high_speed = imu_time;
-    }
-    const auto time_from_last_high_speed = imu_time - t_last_high_speed;
-
-    // Calculate the altitude error.
-    const auto z_error = tar_z - odom_->odom.odom.frame.p.z();
-
-    // Stop the motors and exit when any of the following conditions is met.
-    // 1. Ground reaction force close to the vehicle weight is detected by the common landing detection algorithm.
-    // 2. The absolute vertical velocity remains small for a while: https://ardupilot.org/copter/docs/land-mode.html
-    // 3. The target altitude differs greatly from the estimated altitude as a last resort.
-    if (landed_->landed || time_from_last_high_speed > 1s || z_error < -10.0) {
+    // Disarm only after the detector confirms landing during this command.
+    if (landed_->state == LS::LANDED) {
       TOBAS_INFO("Landing detected. Stopping motors.");
       if (!armRotors(false)) {
         _res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
@@ -1000,6 +1044,23 @@ bool MulticopterMissionExecutorNode::executeRTL(
   wp.altitude_tolerance = _goal.altitude_tolerance;
   wp.timeout = _goal.timeout;
 
+  // Fly the climb or return leg as a single waypoint. Continue RTL only if the leg succeeds.
+  const auto fly_leg = [&]()
+  {
+    switch (executeWaypoints(std::span<const Waypoint>(&wp, 1), _gh, _res)) {
+      case PathResult::kReached:
+        return true;
+      case PathResult::kTimedOut:
+        // Do not attempt another return after a failed climb or return leg.
+        landAfterTimeout("Return to launch timed out. Landing.", _gh, _res);
+        return false;
+      case PathResult::kInterrupted:
+        return false;
+      default:
+        throw;
+    }
+  };
+
   // Determine the target altitude.
   const auto& cur_pos = odom_->odom.odom.frame.p;
   const auto cur_alt = cur_pos.z() - launch_point_->z();
@@ -1015,7 +1076,7 @@ bool MulticopterMissionExecutorNode::executeRTL(
     wp.latitude = tar_coord.latitude;
     wp.longitude = tar_coord.longitude;
     wp.auto_heading = false;
-    if (!executeWaypoints(std::span<const Waypoint>(&wp, 1), _gh, _res)) {
+    if (!fly_leg()) {
       return false;
     }
   }
@@ -1026,18 +1087,12 @@ bool MulticopterMissionExecutorNode::executeRTL(
   wp.latitude = tar_coord.latitude;
   wp.longitude = tar_coord.longitude;
   wp.auto_heading = true;
-  if (!executeWaypoints(std::span<const Waypoint>(&wp, 1), _gh, _res)) {
+  if (!fly_leg()) {
     return false;
   }
 
   // Land.
-  Land land;
-  land.timeout = _goal.timeout;
-  if (!executeLand(land, _gh, _res)) {
-    return false;
-  }
-
-  return true;
+  return executeLand(Land(), _gh, _res);
 }
 
 void MulticopterMissionExecutorNode::odomCb(const tobas_msgs::OdometryWithCovarianceStamped::ConstSharedPtr& _odom)
@@ -1093,10 +1148,24 @@ void MulticopterMissionExecutorNode::gnssOriginCb(
 
 void MulticopterMissionExecutorNode::rcInputCb(const tobas_msgs::RCInput::ConstSharedPtr& _rcin)
 {
-  is_manual_ctrl_enabled_ = (_rcin->status == tobas_msgs::msg::RCInput::STATUS_OK && _rcin->enable);
+  switch (_rcin->status) {
+    case tobas_msgs::msg::RCInput::STATUS_OK:
+      // FRAME_LOST and TIMEOUT leave enable at its default of false.
+      // Caching either message could let `handleGoal()` accept a mission while the pilot still has manual control.
+      rcin_ = _rcin;
 
-  if (is_executing_ && is_manual_ctrl_enabled_) {
-    status_ = kManualOverride;
+      // Latch the override here so the mission loop detects it
+      // even if the pilot switches manual control off again before the next call to `handleExternalRequest()`.
+      if (is_executing_ && isManualControlEnabled()) {
+        status_ = Status::kManualOverride;
+      }
+
+      break;
+    case tobas_msgs::msg::RCInput::STATUS_FAILSAFE:
+      // Clear the input immediately so a stale enable signal cannot trigger a manual override.
+      rcin_.reset();
+
+      break;
   }
 }
 
@@ -1105,10 +1174,15 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
 {
   TOBAS_INFO("A new mission has been uploaded.");
 
+  if (_goal->mission.items.empty()) {
+    TOBAS_WARN("The mission has no commands.");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+
   // Check mission priority.
   const auto& new_priority = _goal->priority.data;
   if (new_priority > tobas_mission_msgs::msg::Priority::DEFENSIVE) {
-    TOBAS_WARN("Invalid mission priority: ", (int)new_priority);
+    TOBAS_WARN("Invalid mission priority: ", static_cast<int>(new_priority));
     return rclcpp_action::GoalResponse::REJECT;
   }
   if (is_executing_) {
@@ -1137,7 +1211,7 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
   }
 
   // Reject the mission if manual control is enabled.
-  if (is_manual_ctrl_enabled_) {
+  if (isManualControlEnabled()) {
     TOBAS_WARN("Mission cannot be executed while manual control is enabled.");
     return rclcpp_action::GoalResponse::REJECT;
   }
@@ -1280,7 +1354,7 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
         break;
       }
       default: {
-        TOBAS_ERROR("Invalid mission type: ", (int)item.type);
+        TOBAS_ERROR("Invalid mission type: ", static_cast<int>(item.type));
         return rclcpp_action::GoalResponse::REJECT;
       }
     }
@@ -1291,7 +1365,7 @@ MulticopterMissionExecutorNode::handleGoal(const rclcpp_action::GoalUUID&, const
 
   // Request interruption if an old mission is running.
   if (is_executing_) {
-    status_ = kMissionSuperseded;
+    status_ = Status::kMissionSuperseded;
   }
 
   return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
@@ -1311,18 +1385,17 @@ rclcpp_action::CancelResponse MulticopterMissionExecutorNode::handleCancel(const
 
 void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
 {
-  // Wait until the previous mission is finished.
-  rclcpp::Rate rate(kCommandRate);
-  while (rclcpp::ok() && is_executing_) {
-    rate.sleep();
-  }
+  // Only one mission execution thread may update command at a time.
+  const std::lock_guard lock(execution_mutex_);
 
-  // Now the new mission is in execution.
+  // A replacement mission starts from the last command, which may be newer than the setpoint.
+  const bool inherit_command = status_ == Status::kMissionSuperseded && arming_->data;
   is_executing_ = true;
-  status_ = kNoProblem;
+  status_ = Status::kNoProblem;
 
-  // Initialize the command.
-  initializeCommand();
+  if (!inherit_command) {
+    initializeCommand();
+  }
 
   // Create result.
   const auto res = std::make_shared<Result>();
@@ -1333,7 +1406,6 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
   // Execute mission.
   const auto& items = goal->mission.items;
   for (size_t idx = 0; idx < items.size();) {
-    const auto& item = items[idx];
     const auto cmd_number = idx + 1;
     TOBAS_INFO("Start mission No. ", cmd_number);
 
@@ -1344,11 +1416,12 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
 
     res->last_command_index = idx;
 
-    switch (item.type) {
+    const auto& cur_item = items[idx];
+    switch (cur_item.type) {
       case kWaypoint: {
         std::vector<Waypoint> waypoints;
         for (; idx < items.size() && items[idx].type == kWaypoint; ++idx) {
-          const auto waypoint = st::fromBytes<Waypoint>(item.data);
+          const auto waypoint = st::fromBytes<Waypoint>(items[idx].data);
           waypoints.push_back(waypoint);
           if (waypoint.stop_at_waypoint) {
             ++idx;
@@ -1356,14 +1429,21 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
           }
         }
         res->last_command_index = idx - 1;
-        if (!executeWaypoints(std::span<const Waypoint>(waypoints.data(), waypoints.size()), _gh, res)) {
-          is_executing_ = false;
-          return;
+        switch (executeWaypoints(waypoints, _gh, res)) {
+          case PathResult::kReached:
+            break;
+          case PathResult::kTimedOut:
+            recoverWaypointTimeout(_gh, res);
+            is_executing_ = false;
+            return;
+          case PathResult::kInterrupted:
+            is_executing_ = false;
+            return;
         }
         break;
       }
       case kTakeoff: {
-        const auto takeoff = st::fromBytes<Takeoff>(item.data);
+        const auto takeoff = st::fromBytes<Takeoff>(cur_item.data);
         if (!executeTakeoff(takeoff, _gh, res)) {
           is_executing_ = false;
           return;
@@ -1372,7 +1452,7 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
         break;
       }
       case kLand: {
-        const auto land = st::fromBytes<Land>(item.data);
+        const auto land = st::fromBytes<Land>(cur_item.data);
         if (!executeLand(land, _gh, res)) {
           is_executing_ = false;
           return;
@@ -1381,7 +1461,7 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
         break;
       }
       case kReturnToLaunch: {
-        const auto rtl = st::fromBytes<ReturnToLaunch>(item.data);
+        const auto rtl = st::fromBytes<ReturnToLaunch>(cur_item.data);
         if (!executeRTL(rtl, _gh, res)) {
           is_executing_ = false;
           return;
@@ -1391,7 +1471,7 @@ void MulticopterMissionExecutorNode::execute(const GoalHandlePtr& _gh)
       }
       default: {
         res->error_code.data = tobas_mission_msgs::msg::ErrorCode::OTHER_ERROR;
-        res->error_message = "Invalid mission type: " + std::to_string(item.type);
+        res->error_message = "Invalid mission type: " + std::to_string(cur_item.type);
         _gh->abort(res);
         is_executing_ = false;
         return;

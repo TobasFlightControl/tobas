@@ -1,7 +1,7 @@
 import uuid
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, Shutdown, UnsetEnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -14,8 +14,9 @@ def generate_launch_description():
     ld = LaunchDescription()
 
     # Set localhost only.
-    set_discovery_range = SetEnvironmentVariable("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
-    ld.add_action(set_discovery_range)
+    ld.add_action(SetEnvironmentVariable("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST"))
+    ld.add_action(SetEnvironmentVariable("ROS_STATIC_PEERS", ""))
+    ld.add_action(UnsetEnvironmentVariable("CYCLONEDDS_URI"))
 
     # Declare arguments.
     ld.add_action(DeclareLaunchArgument(LOG_LEVEL, default_value="info"))

@@ -1,7 +1,6 @@
 ![Tobas](./docs/docs/assets/brand/logo_black.png#gh-light-mode-only)
 ![Tobas](./docs/docs/assets/brand/logo_white.png#gh-dark-mode-only)
 
-[![Latest version](https://img.shields.io/github/v/release/TobasFlightControl/tobas)](https://github.com/TobasFlightControl/tobas/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 Tobas is a Linux-based, model-based flight controller for drones and robotic aircraft.
@@ -10,14 +9,15 @@ so unconventional aircraft can be simulated, configured, and flown through the s
 
 ## Quick Links
 
-| Purpose                  | Document                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Use Tobas                | [Tobas User Guide](https://tobasflightcontrol.github.io/tobas/latest/)                                |
-| Install Tobas            | [Installation Guide](https://tobasflightcontrol.github.io/tobas/latest/getting_started/installation/) |
-| Build from source        | [Setup](./SETUP.md)                                                                                   |
-| Contribute changes       | [Contributing to Tobas](./CONTRIBUTING.md)                                                            |
-| Edit the documentation   | [Documentation README](./docs/README.md)                                                              |
-| Review licensing options | [Commercial License](./COMMERCIAL-LICENSE.md)                                                         |
+| Purpose                | Document                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| Visit the website      | [Tobas Homepage](https://tobas.jp/en)                                         |
+| Use Tobas              | [Tobas User Guide](https://tobasflightcontrol.github.io/tobas/latest/)        |
+| Build from source      | [Setup](./SETUP.md)                                                           |
+| Ask a question         | [GitHub Discussions](https://github.com/TobasFlightControl/tobas/discussions) |
+| Report a bug           | [GitHub Issues](https://github.com/TobasFlightControl/tobas/issues)           |
+| Contribute changes     | [Contributing to Tobas](./CONTRIBUTING.md)                                    |
+| Edit the documentation | [Documentation README](./docs/README.md)                                      |
 
 ## Supported Platform
 

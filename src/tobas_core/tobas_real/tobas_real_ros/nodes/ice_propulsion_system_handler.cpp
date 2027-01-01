@@ -6,6 +6,7 @@
 #include <tobas_constants/pwm_key.hpp>
 #include <tobas_constants/time.hpp>
 #include <tobas_node/node.hpp>
+#include <tobas_ros2_tools/qos.hpp>
 #include <tobas_tools/control_latency_publisher.hpp>
 
 #include <tobas_drone_msgs_adapter/drone.hpp>
@@ -53,7 +54,7 @@ private:
 IcePropulsionSystemHandlerNode::IcePropulsionSystemHandlerNode(const rclcpp::NodeOptions& _options)
   : super("real_ice_propulsion_system_handler", nodeOptions_Default(_options)), latency_pub_(this)
 {
-  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, true, true);
+  drone_sub_ = createSubscriber(topic::kDrone, &self::droneCb, this, ros2::qos::LatchedStateQoS());
 }
 
 void IcePropulsionSystemHandlerNode::stopActuator()
@@ -74,7 +75,7 @@ void IcePropulsionSystemHandlerNode::stopActuator()
       break;
     }
     default: {
-      TOBAS_ERROR("The hardware interface of engine throttle is invalid: ", (int)iprop_->engine.hw_iface);
+      TOBAS_ERROR("The hardware interface of engine throttle is invalid: ", static_cast<int>(iprop_->engine.hw_iface));
       break;
     }
   }
@@ -103,7 +104,7 @@ void IcePropulsionSystemHandlerNode::stopActuator()
           "The hardware interface of variable pitch propeller '",
           irotor->link_name,
           "' is invalid: ",
-          (int)irotor->hw_iface);
+          static_cast<int>(irotor->hw_iface));
         break;
       }
     }
@@ -185,7 +186,7 @@ void IcePropulsionSystemHandlerNode::iceCommandCb(
       break;
     }
     default: {
-      TOBAS_ERROR("The hardware interface of engine throttle is invalid: ", (int)iprop_->engine.hw_iface);
+      TOBAS_ERROR("The hardware interface of engine throttle is invalid: ", static_cast<int>(iprop_->engine.hw_iface));
       break;
     }
   }
@@ -233,7 +234,10 @@ void IcePropulsionSystemHandlerNode::iceCommandCb(
       }
       default: {
         TOBAS_ERROR(
-          "The hardware interface of variable pitch propeller '", link_name, "' is invalid: ", (int)irotor->hw_iface);
+          "The hardware interface of variable pitch propeller '",
+          link_name,
+          "' is invalid: ",
+          static_cast<int>(irotor->hw_iface));
         break;
       }
     }

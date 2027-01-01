@@ -6,7 +6,6 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QSlider>
-#include <QString>
 #include <QTimer>
 #include <QWidget>
 

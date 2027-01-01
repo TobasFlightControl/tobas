@@ -40,7 +40,9 @@ void AccelYawController::initialize(BaseNode* _node, FlightMode _mode)
   _node->addDynamicDoubleParam(
     addMode("max_horizontal_jerk", _mode), &self::maxHorizontalJerkCb, this, 5.0, 8, 1, 20, " m/s^3");
   _node->addDynamicDoubleParam(
-    addMode("max_vertical_accel", _mode), &self::maxVerticalAccelCb, this, 0.5, 16, 1, 20, " m/s^2");
+    addMode("max_vertical_accel_up", _mode), &self::maxVerticalAccelUpCb, this, 1.0, 10, 1, 40, " m/s^2");
+  _node->addDynamicDoubleParam(
+    addMode("max_vertical_accel_down", _mode), &self::maxVerticalAccelDownCb, this, 0.5, 20, 1, 20, " m/s^2");
   _node->addDynamicDoubleParam(
     addMode("max_heading_rate", _mode), &self::maxHeadingRateCb, this, 15.0, 6, 1, 12, " dps");
   _node->addDynamicDoubleParam(
@@ -72,7 +74,7 @@ void AccelYawController::update(const tobas_msgs::RCInput& _rcin, const tobas_ms
   ay_filt_.setTargetPointAndUpdate(-expoRemap(_rcin.roll, hor_acc_expo_, -max_hor_acc_, max_hor_acc_), dt);
 
   // Vertical acceleration
-  const auto az = expoRemap(_rcin.throttle, ver_acc_expo_, -max_ver_acc_, max_ver_acc_);
+  const auto az = expoRemap(_rcin.throttle, ver_acc_expo_, -max_ver_acc_down_, max_ver_acc_up_);
 
   // Yaw
   const auto yawrate = expoRemapDead(_rcin.yaw, head_expo_, -max_head_rate_, max_head_rate_);
@@ -104,9 +106,14 @@ void AccelYawController::maxHorizontalJerkCb(double _p)
   ay_filt_.setMaxVelocity(_p);
 }
 
-void AccelYawController::maxVerticalAccelCb(double _p)
+void AccelYawController::maxVerticalAccelUpCb(double _p)
 {
-  max_ver_acc_ = _p;
+  max_ver_acc_up_ = _p;
+}
+
+void AccelYawController::maxVerticalAccelDownCb(double _p)
+{
+  max_ver_acc_down_ = _p;
 }
 
 void AccelYawController::maxHeadingRateCb(double _p)

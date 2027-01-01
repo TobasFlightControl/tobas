@@ -13,19 +13,13 @@ endforeach()
 
 include_directories(include)
 
-file(GLOB_RECURSE NODE_TARGETS CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR} nodes/*.cpp)
-add_library(${PROJECT_NAME}_node SHARED ${NODE_TARGETS})
-tobas_target_defaults(${PROJECT_NAME}_node)
-target_link_libraries(
-  ${PROJECT_NAME}_node tobas_node::tobas_node tobas_constants::tobas_constants tobas_msgs::tobas_msgs
+tobas_add_shared_library(
+  ${PROJECT_NAME}_node SOURCE_GLOBS nodes/*.cpp LINK_LIBRARIES tobas_node::tobas_node tobas_constants::tobas_constants
+                                                               tobas_msgs::tobas_msgs
 )
-target_link_options(${PROJECT_NAME}_node PRIVATE -Wl,--no-undefined)
-rclcpp_components_register_node(${PROJECT_NAME}_node PLUGIN "tobas::HeartbeatSenderNode" EXECUTABLE heartbeat_sender)
-tobas_target_defaults(heartbeat_sender)
-rclcpp_components_register_node(
-  ${PROJECT_NAME}_node PLUGIN "tobas::HeartbeatReceiverNode" EXECUTABLE heartbeat_receiver
+tobas_register_nodes(
+  ${PROJECT_NAME}_node "tobas::HeartbeatSenderNode=heartbeat_sender" "tobas::HeartbeatReceiverNode=heartbeat_receiver"
 )
-tobas_target_defaults(heartbeat_receiver)
 
 install(
   TARGETS ${PROJECT_NAME}_node

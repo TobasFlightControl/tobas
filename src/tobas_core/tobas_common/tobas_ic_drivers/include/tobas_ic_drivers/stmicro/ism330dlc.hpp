@@ -234,7 +234,7 @@ private:
     // TODO
   };
 
-  linux::SPIdev spi_;
+  linux::SpiDev spi_;
   uint8_t tx_buf_[kSpiBufSize];
   uint8_t rx_buf_[kSpiBufSize];
 

@@ -85,17 +85,17 @@ inline RotationVel RotationVel::Identity()
 
 inline RotationVel RotationVel::RotX(const doubleVel& _angle)
 {
-  return RotationVel(Rotation::RotX(_angle.t), Vector(_angle.grad, 0, 0));
+  return RotationVel(Rotation::RotX(_angle.t), Vector::X(_angle.grad));
 }
 
 inline RotationVel RotationVel::RotY(const doubleVel& _angle)
 {
-  return RotationVel(Rotation::RotX(_angle.t), Vector(0, _angle.grad, 0));
+  return RotationVel(Rotation::RotX(_angle.t), Vector::Y(_angle.grad));
 }
 
 inline RotationVel RotationVel::RotZ(const doubleVel& _angle)
 {
-  return RotationVel(Rotation::RotZ(_angle.t), Vector(0, 0, _angle.grad));
+  return RotationVel(Rotation::RotZ(_angle.t), Vector::Z(_angle.grad));
 }
 
 inline RotationVel RotationVel::Rot(const Vector& _axis, const doubleVel& _angle)

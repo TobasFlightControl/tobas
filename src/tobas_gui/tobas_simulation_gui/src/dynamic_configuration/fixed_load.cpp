@@ -5,7 +5,7 @@
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
-#include <eigen3/Eigen/Geometry>
+#include <eigen3/Eigen/Core>
 
 #include <tobas_eigen_conversions/eigen_msg.hpp>
 #include <tobas_gazebo_common/constants.hpp>

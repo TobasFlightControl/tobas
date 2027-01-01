@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tobas, Inc.
 
+#include <functional>
+
 #include <rclcpp/node.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 

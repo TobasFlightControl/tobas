@@ -13,7 +13,6 @@ namespace tobas::gui::sa
 namespace
 {
 constexpr char kAdaptiveGnssNoiseLabel[] = "Enable Adaptive GNSS Measurement Noise";
-constexpr char kAdaptiveGravityNoiseLabel[] = "Enable Adaptive Gravity Measurement Noise";
 constexpr char kAccelBiasEstimationLabel[] = "Estimate Accelerometer Bias";
 constexpr char kGyroBiasEstimationLabel[] = "Estimate Gyroscope Bias";
 constexpr char kMagHardBiasEstimationLabel[] = "Estimate Magnetometer Hard-Iron Bias";
@@ -40,9 +39,6 @@ ObserverWidget::ObserverWidget()
 
   adaptive_gnss_noise_ = new QCheckBox(kAdaptiveGnssNoiseLabel);
   rows->addWidget(adaptive_gnss_noise_);
-
-  adaptive_grav_noise_ = new QCheckBox(kAdaptiveGravityNoiseLabel);
-  rows->addWidget(adaptive_grav_noise_);
 
   do_acc_bias_estimation_ = new QCheckBox(kAccelBiasEstimationLabel);
   rows->addWidget(do_acc_bias_estimation_);
@@ -94,7 +90,6 @@ void ObserverWidget::setToDefaults()
   use_gnss_->setChecked(true);
   use_ext_pose_->setChecked(false);
   adaptive_gnss_noise_->setChecked(true);
-  adaptive_grav_noise_->setChecked(false);
   do_acc_bias_estimation_->setChecked(false);
   do_gyro_bias_estimation_->setChecked(true);
   do_mag_hard_bias_estimation_->setChecked(false);
@@ -122,7 +117,6 @@ YAML::Node ObserverWidget::dump() const
   node[use_gnss_->text()] = use_gnss_->isChecked();
   node[use_ext_pose_->text()] = use_ext_pose_->isChecked();
   node[kAdaptiveGnssNoiseLabel] = adaptive_gnss_noise_->isChecked();
-  node[kAdaptiveGravityNoiseLabel] = adaptive_grav_noise_->isChecked();
   node[kAccelBiasEstimationLabel] = do_acc_bias_estimation_->isChecked();
   node[kGyroBiasEstimationLabel] = do_gyro_bias_estimation_->isChecked();
   node[kMagHardBiasEstimationLabel] = do_mag_hard_bias_estimation_->isChecked();
@@ -140,7 +134,6 @@ void ObserverWidget::load(const YAML::Node& _node)
   use_gnss_->setChecked(_node[use_gnss_->text()].as<bool>());
   use_ext_pose_->setChecked(_node[use_ext_pose_->text()].as<bool>());
   adaptive_gnss_noise_->setChecked(_node[kAdaptiveGnssNoiseLabel].as<bool>());
-  adaptive_grav_noise_->setChecked(_node[kAdaptiveGravityNoiseLabel].as<bool>());
   do_acc_bias_estimation_->setChecked(_node[kAccelBiasEstimationLabel].as<bool>());
   do_gyro_bias_estimation_->setChecked(_node[kGyroBiasEstimationLabel].as<bool>());
   do_mag_hard_bias_estimation_->setChecked(_node[kMagHardBiasEstimationLabel].as<bool>());
@@ -172,11 +165,6 @@ bool ObserverWidget::useExternalPose() const
 bool ObserverWidget::adaptiveGnssNoise() const
 {
   return adaptive_gnss_noise_->isChecked();
-}
-
-bool ObserverWidget::adaptiveGravityNoise() const
-{
-  return adaptive_grav_noise_->isChecked();
 }
 
 bool ObserverWidget::doAccelBiasEstimation() const

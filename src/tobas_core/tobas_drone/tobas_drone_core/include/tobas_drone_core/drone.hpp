@@ -12,7 +12,6 @@
 #include "./fixed_wing/fixed_wing.hpp"
 #include "./joint/joint.hpp"
 #include "./propulsion_system/propulsion_system.hpp"
-#include "./propulsion_system/type.hpp"
 #include "./pwm.hpp"
 
 namespace tobas
